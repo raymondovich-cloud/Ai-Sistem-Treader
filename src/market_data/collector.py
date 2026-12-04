@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from src.config.settings import settings
 from src.exchange.bybit_public_client import BybitPublicClient
+from src.market_data.timeframes import interval_milliseconds
 from src.market_data.watchlist import DEFAULT_CANDLE_LIMIT, TIMEFRAMES, WATCHLIST
 
 
@@ -29,13 +30,16 @@ async def collect_market_snapshot() -> None:
                     interval=timeframe,
                     limit=DEFAULT_CANDLE_LIMIT,
                 )
-                latest_closed = candles[-2] if len(candles) >= 2 else None
+                now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+                step_ms = interval_milliseconds(timeframe)
+                closed = [c for c in candles if c.open_time_ms + step_ms <= now_ms]
+                latest_closed = closed[-1] if closed else None
                 if latest_closed is None:
                     print(f"  {timeframe}: insufficient candles to identify latest closed bar")
                     continue
                 print(
                     f"  {timeframe}: candles={len(candles)} "
-                    f"latest_candidate_closed={latest_closed.close} "
+                    f"last_closed={latest_closed.close} "
                     f"open_time_ms={latest_closed.open_time_ms} "
                     f"invalid_ohlc={sum(not candle.ohlc_valid for candle in candles)}"
                 )
