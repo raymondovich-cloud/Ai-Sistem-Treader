@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Iterable
 
 from src.market_data.models import Candle
-from src.market_data.history_downloader import find_missing_candles, interval_milliseconds
+from src.market_data.timeframes import find_missing_candles, interval_milliseconds
 
 
 @dataclass(frozen=True, slots=True)
