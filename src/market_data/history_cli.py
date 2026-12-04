@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config.settings import settings
+from src.market_data.data_quality import classify_candle
 from src.market_data.history_downloader import (
     download_bitunix_history,
     recheck_bitunix_history,
@@ -61,8 +62,9 @@ async def run(args: argparse.Namespace) -> None:
 
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
             clean_output, quarantine_output, unverified_output = write_quality_split(result_candles, output)
-            invalid_count = sum(not candle.ohlc_valid or candle.base_volume < 0 or candle.quote_volume < 0 or candle.open_time_ms % (900_000 if interval == "15m" else 3_600_000) != 0 for candle in result_candles)
-            unverified_count = len(result_candles) - invalid_count
+            statuses = [classify_candle(candle) for candle in result_candles]
+            invalid_count = statuses.count("invalid")
+            unverified_count = statuses.count("unverified")
             print(
                 f"{symbol.upper()} {interval}: {len(result_candles)} candles, "
                 f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
