@@ -46,3 +46,16 @@ def test_cross_source_comparison_matches_open_times_not_row_order():
     assert result.only_primary == (0,)
     assert result.only_reference == (1_800_000,)
     assert result.close_abs_differences == ((900_000, Decimal("0.5")),)
+
+
+
+def test_candle_classification_separates_structure_from_source_verification():
+    from src.market_data.data_quality import classify_candle
+
+    structurally_valid = make_candle(0)
+    structurally_invalid = make_candle(900_000, high="9.5")
+
+    assert classify_candle(structurally_valid) == "unverified"
+    assert classify_candle(structurally_valid, source_verified=True) == "valid"
+    assert classify_candle(structurally_invalid, source_verified=True) == "invalid"
+    assert classify_candle(make_candle(1)) == "invalid"
