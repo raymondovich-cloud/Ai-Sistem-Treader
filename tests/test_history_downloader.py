@@ -237,6 +237,38 @@ async def test_recheck_keeps_candle_quarantined_when_repeated_values_disagree(mo
 
 
 @pytest.mark.asyncio
+async def test_recheck_records_raw_exchange_row_before_normalization(monkeypatch):
+    from src.market_data.history_downloader import recheck_invalid_candles
+
+    async def no_sleep(_seconds):
+        return None
+    monkeypatch.setattr("src.market_data.history_downloader.asyncio.sleep", no_sleep)
+
+    raw_row = {
+        "time": "0", "open": "10", "high": "9", "low": "8",
+        "close": "9", "baseVol": "1", "quoteVol": "9",
+    }
+
+    class RawResponseClient:
+        def __init__(self):
+            self.calls = 0
+
+        async def get_klines_raw(self, **kwargs):
+            self.calls += 1
+            return {"code": 0, "msg": "Success", "data": [raw_row.copy()]}
+
+    original = malformed_candle(high="9", low="8", close="9")
+    result = await recheck_invalid_candles(
+        RawResponseClient(), [original], request_interval_seconds=0,
+    )
+
+    assert result.details[0]["status"] == "persistent_invalid"
+    assert len(result.details[0]["raw_responses"]) == 3
+    assert result.details[0]["raw_responses"][0]["target_row"] == raw_row
+    assert result.details[0]["raw_responses"][2]["target_row"] == raw_row
+
+
+@pytest.mark.asyncio
 async def test_recheck_does_not_recover_persistently_invalid_candle(monkeypatch):
     from src.market_data.history_downloader import recheck_invalid_candles
 
