@@ -52,3 +52,17 @@ def test_quality_split_quarantines_misaligned_and_negative_volume_rows(tmp_path)
     quarantine_rows = list(csv.DictReader(quarantine.open(encoding="utf-8")))
     assert [row["timestamp_ms"] for row in clean_rows] == ["0"]
     assert {row["timestamp_ms"] for row in quarantine_rows} == {"1", "900000"}
+
+
+def test_quality_split_removes_stale_quarantine_when_all_rows_are_valid(tmp_path):
+    from src.market_data.history_storage import write_quality_split
+
+    output = tmp_path / "BTCUSDT_15m.csv"
+    stale_quarantine = tmp_path / "BTCUSDT_15m_quarantine.csv"
+    stale_quarantine.write_text("old rejected data", encoding="utf-8")
+
+    clean, quarantine = write_quality_split([make_candle(0)], output)
+
+    assert clean.exists()
+    assert quarantine is None
+    assert not stale_quarantine.exists()
