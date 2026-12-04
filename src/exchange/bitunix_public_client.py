@@ -24,6 +24,15 @@ class Candle:
     base_volume: Decimal
     quote_volume: Decimal
 
+    @property
+    def ohlc_valid(self) -> bool:
+        """Whether high/low contain both open and close prices."""
+        return (
+            self.high >= max(self.open, self.close)
+            and self.low <= min(self.open, self.close)
+            and self.high >= self.low
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Ticker:
@@ -81,10 +90,6 @@ def parse_klines(payload: dict[str, Any], symbol: str, interval: str) -> list[Ca
         except KeyError as exc:
             raise ValueError(f"Missing kline field: {exc.args[0]}") from exc
 
-        if candle.high < max(candle.open, candle.close, candle.low):
-            raise ValueError("Kline high is inconsistent with OHLC values")
-        if candle.low > min(candle.open, candle.close, candle.high):
-            raise ValueError(f"Kline low {candle.low} exceeds the lower of open {candle.open} and close {candle.close}")
         if candle.base_volume < 0 or candle.quote_volume < 0:
             raise ValueError("Kline volumes cannot be negative")
         candles_by_time[open_time_ms] = candle
