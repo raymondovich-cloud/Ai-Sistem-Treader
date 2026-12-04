@@ -243,3 +243,31 @@ contains malformed values from a discrepancy introduced during parsing.
 This is a conservative retry/recovery mechanism, not proof that the exchange
 has permanently corrected its historical database. No values are interpolated
 or taken from Binance/WebSocket data.
+
+
+### Independent historical source: Bybit V5 linear futures
+
+Bybit is now the primary independent reference source for the audit. It uses
+public V5 market data and the linear USDT-contract category:
+- Endpoint: `GET https://api.bybit.com/v5/market/kline`.
+- `category=linear`, with the same USDT perpetual symbols where listed.
+- Bybit interval mapping: `15m -> 15`, `1h -> 60`.
+- Each row contains candle start time, OHLC, base-coin volume and quote turnover.
+- The API returns rows newest-first; the downloader paginates backward using
+  the oldest candle timestamp from the previous page and deduplicates by open time.
+- Page limit is capped at the documented maximum of 1000; the requested range
+  is filtered locally to the half-open interval `[start, end)`.
+
+The audit now compares Bitunix LAST_PRICE against Bybit linear trade-price
+candles and also retains Binance USD-M as a second reference when accessible.
+Bybit and Bitunix are different venues: matching timestamps do not imply equal
+prices, and differences are reported rather than corrected. Bybit data is never
+substituted into Bitunix files or used to conceal gaps/invalid OHLC.
+
+Bybit documentation: https://bybit-exchange.github.io/docs/v5/market/kline
+
+The Bybit endpoint returns the last traded price for an unclosed candle.
+This downloader is intended for historical closed-candle ranges; always end
+the audit range before the currently forming candle. A successful HTTP response
+is not itself proof of complete market history: inspect missing timestamps,
+OHLC validity, coverage and the returned source status in the JSON report.
