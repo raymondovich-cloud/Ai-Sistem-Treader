@@ -72,3 +72,24 @@ def compare_candle_sets(
         only_reference=tuple(sorted(reference_times - primary_times)),
         close_abs_differences=differences,
     )
+
+
+
+def classify_candle(candle: Candle, *, source_verified: bool = False) -> str:
+    """Return valid, invalid or unverified without conflating structure and provenance.
+
+    A candle is invalid when its OHLC, volumes or timestamp alignment fail.
+    A structurally sound candle remains unverified until a caller supplies
+    explicit same-series source verification. Cross-venue price similarity
+    alone must never be used to set source_verified=True.
+    """
+    step = interval_milliseconds(candle.interval)
+    structurally_valid = (
+        candle.ohlc_valid
+        and candle.base_volume >= 0
+        and candle.quote_volume >= 0
+        and candle.open_time_ms % step == 0
+    )
+    if not structurally_valid:
+        return "invalid"
+    return "valid" if source_verified else "unverified"
