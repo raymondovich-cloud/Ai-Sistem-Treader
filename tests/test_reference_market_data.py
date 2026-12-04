@@ -42,13 +42,37 @@ def test_ws_probe_marks_invalid_ohlc():
 
 
 
-def test_audit_cli_treats_binance_http_failure_as_optional_reference():
-    import httpx
+def test_audit_continues_and_records_binance_http_451(tmp_path, monkeypatch):
+    import argparse
+    import asyncio
+    import json
+    from types import SimpleNamespace
 
-    response = httpx.Response(451, request=httpx.Request(
-        "GET", "https://fapi.binance.com/fapi/v1/klines"
-    ))
-    error = httpx.HTTPStatusError(
-        "Binance reference unavailable", request=response.request, response=response
+    import httpx
+    import src.market_data.audit_cli as audit_cli
+
+    async def fake_bitunix(*args, **kwargs):
+        return SimpleNamespace(candles=[])
+
+    async def blocked_binance(*args, **kwargs):
+        request = httpx.Request("GET", "https://fapi.binance.com/fapi/v1/klines")
+        response = httpx.Response(451, request=request)
+        raise httpx.HTTPStatusError(
+            "Binance geo restriction", request=request, response=response
+        )
+
+    monkeypatch.setattr(audit_cli, "download_bitunix_history", fake_bitunix)
+    monkeypatch.setattr(audit_cli, "download_binance_history", blocked_binance)
+
+    output = tmp_path / "audit.json"
+    args = argparse.Namespace(
+        start=0, end=900000, symbols=["BTCUSDT"], intervals=["15m"], output=output
     )
-    assert error.response.status_code == 451
+    asyncio.run(audit_cli.run(args))
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    result = report["results"]["BTCUSDT_15m"]
+    assert result["binance_usdm"]["status"] == "unavailable"
+    assert result["binance_usdm"]["error"]["http_status"] == 451
+    assert result["timestamp_coverage"]["bitunix_last_vs_binance"] is None
+    assert result["timestamp_coverage"]["bitunix_last_vs_mark"]["common_timestamps"] == 0
