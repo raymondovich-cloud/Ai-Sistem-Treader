@@ -63,7 +63,7 @@ def compare_candle_sets(
     reference_times = set(reference_by_time)
     common = sorted(primary_times & reference_times)
     differences = tuple(
-        (timestamp, primary_by_time[timestamp].close - reference_by_time[timestamp].close)
+        (timestamp, abs(primary_by_time[timestamp].close - reference_by_time[timestamp].close))
         for timestamp in common
     )
     return CandleComparison(
