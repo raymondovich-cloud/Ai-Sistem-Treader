@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from src.exchange.bitunix_public_client import Candle
+from src.market_data.models import Candle
 from src.market_data.history_downloader import interval_milliseconds
 
 BYBIT_BASE_URL = "https://api.bybit.com"
