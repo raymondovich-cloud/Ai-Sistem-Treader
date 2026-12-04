@@ -55,8 +55,15 @@ def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
 def write_quality_split(candles: list[Candle], output_path: str | Path) -> tuple[Path, Path | None]:
     """Write valid, aligned, non-negative-volume rows to backtest CSV; quarantine the rest."""
     ordered = sorted(candles, key=lambda candle: candle.open_time_ms)
-    clean = [candle for candle in ordered if candle.ohlc_valid]
-    rejected = [candle for candle in ordered if not candle.ohlc_valid]
+    clean = [
+        candle for candle in ordered
+        if candle.ohlc_valid
+        and candle.base_volume >= 0
+        and candle.quote_volume >= 0
+        and candle.open_time_ms % interval_milliseconds(candle.interval) == 0
+    ]
+    clean_times = {candle.open_time_ms for candle in clean}
+    rejected = [candle for candle in ordered if candle.open_time_ms not in clean_times]
     clean_path = write_candles_csv(clean, output_path)
     if not rejected:
         return clean_path, None
