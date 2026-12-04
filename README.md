@@ -66,7 +66,7 @@ python -m src.market_data.history_cli \
   --intervals 15m 1h
 ```
 
-CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`. The primary CSV now contains only candles passing the OHLC invariant; rejected rows are retained separately as `*_quarantine.csv`.
+CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`. The primary CSV contains only explicitly source-verified candles. Structurally sound but not source-verified rows are retained in `*_unverified.csv`; malformed rows are retained in `*_quarantine.csv`.
 Columns: `timestamp` (ISO-8601 UTC), `timestamp_ms`, `symbol`, `interval`,
 `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`.
 The downloader reports duplicate rows, missing candle open times and OHLC
@@ -132,7 +132,7 @@ The `src.market_data.data_quality` module provides deterministic invariant, alig
 
 ### Clean backtest dataset policy
 
-The history CLI writes valid OHLC rows to the regular CSV. Invalid OHLC rows are preserved in a sibling `*_quarantine.csv` file for investigation and are excluded from the clean backtest input. No prices are interpolated, no candles are synthesized, and no other exchange's prices are substituted. Missing timestamps remain missing and are reported.
+The history CLI writes only explicitly source-verified rows to the regular CSV. Structurally sound Bitunix rows remain `unverified` by default and are preserved in a sibling `*_unverified.csv` file. OHLC-invalid, misaligned or negative-volume rows are preserved in `*_quarantine.csv`. Both unverified and invalid rows are excluded from backtest input. No prices are interpolated, no candles are synthesized, and no other exchange's prices are substituted. Missing timestamps remain missing and are reported.
 
 A dataset is eligible for a first backtest only when:
 1. its source and price type are explicit (`Bitunix / LAST_PRICE`);
@@ -284,3 +284,17 @@ This downloader is intended for historical closed-candle ranges; always end
 the audit range before the currently forming candle. A successful HTTP response
 is not itself proof of complete market history: inspect missing timestamps,
 OHLC validity, coverage and the returned source status in the JSON report.
+
+
+
+### Three-state candle quality gate
+
+Every persisted candle has a `quality_status`:
+
+- `invalid`: OHLC invariant failure, negative volume or misaligned open timestamp. Stored only in `*_quarantine.csv`.
+- `unverified`: structural checks pass, but the candle has not passed explicit same-series source verification. Stored only in `*_unverified.csv`.
+- `valid`: structural checks pass and the caller explicitly marks that candle timestamp as source-verified. Only these rows enter the primary backtest CSV.
+
+A clean OHLC shape is not proof that the exchange supplied the correct historical candle. Therefore the downloader does not automatically promote Bitunix rows to `valid`. Cross-venue price proximity is not sufficient verification because venues have different order books and price formation. The current pipeline has no automated same-series verification rule that can safely promote ordinary candles; until that is implemented, the backtest-eligible CSV is expected to contain only its header. This is intentional fail-closed behavior, not a download failure.
+
+The storage API accepts `verified_timestamps` only for a future verification stage with documented evidence. Never pass all downloaded timestamps merely to populate the primary CSV.
