@@ -214,3 +214,25 @@ symbols and intervals cover BTCUSDT/ETHUSDT/SOLUSDT and 15m/1h. Enable
 The workflow uploads the JSON report and optional JSONL stream capture as a
 14-day artifact. This workflow is manual; it does not place orders and uses
 only public endpoints.
+
+
+### Conservative recovery of malformed historical candles
+
+When a downloaded candle fails the OHLC invariant, the downloader now checks
+that timestamp again using an isolated request (limit=1, exclusive endTime equal
+to candle_open_time + interval). It performs three requests for the same
+symbol, interval and price type.
+
+A malformed batch candle is accepted into the clean history only when all
+three isolated responses:
+- return the exact requested candle timestamp;
+- contain valid OHLC and non-negative volumes; and
+- have identical OHLC and volume values.
+
+If the responses disagree, the target candle is missing, or the isolated
+responses are themselves malformed, the original row remains in quarantine.
+The audit JSON records every isolated sample, errors, and the recovery status
+(recovered, persistent_invalid, inconsistent_responses, or unresolved).
+This is a conservative retry/recovery mechanism, not proof that the exchange
+has permanently corrected its historical database. No values are interpolated
+or taken from Binance/WebSocket data.
