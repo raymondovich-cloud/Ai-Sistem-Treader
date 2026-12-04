@@ -42,17 +42,19 @@ def test_ws_probe_marks_invalid_ohlc():
 
 
 
-def test_audit_continues_and_records_binance_http_451(tmp_path, monkeypatch):
+def test_audit_continues_and_records_reference_http_451(tmp_path, monkeypatch):
     import argparse
     import asyncio
     import json
-    from types import SimpleNamespace
 
     import httpx
     import src.market_data.audit_cli as audit_cli
 
-    async def fake_bitunix(*args, **kwargs):
-        return SimpleNamespace(candles=[])
+    async def fake_bybit(*args, **kwargs):
+        return []
+
+    async def fake_okx(*args, **kwargs):
+        return []
 
     async def blocked_binance(*args, **kwargs):
         request = httpx.Request("GET", "https://fapi.binance.com/fapi/v1/klines")
@@ -61,7 +63,8 @@ def test_audit_continues_and_records_binance_http_451(tmp_path, monkeypatch):
             "Binance geo restriction", request=request, response=response
         )
 
-    monkeypatch.setattr(audit_cli, "download_bitunix_history", fake_bitunix)
+    monkeypatch.setattr(audit_cli, "download_bybit_history", fake_bybit)
+    monkeypatch.setattr(audit_cli, "download_okx_history", fake_okx)
     monkeypatch.setattr(audit_cli, "download_binance_history", blocked_binance)
 
     output = tmp_path / "audit.json"
@@ -72,7 +75,9 @@ def test_audit_continues_and_records_binance_http_451(tmp_path, monkeypatch):
 
     report = json.loads(output.read_text(encoding="utf-8"))
     result = report["results"]["BTCUSDT_15m"]
+    assert result["bybit_linear"]["candles"] == 0
+    assert result["okx_usdt_swap"]["candles"] == 0
     assert result["binance_usdm"]["status"] == "unavailable"
     assert result["binance_usdm"]["error"]["http_status"] == 451
-    assert result["timestamp_coverage"]["bitunix_last_vs_binance"] is None
-    assert result["timestamp_coverage"]["bitunix_last_vs_mark"]["common_timestamps"] == 0
+    assert result["timestamp_coverage"]["bybit_vs_okx"]["common_timestamps"] == 0
+    assert result["timestamp_coverage"]["bybit_vs_binance"] is None
