@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: Inclusive UTC start (ISO-8601, e.g. 2026-12-01T00:00:00Z)
+        description: Inclusive UTC start (ISO-8601, e.g. 2026-11-01T00:00:00Z)
         required: true
         type: string
       end:
-        description: Exclusive UTC end (ISO-8601, e.g. 2026-12-02T00:00:00Z)
+        description: Exclusive UTC end (ISO-8601, e.g. 2026-12-01T00:00:00Z)
         required: true
         type: string
       symbols:
-        description: Space-separated USDT-M symbols
+        description: Space-separated USDT perpetual symbols
         required: true
         default: BTCUSDT ETHUSDT SOLUSDT
         type: string
@@ -21,11 +21,6 @@ on:
         required: true
         default: 15m 1h
         type: string
-      capture_ws:
-        description: Capture a short live Bitunix WebSocket probe
-        required: true
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -49,7 +44,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compare Bitunix, OKX swaps, Bybit linear and Binance USD-M history
+      - name: Audit Bybit against independent exchanges
         env:
           AUDIT_START: ${{ inputs.start }}
           AUDIT_END: ${{ inputs.end }}
@@ -68,18 +63,11 @@ jobs:
             --symbols "${SYMBOL_ARRAY[@]}" \
             --intervals "${INTERVAL_ARRAY[@]}"
 
-      - name: Capture live Bitunix WebSocket sample
-        if: ${{ inputs.capture_ws }}
-        run: |
-          python -m src.market_data.bitunix_ws_probe \
-            --symbol BTCUSDT --interval 15m --price-type LAST_PRICE \
-            --seconds 120
-
       - name: Upload audit artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: market-data-quality-audit
+          name: bybit-market-data-audit
           path: data/quality_audit/
           if-no-files-found: warn
           retention-days: 14
