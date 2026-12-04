@@ -86,7 +86,7 @@ async def run(args: argparse.Namespace) -> None:
                 print(f"  Invalid rows quarantined -> {quarantine_output}")
             if unverified_output:
                 print(f"  Unverified rows preserved separately -> {unverified_output}")
-            if not clean_output.stat().st_size or clean_output.read_text(encoding="utf-8").count("\\n") <= 1:
+            if len(clean_output.read_text(encoding="utf-8").splitlines()) <= 1:
                 print("  No source-verified candles are eligible for backtesting yet.")
 
             invalid_candles = [candle for candle in result_candles if not candle.ohlc_valid]
