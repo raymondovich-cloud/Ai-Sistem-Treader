@@ -1,0 +1,74 @@
+"""CLI for downloading a bounded range of Bitunix futures history."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from datetime import datetime, timezone
+from pathlib import Path
+
+from src.config.settings import settings
+from src.market_data.history_downloader import download_bitunix_history
+from src.market_data.history_storage import write_candles_csv
+from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
+
+
+def parse_utc_ms(value: str) -> int:
+    normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+    parsed = datetime.fromisoformat(normalized)
+    if parsed.tzinfo is None:
+        raise argparse.ArgumentTypeError("Timestamp must include timezone, preferably Z")
+    return int(parsed.astimezone(timezone.utc).timestamp() * 1000)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Download closed Bitunix USDT-M futures candles to CSV."
+    )
+    parser.add_argument("--start", required=True, type=parse_utc_ms,
+                        help="Inclusive UTC start, e.g. 2025-01-01T00:00:00Z")
+    parser.add_argument("--end", required=True, type=parse_utc_ms,
+                        help="Exclusive UTC end, aligned to candle open time")
+    parser.add_argument("--symbols", nargs="+", default=list(WATCHLIST))
+    parser.add_argument("--intervals", nargs="+", default=list(TIMEFRAMES))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/market_history"))
+    return parser
+
+
+async def run(args: argparse.Namespace) -> None:
+    for symbol in args.symbols:
+        for interval in args.intervals:
+            result = await download_bitunix_history(
+                symbol=symbol,
+                interval=interval,
+                start_time_ms=args.start,
+                end_time_ms=args.end,
+                base_url=settings.bitunix_base_url,
+            )
+            output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
+            write_candles_csv(result.candles, output)
+            print(
+                f"{symbol.upper()} {interval}: {len(result.candles)} candles, "
+                f"{result.request_count} requests, {result.duplicate_count} duplicates, "
+                f"{len(result.missing_open_times_ms)} missing -> {output}"
+            )
+            if result.missing_open_times_ms:
+                print(
+                    "  Missing UTC opens (first 10): "
+                    + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
+                )
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.end <= args.start:
+        parser.error("--end must be later than --start")
+    try:
+        asyncio.run(run(args))
+    except (ValueError, RuntimeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
