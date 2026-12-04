@@ -6,7 +6,8 @@ import csv
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.exchange.bitunix_public_client import Candle\nfrom src.market_data.history_downloader import interval_milliseconds
+from src.exchange.bitunix_public_client import Candle
+from src.market_data.history_downloader import interval_milliseconds
 
 CSV_COLUMNS = (
     "timestamp",
