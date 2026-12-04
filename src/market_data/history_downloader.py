@@ -78,6 +78,7 @@ async def _request_page(
     end_time_ms: int,
     retries: int,
     backoff_seconds: float,
+    price_type: str,
 ) -> tuple[list[Candle], int]:
     for attempt in range(retries + 1):
         try:
@@ -86,6 +87,7 @@ async def _request_page(
                 interval=interval,
                 limit=limit,
                 end_time_ms=end_time_ms,
+                price_type=price_type,
             )
             return page, attempt + 1
         except httpx.HTTPStatusError as exc:
@@ -109,6 +111,7 @@ async def download_history(
     request_interval_seconds: float = 0.12,
     retries: int = 4,
     backoff_seconds: float = 0.5,
+    price_type: str = "LAST_PRICE",
 ) -> HistoryResult:
     """Download closed candles in [start, end) using Bitunix's exclusive endTime.
 
@@ -137,7 +140,7 @@ async def download_history(
 
         page, attempts_used = await _request_page(
             client, symbol.upper(), interval, page_limit, boundary,
-            retries, backoff_seconds,
+            retries, backoff_seconds, price_type,
         )
         request_count += attempts_used
         if not page:
@@ -179,8 +182,9 @@ async def download_bitunix_history(
     end_time_ms: int,
     *,
     base_url: str = "https://fapi.bitunix.com",
+    price_type: str = "LAST_PRICE",
 ) -> HistoryResult:
     async with BitunixPublicClient(base_url=base_url) as client:
         return await download_history(
-            client, symbol, interval, start_time_ms, end_time_ms
+            client, symbol, interval, start_time_ms, end_time_ms, price_type=price_type
         )
