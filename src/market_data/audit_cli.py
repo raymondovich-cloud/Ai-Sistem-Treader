@@ -1,4 +1,4 @@
-"""Compare Bitunix history with independent Binance and Bybit references."""
+"""Compare Bitunix history with independent OKX, Binance and Bybit references."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,7 @@ from statistics import median
 
 from src.exchange.binance_reference_client import download_binance_history
 from src.exchange.bybit_reference_client import download_bybit_history
+from src.exchange.okx_reference_client import download_okx_history
 from src.market_data.data_quality import audit_candles, compare_candle_sets
 from src.market_data.history_downloader import download_bitunix_history, recheck_bitunix_history
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
@@ -26,7 +27,7 @@ def parse_utc_ms(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Audit Bitunix candles against independent Binance and Bybit futures history."
+        description="Audit Bitunix candles against independent OKX, Binance and Bybit futures history."
     )
     parser.add_argument("--start", required=True, type=parse_utc_ms)
     parser.add_argument("--end", required=True, type=parse_utc_ms)
@@ -103,8 +104,9 @@ async def run(args):
         "period": {"start_ms_inclusive": args.start, "end_ms_exclusive": args.end},
         "sources": {
             "primary": "Bitunix Futures REST /api/v1/futures/market/kline",
-            "reference_1": "Bybit V5 linear /v5/market/kline (trade-price candles)",
-            "reference_2": "Binance USD-M Futures /fapi/v1/klines (trade-price candles)",
+            "reference_1": "OKX V5 USDT-SWAP /api/v5/market/history-candles (trade-price candles)",
+            "reference_2": "Bybit V5 linear /v5/market/kline (trade-price candles)",
+            "reference_3": "Binance USD-M Futures /fapi/v1/klines (trade-price candles)",
         },
         "results": {},
         "policy": "Reference sources are diagnostic only; never merge, fill or replace Bitunix candles.",
@@ -118,6 +120,9 @@ async def run(args):
             )
             bitunix_mark = await download_bitunix_history(
                 symbol, interval, args.start, args.end, price_type="MARK_PRICE"
+            )
+            okx, okx_error = await _reference_download(
+                "okx", download_okx_history, symbol, interval, args.start, args.end
             )
             bybit, bybit_error = await _reference_download(
                 "bybit", download_bybit_history, symbol, interval, args.start, args.end
@@ -163,6 +168,10 @@ async def run(args):
                         "details": mark_recheck.details,
                     } if mark_recheck else {"status": "not_needed", "recovered": 0, "unresolved": 0}),
                 },
+                "okx_usdt_swap": (
+                    summarize(okx, interval, args.start, args.end)
+                    if okx is not None else {"status": "unavailable", "error": okx_error}
+                ),
                 "bybit_linear": (
                     summarize(bybit, interval, args.start, args.end)
                     if bybit is not None else {"status": "unavailable", "error": bybit_error}
@@ -173,11 +182,22 @@ async def run(args):
                 ),
                 "timestamp_coverage": {
                     "bitunix_last_vs_mark": comparison_summary(final_last, final_mark),
+                    "bitunix_last_vs_okx": (
+                        comparison_summary(final_last, okx) if okx is not None else None
+                    ),
                     "bitunix_last_vs_bybit": (
                         comparison_summary(final_last, bybit) if bybit is not None else None
                     ),
                     "bitunix_last_vs_binance": (
                         comparison_summary(final_last, binance) if binance is not None else None
+                    ),
+                    "okx_vs_bybit": (
+                        comparison_summary(okx, bybit)
+                        if okx is not None and bybit is not None else None
+                    ),
+                    "okx_vs_binance": (
+                        comparison_summary(okx, binance)
+                        if okx is not None and binance is not None else None
                     ),
                     "bybit_vs_binance": (
                         comparison_summary(bybit, binance)
