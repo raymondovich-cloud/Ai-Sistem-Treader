@@ -108,7 +108,8 @@ async def capture(
     channel = f"{prefix}_kline_{CHANNEL_SUFFIX[interval]}"
     output.parent.mkdir(parents=True, exist_ok=True)
     deadline = asyncio.get_running_loop().time() + seconds
-    total_count = total_invalid = reconnects = connection_attempts = 0
+    totals = {"updates": 0, "invalid_ohlc_updates": 0}
+    reconnects = connection_attempts = 0
     last_error = None
 
     # Append mode is essential: a reconnect must never truncate earlier evidence.
@@ -120,8 +121,7 @@ async def capture(
                     WS_URI, ping_interval=20, ping_timeout=20, close_timeout=5
                 ) as socket:
                     await _subscribe_and_record(
-                        socket, symbol, channel, deadline, file,
-                        {"updates": total_count, "invalid_ohlc_updates": total_invalid},
+                        socket, symbol, channel, deadline, file, totals
                     )
                     # A normal deadline exit is the only successful terminal state.
                     if asyncio.get_running_loop().time() >= deadline:
@@ -147,8 +147,8 @@ async def capture(
             await asyncio.sleep(min(delay, remaining))
 
     result = {
-        "updates": total_count,
-        "invalid_ohlc_updates": total_invalid,
+        "updates": totals["updates"],
+        "invalid_ohlc_updates": totals["invalid_ohlc_updates"],
         "reconnects": reconnects,
         "connection_attempts": connection_attempts,
         "completed": asyncio.get_running_loop().time() >= deadline,
