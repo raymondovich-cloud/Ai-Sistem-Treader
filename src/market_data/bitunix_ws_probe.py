@@ -14,7 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import websockets
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, WebSocketException
 
 CHANNEL_SUFFIX = {
     "1m": "1min", "3m": "3min", "5m": "5min", "15m": "15min",
@@ -132,7 +132,7 @@ async def capture(
             except asyncio.TimeoutError:
                 # recv timeout is the capture deadline, not a transport failure.
                 break
-            except (ConnectionClosed, OSError, websockets.WebSocketException) as exc:
+            except (ConnectionClosed, OSError, WebSocketException) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
 
             if reconnects >= max_reconnects:
