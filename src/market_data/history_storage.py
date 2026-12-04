@@ -1,0 +1,50 @@
+"""CSV persistence for normalized historical futures candles."""
+
+from __future__ import annotations
+
+import csv
+from datetime import datetime, timezone
+from pathlib import Path
+
+from src.exchange.bitunix_public_client import Candle
+
+CSV_COLUMNS = (
+    "timestamp",
+    "timestamp_ms",
+    "symbol",
+    "interval",
+    "open",
+    "high",
+    "low",
+    "close",
+    "base_volume",
+    "quote_volume",
+)
+
+
+def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
+    """Write candles in ascending order with an ISO-8601 UTC timestamp."""
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ordered = sorted(candles, key=lambda candle: candle.open_time_ms)
+
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        for candle in ordered:
+            timestamp = datetime.fromtimestamp(
+                candle.open_time_ms / 1000, tz=timezone.utc
+            ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            writer.writerow({
+                "timestamp": timestamp,
+                "timestamp_ms": candle.open_time_ms,
+                "symbol": candle.symbol,
+                "interval": candle.interval,
+                "open": str(candle.open),
+                "high": str(candle.high),
+                "low": str(candle.low),
+                "close": str(candle.close),
+                "base_volume": str(candle.base_volume),
+                "quote_volume": str(candle.quote_volume),
+            })
+    return path
