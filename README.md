@@ -68,9 +68,11 @@ python -m src.market_data.history_cli \
 
 CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`.
 Columns: `timestamp` (ISO-8601 UTC), `timestamp_ms`, `symbol`, `interval`,
-`open`, `high`, `low`, `close`, `base_volume`, `quote_volume`.
-The downloader reports duplicate rows and missing candle open times. It does
-not silently fill gaps or synthesize candles.
+`open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`.
+The downloader reports duplicate rows, missing candle open times and OHLC
+inconsistencies. It preserves exchange-returned candles but marks invalid
+OHLC rows as `ohlc_valid=false`; strategy and backtest code must exclude or
+explicitly handle those rows. It does not silently fill gaps or synthesize candles.
 
 ### Bitunix history pagination constraints
 
