@@ -27,3 +27,4 @@ def test_write_candles_csv_has_explicit_columns_and_utc_timestamp(tmp_path):
     assert rows[0]["timestamp"] == "1970-01-01T00:00:00.000Z"
     assert rows[0]["timestamp_ms"] == "0"
     assert rows[0]["close"] == "105"
+    assert rows[0]["ohlc_valid"] == "true"
