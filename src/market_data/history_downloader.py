@@ -188,3 +188,143 @@ async def download_bitunix_history(
         return await download_history(
             client, symbol, interval, start_time_ms, end_time_ms, price_type=price_type
         )
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryRecheckResult:
+    """Evidence from isolated, repeated requests for malformed candles."""
+
+    candles: list[Candle]
+    recovered_count: int
+    unresolved_count: int
+    details: list[dict]
+
+
+def _candle_values(candle: Candle) -> tuple:
+    return (
+        candle.open, candle.high, candle.low, candle.close,
+        candle.base_volume, candle.quote_volume,
+    )
+
+
+async def recheck_invalid_candles(
+    client: KlineClient,
+    candles: list[Candle],
+    *,
+    price_type: str = "LAST_PRICE",
+    repeats: int = 3,
+    request_interval_seconds: float = 0.12,
+    retries: int = 2,
+    backoff_seconds: float = 0.5,
+) -> HistoryRecheckResult:
+    """Re-fetch each invalid OHLC candle in isolation before allowing recovery.
+
+    A malformed batch result is replaced only when three isolated requests
+    return the exact target timestamp with identical, valid OHLC and
+    non-negative volumes. Any disagreement or failed request remains
+    quarantined. No interpolation or cross-exchange substitution is performed.
+    """
+    if price_type not in {"LAST_PRICE", "MARK_PRICE"}:
+        raise ValueError("price_type must be LAST_PRICE or MARK_PRICE")
+    if repeats < 2:
+        raise ValueError("At least two isolated rechecks are required")
+    if request_interval_seconds < 0:
+        raise ValueError("request_interval_seconds must be non-negative")
+
+    ordered = sorted(candles, key=lambda item: item.open_time_ms)
+    replacements: dict[int, Candle] = {}
+    details: list[dict] = []
+    previous_request = False
+
+    for original in ordered:
+        if original.ohlc_valid:
+            continue
+        step = interval_milliseconds(original.interval)
+        samples: list[Candle] = []
+        sample_errors: list[str] = []
+
+        for _ in range(repeats):
+            if previous_request and request_interval_seconds:
+                await asyncio.sleep(request_interval_seconds)
+            previous_request = True
+            try:
+                page, _ = await _request_page(
+                    client=client,
+                    symbol=original.symbol,
+                    interval=original.interval,
+                    limit=1,
+                    end_time_ms=original.open_time_ms + step,
+                    retries=retries,
+                    backoff_seconds=backoff_seconds,
+                    price_type=price_type,
+                )
+                match = next(
+                    (row for row in page if row.open_time_ms == original.open_time_ms),
+                    None,
+                )
+                if match is None:
+                    sample_errors.append("target_timestamp_not_returned")
+                else:
+                    samples.append(match)
+            except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+                sample_errors.append(f"{type(exc).__name__}: {exc}")
+
+        sample_values = [_candle_values(row) for row in samples]
+        all_identical = (
+            len(samples) == repeats
+            and len(set(sample_values)) == 1
+        )
+        all_valid = all(
+            row.ohlc_valid and row.base_volume >= 0 and row.quote_volume >= 0
+            for row in samples
+        )
+        recovered = all_identical and all_valid
+        if recovered:
+            replacements[original.open_time_ms] = samples[0]
+
+        details.append({
+            "open_time_ms": original.open_time_ms,
+            "price_type": price_type,
+            "repeats_requested": repeats,
+            "responses_received": len(samples),
+            "samples": [
+                {
+                    "open": str(row.open), "high": str(row.high),
+                    "low": str(row.low), "close": str(row.close),
+                    "base_volume": str(row.base_volume),
+                    "quote_volume": str(row.quote_volume),
+                    "ohlc_valid": row.ohlc_valid,
+                }
+                for row in samples
+            ],
+            "errors": sample_errors,
+            "identical_responses": all_identical,
+            "all_responses_valid": all_valid,
+            "status": "recovered" if recovered else (
+                "inconsistent_responses" if len(samples) >= 2 else "unresolved"
+            ),
+        })
+
+    final_candles = [replacements.get(row.open_time_ms, row) for row in ordered]
+    return HistoryRecheckResult(
+        candles=final_candles,
+        recovered_count=len(replacements),
+        unresolved_count=len(details) - len(replacements),
+        details=details,
+    )
+
+
+async def recheck_bitunix_history(
+    symbol: str,
+    interval: str,
+    candles: list[Candle],
+    *,
+    base_url: str = "https://fapi.bitunix.com",
+    price_type: str = "LAST_PRICE",
+    repeats: int = 3,
+) -> HistoryRecheckResult:
+    """Run isolated historical checks using a fresh public Bitunix client."""
+    async with BitunixPublicClient(base_url=base_url) as client:
+        return await recheck_invalid_candles(
+            client, candles, price_type=price_type, repeats=repeats
+        )
