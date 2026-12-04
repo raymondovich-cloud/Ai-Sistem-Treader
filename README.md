@@ -231,8 +231,9 @@ three isolated responses:
 
 If the responses disagree, the target candle is missing, or the isolated
 responses are themselves malformed, the original row remains in quarantine.
-The audit JSON records every isolated sample, errors, and the recovery status
-(recovered, persistent_invalid, inconsistent_responses, or unresolved).
+The audit JSON preserves the original malformed values, every isolated sample,
+errors, and the recovery status (recovered, persistent_invalid,
+inconsistent_responses, or unresolved).
 This is a conservative retry/recovery mechanism, not proof that the exchange
 has permanently corrected its historical database. No values are interpolated
 or taken from Binance/WebSocket data.
