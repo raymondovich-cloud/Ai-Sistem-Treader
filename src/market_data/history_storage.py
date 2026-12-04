@@ -6,7 +6,7 @@ import csv
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.exchange.bitunix_public_client import Candle
+from src.exchange.bitunix_public_client import Candle\nfrom src.market_data.history_downloader import interval_milliseconds
 
 CSV_COLUMNS = (
     "timestamp",
@@ -53,7 +53,7 @@ def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
 
 
 def write_quality_split(candles: list[Candle], output_path: str | Path) -> tuple[Path, Path | None]:
-    """Write only valid OHLC rows to the backtest CSV and invalid rows separately."""
+    """Write valid, aligned, non-negative-volume rows to backtest CSV; quarantine the rest."""
     ordered = sorted(candles, key=lambda candle: candle.open_time_ms)
     clean = [candle for candle in ordered if candle.ohlc_valid]
     rejected = [candle for candle in ordered if not candle.ohlc_valid]
