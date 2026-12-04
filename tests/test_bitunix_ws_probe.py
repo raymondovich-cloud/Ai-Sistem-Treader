@@ -30,13 +30,16 @@ async def test_capture_reconnects_and_appends_after_connection_drop(tmp_path, mo
     class FakeSocket:
         def __init__(self, fail=False):
             self.fail = fail
+            self.sent_before_fail = False
 
         async def send(self, message):
             assert json.loads(message)["op"] == "subscribe"
 
         async def recv(self):
+            if self.fail and not self.sent_before_fail:
+                self.sent_before_fail = True
+                return _payload()
             if self.fail:
-                self.fail = False
                 raise OSError("simulated connection drop")
             await asyncio.sleep(0.01)
             return _payload()
@@ -74,6 +77,7 @@ async def test_capture_reconnects_and_appends_after_connection_drop(tmp_path, mo
     lines = output.read_text(encoding="utf-8").splitlines()
     assert result["reconnects"] == 1
     assert result["connection_attempts"] == 2
+    # A row written before a transport failure must still be counted.
     assert result["updates"] >= 1
     assert len(lines) >= 2
     assert json.loads(lines[0]) == {"prior": "record"}
