@@ -15,3 +15,6 @@ build/
 *.sqlite3
 *.db
 .DS_Store
+
+# Downloaded market history is local data, never commit generated datasets.
+data/market_history/
