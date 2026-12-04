@@ -19,6 +19,7 @@ CSV_COLUMNS = (
     "close",
     "base_volume",
     "quote_volume",
+    "ohlc_valid",
 )
 
 
@@ -46,5 +47,6 @@ def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
                 "close": str(candle.close),
                 "base_volume": str(candle.base_volume),
                 "quote_volume": str(candle.quote_volume),
+                "ohlc_valid": str(candle.ohlc_valid).lower(),
             })
     return path
