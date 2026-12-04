@@ -8,7 +8,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config.settings import settings
-from src.market_data.history_downloader import download_bitunix_history, recheck_bitunix_history
+from src.market_data.history_downloader import (
+    download_bitunix_history,
+    recheck_bitunix_history,
+)
 from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
@@ -45,22 +48,39 @@ async def run(args: argparse.Namespace) -> None:
                 end_time_ms=args.end,
                 base_url=settings.bitunix_base_url,
             )
+            recheck = None
+            if any(not candle.ohlc_valid for candle in result.candles):
+                recheck = await recheck_bitunix_history(
+                    symbol, interval, result.candles,
+                    base_url=settings.bitunix_base_url,
+                    price_type="LAST_PRICE",
+                )
+                result_candles = recheck.candles
+            else:
+                result_candles = result.candles
+
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
-            clean_output, quarantine_output = write_quality_split(result.candles, output)
+            clean_output, quarantine_output = write_quality_split(result_candles, output)
+            invalid_count = sum(not candle.ohlc_valid for candle in result_candles)
             print(
-                f"{symbol.upper()} {interval}: {len(result.candles)} candles, "
+                f"{symbol.upper()} {interval}: {len(result_candles)} candles, "
                 f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
                 f"{len(result.missing_open_times_ms)} missing, "
-                f"{invalid_count} invalid OHLC after recheck; clean backtest CSV -> {clean_output}"
+                f"{invalid_count} invalid OHLC after recheck; "
+                f"clean backtest CSV -> {clean_output}"
             )
+            if recheck:
+                print(
+                    f"  Isolated recheck: recovered={recheck.recovered_count}, "
+                    f"still_invalid={recheck.unresolved_count}"
+                )
             if result.missing_open_times_ms:
                 print(
                     "  Missing UTC opens (first 10): "
                     + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
                 )
-
             if quarantine_output:
-                print(f"  Rejected OHLC rows quarantined -> {quarantine_output}")
+                print(f"  Rejected rows quarantined -> {quarantine_output}")
 
             invalid_candles = [candle for candle in result_candles if not candle.ohlc_valid]
             for candle in invalid_candles[:5]:
