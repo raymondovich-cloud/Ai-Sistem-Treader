@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config.settings import settings
-from src.market_data.history_downloader import download_bitunix_history
+from src.market_data.history_downloader import download_bitunix_history, recheck_bitunix_history
 from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
@@ -51,7 +51,7 @@ async def run(args: argparse.Namespace) -> None:
                 f"{symbol.upper()} {interval}: {len(result.candles)} candles, "
                 f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
                 f"{len(result.missing_open_times_ms)} missing, "
-                f"{result.invalid_ohlc_count} invalid OHLC; clean backtest CSV -> {clean_output}"
+                f"{invalid_count} invalid OHLC after recheck; clean backtest CSV -> {clean_output}"
             )
             if result.missing_open_times_ms:
                 print(
@@ -62,7 +62,7 @@ async def run(args: argparse.Namespace) -> None:
             if quarantine_output:
                 print(f"  Rejected OHLC rows quarantined -> {quarantine_output}")
 
-            invalid_candles = [candle for candle in result.candles if not candle.ohlc_valid]
+            invalid_candles = [candle for candle in result_candles if not candle.ohlc_valid]
             for candle in invalid_candles[:5]:
                 print(
                     f"  Invalid OHLC at {candle.open_time_ms}: "
