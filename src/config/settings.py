@@ -10,7 +10,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    bitunix_base_url: str = "https://fapi.bitunix.com"
+    bybit_base_url: str = "https://api.bybit.com"
     trading_mode: str = "signals"
     enable_live_trading: bool = False
     log_level: str = "INFO"
