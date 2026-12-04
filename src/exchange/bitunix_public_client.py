@@ -84,7 +84,7 @@ def parse_klines(payload: dict[str, Any], symbol: str, interval: str) -> list[Ca
         if candle.high < max(candle.open, candle.close, candle.low):
             raise ValueError("Kline high is inconsistent with OHLC values")
         if candle.low > min(candle.open, candle.close, candle.high):
-            raise ValueError("Kline low is inconsistent with OHLC values")
+            raise ValueError(f"Kline low {candle.low} exceeds the lower of open {candle.open} and close {candle.close}")
         if candle.base_volume < 0 or candle.quote_volume < 0:
             raise ValueError("Kline volumes cannot be negative")
         candles_by_time[open_time_ms] = candle
