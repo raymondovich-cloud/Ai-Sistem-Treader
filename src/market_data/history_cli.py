@@ -10,7 +10,7 @@ from pathlib import Path
 from src.config.settings import settings
 from src.exchange.bybit_reference_client import download_bybit_history
 from src.market_data.data_quality import classify_candle
-from src.market_data.history_downloader import find_missing_candles
+from src.market_data.timeframes import find_missing_candles
 from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
