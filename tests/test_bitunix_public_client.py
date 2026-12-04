@@ -46,7 +46,7 @@ def test_parse_klines_rejects_api_error():
         parse_klines({"code": 10001, "msg": "bad request", "data": []}, "BTCUSDT", "15m")
 
 
-def test_parse_klines_rejects_inconsistent_ohlc():
+def test_parse_klines_flags_inconsistent_ohlc_without_discarding_row():
     payload = {
         "code": 0,
         "data": [{
@@ -60,8 +60,9 @@ def test_parse_klines_rejects_inconsistent_ohlc():
         }],
     }
 
-    with pytest.raises(ValueError, match="high is inconsistent"):
-        parse_klines(payload, "BTCUSDT", "15m")
+    candles = parse_klines(payload, "BTCUSDT", "15m")
+    assert len(candles) == 1
+    assert candles[0].ohlc_valid is False
 
 
 def test_parse_klines_rejects_negative_volume():
@@ -82,7 +83,7 @@ def test_parse_klines_rejects_negative_volume():
         parse_klines(payload, "BTCUSDT", "15m")
 
 
-def test_parse_klines_rejects_low_above_open_or_close():
+def test_parse_klines_flags_low_above_open_or_close():
     payload = {
         "code": 0,
         "data": [{
@@ -96,5 +97,5 @@ def test_parse_klines_rejects_low_above_open_or_close():
         }],
     }
 
-    with pytest.raises(ValueError, match="Kline low"):
-        parse_klines(payload, "BTCUSDT", "15m")
+    candles = parse_klines(payload, "BTCUSDT", "15m")
+    assert candles[0].ohlc_valid is False
