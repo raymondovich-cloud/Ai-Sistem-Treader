@@ -157,3 +157,100 @@ async def test_download_passes_explicit_mark_price_type():
         request_interval_seconds=0, price_type="MARK_PRICE",
     )
     assert fake.price_types == ["MARK_PRICE"]
+
+
+def malformed_candle(timestamp=0, high="12", low="10.5", close="11"):
+    return Candle(
+        symbol="BTCUSDT", interval="15m", open_time_ms=timestamp,
+        open=Decimal("10"), high=Decimal(high), low=Decimal(low),
+        close=Decimal(close), base_volume=Decimal("1"),
+        quote_volume=Decimal("11"),
+    )
+
+
+class RecheckClient:
+    def __init__(self, pages):
+        self.pages = list(pages)
+        self.calls = []
+
+    async def get_klines(self, symbol, interval, limit=200, end_time_ms=None,
+                         price_type="LAST_PRICE"):
+        self.calls.append((symbol, interval, limit, end_time_ms, price_type))
+        page = self.pages.pop(0)
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+
+@pytest.mark.asyncio
+async def test_recheck_recovers_only_three_identical_valid_isolated_responses(monkeypatch):
+    from src.market_data.history_downloader import recheck_invalid_candles
+
+    async def no_sleep(_seconds):
+        return None
+    monkeypatch.setattr("src.market_data.history_downloader.asyncio.sleep", no_sleep)
+
+    original = malformed_candle()
+    corrected = candle(0)
+    fake = RecheckClient([[corrected], [corrected], [corrected]])
+
+    result = await recheck_invalid_candles(
+        fake, [original], price_type="LAST_PRICE", request_interval_seconds=0,
+    )
+
+    assert result.recovered_count == 1
+    assert result.unresolved_count == 0
+    assert result.candles == [corrected]
+    assert len(fake.calls) == 3
+    assert all(call[2] == 1 and call[3] == 900_000 for call in fake.calls)
+    assert result.details[0]["status"] == "recovered"
+
+
+@pytest.mark.asyncio
+async def test_recheck_keeps_candle_quarantined_when_repeated_values_disagree(monkeypatch):
+    from src.market_data.history_downloader import recheck_invalid_candles
+
+    async def no_sleep(_seconds):
+        return None
+    monkeypatch.setattr("src.market_data.history_downloader.asyncio.sleep", no_sleep)
+
+    original = malformed_candle()
+    samples = [
+        candle(0),
+        Candle(
+            symbol="BTCUSDT", interval="15m", open_time_ms=0,
+            open=Decimal("10"), high=Decimal("13"), low=Decimal("9"),
+            close=Decimal("11"), base_volume=Decimal("1"),
+            quote_volume=Decimal("11"),
+        ),
+        candle(0),
+    ]
+    result = await recheck_invalid_candles(
+        RecheckClient([[row] for row in samples]),
+        [original], request_interval_seconds=0,
+    )
+
+    assert result.recovered_count == 0
+    assert result.unresolved_count == 1
+    assert result.candles == [original]
+    assert result.details[0]["status"] == "inconsistent_responses"
+
+
+@pytest.mark.asyncio
+async def test_recheck_does_not_recover_persistently_invalid_candle(monkeypatch):
+    from src.market_data.history_downloader import recheck_invalid_candles
+
+    async def no_sleep(_seconds):
+        return None
+    monkeypatch.setattr("src.market_data.history_downloader.asyncio.sleep", no_sleep)
+
+    original = malformed_candle()
+    result = await recheck_invalid_candles(
+        RecheckClient([[original], [original], [original]]),
+        [original], request_interval_seconds=0,
+    )
+
+    assert result.recovered_count == 0
+    assert result.unresolved_count == 1
+    assert result.candles == [original]
+    assert result.details[0]["all_responses_valid"] is False
