@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+
+import httpx
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
@@ -79,9 +81,24 @@ async def run(args):
             bitunix_mark = await download_bitunix_history(
                 symbol, interval, args.start, args.end, price_type="MARK_PRICE"
             )
-            binance = await download_binance_history(
-                symbol, interval, args.start, args.end
-            )
+            binance_error = None
+            try:
+                binance = await download_binance_history(
+                    symbol, interval, args.start, args.end
+                )
+            except httpx.HTTPError as exc:
+                # Binance may be unavailable from a runner region (for example HTTP 451).
+                # Keep the primary Bitunix audit usable and record the reference failure.
+                binance = None
+                binance_error = {
+                    "type": type(exc).__name__,
+                    "message": str(exc),
+                    "http_status": (
+                        exc.response.status_code
+                        if isinstance(exc, httpx.HTTPStatusError)
+                        else None
+                    ),
+                }
             report["results"][key] = {
                 "bitunix_last_price": summarize(
                     bitunix_last.candles, interval, args.start, args.end
@@ -89,19 +106,26 @@ async def run(args):
                 "bitunix_mark_price": summarize(
                     bitunix_mark.candles, interval, args.start, args.end
                 ),
-                "binance_usdm": summarize(binance, interval, args.start, args.end),
+                "binance_usdm": (
+                    summarize(binance, interval, args.start, args.end)
+                    if binance is not None
+                    else {"status": "unavailable", "error": binance_error}
+                ),
                 "timestamp_coverage": {
                     "bitunix_last_vs_mark": comparison_summary(
                         bitunix_last.candles, bitunix_mark.candles
                     ),
-                    "bitunix_last_vs_binance": comparison_summary(
-                        bitunix_last.candles, binance
+                    "bitunix_last_vs_binance": (
+                        comparison_summary(bitunix_last.candles, binance)
+                        if binance is not None
+                        else None
                     ),
                 },
             }
             print(
                 f"  LAST={len(bitunix_last.candles)} "
-                f"MARK={len(bitunix_mark.candles)} BINANCE={len(binance)}"
+                f"MARK={len(bitunix_mark.candles)} "
+                f"BINANCE={len(binance) if binance is not None else 'unavailable'}"
             )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
