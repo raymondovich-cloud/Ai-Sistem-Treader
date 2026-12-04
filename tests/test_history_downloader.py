@@ -3,7 +3,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from src.exchange.bitunix_public_client import Candle
+from src.market_data.models import Candle
 from src.market_data.history_downloader import (
     download_history,
     find_missing_candles,
