@@ -300,8 +300,11 @@ async def recheck_invalid_candles(
             "errors": sample_errors,
             "identical_responses": all_identical,
             "all_responses_valid": all_valid,
-            "status": "recovered" if recovered else (
-                "inconsistent_responses" if len(samples) >= 2 else "unresolved"
+            "status": (
+                "recovered" if recovered else
+                "persistent_invalid" if len(samples) == repeats and all_identical and not all_valid else
+                "inconsistent_responses" if len(samples) >= 2 and not all_identical else
+                "unresolved"
             ),
         })
 
