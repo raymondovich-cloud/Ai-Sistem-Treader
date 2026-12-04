@@ -138,3 +138,22 @@ async def test_download_counts_invalid_ohlc_rows():
     )
     assert result.invalid_ohlc_count == 1
     assert len(result.candles) == 1
+
+
+@pytest.mark.asyncio
+async def test_download_passes_explicit_mark_price_type():
+    class PriceTypeClient:
+        def __init__(self):
+            self.price_types = []
+
+        async def get_klines(self, symbol, interval, limit=200, end_time_ms=None,
+                             price_type="LAST_PRICE"):
+            self.price_types.append(price_type)
+            return [candle(0)]
+
+    fake = PriceTypeClient()
+    await download_history(
+        fake, "BTCUSDT", "15m", 0, 900_000,
+        request_interval_seconds=0, price_type="MARK_PRICE",
+    )
+    assert fake.price_types == ["MARK_PRICE"]
