@@ -36,5 +36,6 @@ async def collect_market_snapshot() -> None:
                 print(
                     f"  {timeframe}: candles={len(candles)} "
                     f"last_closed={latest.close} "
-                    f"open_time_ms={latest.open_time_ms}"
+                    f"open_time_ms={latest.open_time_ms} "
+                    f"invalid_ohlc={sum(not candle.ohlc_valid for candle in candles)}"
                 )
