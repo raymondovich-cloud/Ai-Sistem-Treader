@@ -80,3 +80,21 @@ def test_parse_klines_rejects_negative_volume():
 
     with pytest.raises(ValueError, match="volumes cannot be negative"):
         parse_klines(payload, "BTCUSDT", "15m")
+
+
+def test_parse_klines_rejects_low_above_open_or_close():
+    payload = {
+        "code": 0,
+        "data": [{
+            "time": 1,
+            "open": "10",
+            "high": "12",
+            "low": "10.5",
+            "close": "11",
+            "baseVol": "1",
+            "quoteVol": "11",
+        }],
+    }
+
+    with pytest.raises(ValueError, match="Kline low"):
+        parse_klines(payload, "BTCUSDT", "15m")
