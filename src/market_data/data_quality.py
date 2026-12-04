@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Iterable
 
-from src.exchange.bitunix_public_client import Candle
+from src.market_data.models import Candle
 from src.market_data.history_downloader import find_missing_candles, interval_milliseconds
 
 
