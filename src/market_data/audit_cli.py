@@ -136,7 +136,9 @@ async def run(args):
             last_summary = summarize(final_last, interval, args.start, args.end)
             mark_summary = summarize(final_mark, interval, args.start, args.end)
             last_summary["initial_invalid_ohlc"] = initial_last["invalid_ohlc"]
+            last_summary["initial_invalid_ohlc_details"] = initial_last["invalid_ohlc_details"]
             mark_summary["initial_invalid_ohlc"] = initial_mark["invalid_ohlc"]
+            mark_summary["initial_invalid_ohlc_details"] = initial_mark["invalid_ohlc_details"]
 
             report["results"][key] = {
                 "bitunix_last_price": last_summary,
@@ -173,7 +175,8 @@ async def run(args):
                 },
             }
             print(
-                f"  LAST={len(bitunix_last.candles)} MARK={len(bitunix_mark.candles)} "
+                f"  LAST={len(final_last)} ({last_summary['invalid_ohlc']} invalid after recheck), "
+                f"MARK={len(final_mark)} ({mark_summary['invalid_ohlc']} invalid after recheck), "
                 f"BINANCE={len(binance) if binance is not None else 'unavailable'}"
             )
 
