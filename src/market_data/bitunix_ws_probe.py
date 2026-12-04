@@ -78,7 +78,7 @@ async def _subscribe_and_record(
         row = normalize_ws_message(payload, received)
         if row is None:
             continue
-        output_file.write(json.dumps(row, ensure_ascii=False) + "\\n")
+        output_file.write(json.dumps(row, ensure_ascii=False) + "\n")
         output_file.flush()
         count += 1
         invalid += int(not row["ohlc_valid"])
