@@ -254,3 +254,4 @@ async def test_recheck_does_not_recover_persistently_invalid_candle(monkeypatch)
     assert result.unresolved_count == 1
     assert result.candles == [original]
     assert result.details[0]["all_responses_valid"] is False
+    assert result.details[0]["status"] == "persistent_invalid"
