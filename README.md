@@ -168,7 +168,7 @@ must not be used to fill or replace Bitunix rows.
 
 ### Live WebSocket Kline probe
 
-Capture a short public WebSocket sample:
+Capture a public WebSocket sample. The probe reconnects after transport drops\n(with exponential backoff, up to 10 reconnects by default) and appends to the\nexisting JSONL file rather than truncating earlier records:
 
 ```bash
 python -m src.market_data.bitunix_ws_probe \
