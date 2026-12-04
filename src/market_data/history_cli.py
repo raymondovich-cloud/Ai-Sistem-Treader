@@ -59,6 +59,13 @@ async def run(args: argparse.Namespace) -> None:
                     + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
                 )
 
+            invalid_candles = [candle for candle in result.candles if not candle.ohlc_valid]
+            for candle in invalid_candles[:5]:
+                print(
+                    f"  Invalid OHLC at {candle.open_time_ms}: "
+                    f"O={candle.open} H={candle.high} L={candle.low} C={candle.close}"
+                )
+
 
 def main() -> None:
     parser = build_parser()
