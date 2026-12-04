@@ -96,6 +96,13 @@ The downloader waits 120 ms between pages (about 8.3 requests/second), retries
 transient HTTP/network failures with exponential backoff, and does not retry
 ordinary client errors. Network/API availability is not guaranteed.
 
+The first live API smoke test returned some candles whose `high`/`low` values
+did not contain both `open` and `close` (observed in several 15m/1h samples).
+These rows are preserved with `ohlc_valid=false` instead of silently altering
+exchange data. Do not feed such rows into indicator or backtest calculations
+until the data anomaly is understood; this is an observed data-quality issue,
+not an assumption that all Bitunix candles are malformed.
+
 Run tests with `pytest -q`. Historical downloads are separate from the
 startup market snapshot. No authenticated endpoints or order execution are
 used.
