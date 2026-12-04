@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 
 from src.market_data.models import Candle
-from src.market_data.history_downloader import interval_milliseconds
+from src.market_data.timeframes import interval_milliseconds
 
 
 def parse_binance_klines(rows: Any, symbol: str, interval: str) -> list[Candle]:
