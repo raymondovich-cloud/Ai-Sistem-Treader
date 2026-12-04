@@ -33,7 +33,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -49,15 +49,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compare Bitunix REST and Binance USD-M REST
+      - name: Compare Bitunix, Bybit linear and Binance USD-M history
         env:
           AUDIT_START: ${{ inputs.start }}
           AUDIT_END: ${{ inputs.end }}
           AUDIT_SYMBOLS: ${{ inputs.symbols }}
           AUDIT_INTERVALS: ${{ inputs.intervals }}
         run: |
-          # GitHub's workflow_dispatch form may pad string inputs with whitespace.
-          # Trim all scalar/list inputs before parsing timestamps and arrays.
           AUDIT_START="$(printf '%s' "$AUDIT_START" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           AUDIT_END="$(printf '%s' "$AUDIT_END" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           AUDIT_SYMBOLS="$(printf '%s' "$AUDIT_SYMBOLS" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
