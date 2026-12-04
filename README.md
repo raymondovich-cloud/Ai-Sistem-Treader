@@ -233,7 +233,13 @@ If the responses disagree, the target candle is missing, or the isolated
 responses are themselves malformed, the original row remains in quarantine.
 The audit JSON preserves the original malformed values, every isolated sample,
 errors, and the recovery status (recovered, persistent_invalid,
-inconsistent_responses, or unresolved).
+inconsistent_responses, or unresolved). When the client supports raw capture,
+each isolated response also includes the original decoded API row under
+`raw_responses` (including the exact `open`, `high`, `low`, `close`,
+`baseVol` and `quoteVol` strings returned by the endpoint). The parser then
+normalizes those same fields to `Decimal`; it does not reorder OHLC values.
+This allows the next audit to distinguish an exchange response that already
+contains malformed values from a discrepancy introduced during parsing.
 This is a conservative retry/recovery mechanism, not proof that the exchange
 has permanently corrected its historical database. No values are interpolated
 or taken from Binance/WebSocket data.
