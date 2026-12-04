@@ -1,6 +1,7 @@
-"""Public Bybit V5 linear-contract Kline reference client.
+"""Public Bybit V5 linear-contract Kline history downloader.
 
-Diagnostic only: Bybit candles are never merged into Bitunix history.
+This is the primary historical source for the bot. Independent exchanges are
+used only for diagnostics and are never merged into Bybit candles.
 """
 from __future__ import annotations
 
