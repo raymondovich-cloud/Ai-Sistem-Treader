@@ -202,3 +202,15 @@ boundary-capture experiment.
   was captured or that Bitunix history is proven complete.
 - No result in the audit can establish the root cause of the earlier OHLC
   anomalies without repeated observations and a verified same-series sample.
+
+
+### Run the audit in GitHub Actions (no local Python required)
+
+Open the repository's **Actions** tab, select **Market data quality audit**,
+choose **Run workflow**, and provide an inclusive UTC start and exclusive UTC
+end. Keep both timestamps aligned to the requested intervals. The default
+symbols and intervals cover BTCUSDT/ETHUSDT/SOLUSDT and 15m/1h. Enable
+`capture_ws` to collect a 120-second BTCUSDT 15m LAST_PRICE WebSocket sample.
+The workflow uploads the JSON report and optional JSONL stream capture as a
+14-day artifact. This workflow is manual; it does not place orders and uses
+only public endpoints.
