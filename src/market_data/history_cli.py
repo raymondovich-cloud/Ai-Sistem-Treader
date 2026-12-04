@@ -60,14 +60,15 @@ async def run(args: argparse.Namespace) -> None:
                 result_candles = result.candles
 
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
-            clean_output, quarantine_output = write_quality_split(result_candles, output)
-            invalid_count = sum(not candle.ohlc_valid for candle in result_candles)
+            clean_output, quarantine_output, unverified_output = write_quality_split(result_candles, output)
+            invalid_count = sum(not candle.ohlc_valid or candle.base_volume < 0 or candle.quote_volume < 0 or candle.open_time_ms % (900_000 if interval == "15m" else 3_600_000) != 0 for candle in result_candles)
+            unverified_count = len(result_candles) - invalid_count
             print(
                 f"{symbol.upper()} {interval}: {len(result_candles)} candles, "
                 f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
                 f"{len(result.missing_open_times_ms)} missing, "
-                f"{invalid_count} invalid OHLC after recheck; "
-                f"clean backtest CSV -> {clean_output}"
+                f"{invalid_count} invalid; {unverified_count} structurally sound but unverified; "
+                f"backtest-eligible CSV -> {clean_output}"
             )
             if recheck:
                 print(
@@ -80,7 +81,11 @@ async def run(args: argparse.Namespace) -> None:
                     + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
                 )
             if quarantine_output:
-                print(f"  Rejected rows quarantined -> {quarantine_output}")
+                print(f"  Invalid rows quarantined -> {quarantine_output}")
+            if unverified_output:
+                print(f"  Unverified rows preserved separately -> {unverified_output}")
+            if not clean_output.stat().st_size or clean_output.read_text(encoding="utf-8").count("\\n") <= 1:
+                print("  No source-verified candles are eligible for backtesting yet.")
 
             invalid_candles = [candle for candle in result_candles if not candle.ohlc_valid]
             for candle in invalid_candles[:5]:
