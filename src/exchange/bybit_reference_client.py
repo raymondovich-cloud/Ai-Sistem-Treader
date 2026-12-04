@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 
 from src.market_data.models import Candle
-from src.market_data.history_downloader import interval_milliseconds
+from src.market_data.timeframes import interval_milliseconds
 
 BYBIT_BASE_URL = "https://api.bybit.com"
 BYBIT_INTERVALS = {
