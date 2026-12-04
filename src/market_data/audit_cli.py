@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
-
 import httpx
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
@@ -36,14 +35,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _ohlc_violations(candle) -> list[str]:
+    problems = []
+    if candle.high < max(candle.open, candle.close):
+        problems.append("high_below_open_or_close")
+    if candle.low > min(candle.open, candle.close):
+        problems.append("low_above_open_or_close")
+    if candle.high < candle.low:
+        problems.append("high_below_low")
+    return problems
+
+
 def summarize(rows, interval, start, end):
     report = audit_candles(rows, interval, start, end)
+    by_time = {c.open_time_ms: c for c in rows}
+    invalid_details = []
+    for timestamp in report.invalid_ohlc_times_ms[:100]:
+        candle = by_time[timestamp]
+        invalid_details.append({
+            "open_time_ms": timestamp,
+            "open": str(candle.open),
+            "high": str(candle.high),
+            "low": str(candle.low),
+            "close": str(candle.close),
+            "violations": _ohlc_violations(candle),
+        })
     return {
         "candles": report.total,
         "invalid_ohlc": len(report.invalid_ohlc_times_ms),
         "negative_volume": len(report.negative_volume_times_ms),
         "misaligned_timestamps": len(report.misaligned_times_ms),
         "missing_timestamps": len(report.missing_times_ms),
+        "invalid_ohlc_details": invalid_details,
         "invalid_ohlc_open_times_ms": list(report.invalid_ohlc_times_ms[:100]),
         "missing_open_times_ms": list(report.missing_times_ms[:100]),
     }
@@ -83,20 +106,15 @@ async def run(args):
             )
             binance_error = None
             try:
-                binance = await download_binance_history(
-                    symbol, interval, args.start, args.end
-                )
+                binance = await download_binance_history(symbol, interval, args.start, args.end)
             except httpx.HTTPError as exc:
-                # Binance may be unavailable from a runner region (for example HTTP 451).
-                # Keep the primary Bitunix audit usable and record the reference failure.
                 binance = None
                 binance_error = {
                     "type": type(exc).__name__,
                     "message": str(exc),
                     "http_status": (
                         exc.response.status_code
-                        if isinstance(exc, httpx.HTTPStatusError)
-                        else None
+                        if isinstance(exc, httpx.HTTPStatusError) else None
                     ),
                 }
             report["results"][key] = {
@@ -117,21 +135,17 @@ async def run(args):
                     ),
                     "bitunix_last_vs_binance": (
                         comparison_summary(bitunix_last.candles, binance)
-                        if binance is not None
-                        else None
+                        if binance is not None else None
                     ),
                 },
             }
             print(
-                f"  LAST={len(bitunix_last.candles)} "
-                f"MARK={len(bitunix_mark.candles)} "
+                f"  LAST={len(bitunix_last.candles)} MARK={len(bitunix_mark.candles)} "
                 f"BINANCE={len(binance) if binance is not None else 'unavailable'}"
             )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Audit report written to {args.output}")
 
 
