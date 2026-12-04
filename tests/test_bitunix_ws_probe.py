@@ -65,7 +65,7 @@ async def test_capture_reconnects_and_appends_after_connection_drop(tmp_path, mo
     monkeypatch.setattr(probe.asyncio, "sleep", short_sleep)
 
     output = tmp_path / "capture.jsonl"
-    output.write_text('{"prior":"record"}\\n', encoding="utf-8")
+    output.write_text('{"prior":"record"}\n', encoding="utf-8")
     result = await probe.capture(
         "BTCUSDT", "15m", "LAST_PRICE", 0.08, output,
         max_reconnects=2, reconnect_delay_seconds=0,
