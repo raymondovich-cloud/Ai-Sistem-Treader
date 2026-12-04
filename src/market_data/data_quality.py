@@ -1,7 +1,7 @@
 """Data-quality checks and cross-source comparison for futures candles.
 
 Cross-exchange comparisons are diagnostic only: another venue's prices must
-never be substituted into Bitunix candles or treated as the same market.
+never be substituted into Bybit candles or treated as the same market.
 """
 from __future__ import annotations
 
@@ -79,9 +79,11 @@ def classify_candle(candle: Candle, *, source_verified: bool = False) -> str:
     """Return valid, invalid or unverified without conflating structure and provenance.
 
     A candle is invalid when its OHLC, volumes or timestamp alignment fail.
-    A structurally sound candle remains unverified until a caller supplies
-    explicit same-series source verification. Cross-venue price similarity
-    alone must never be used to set source_verified=True.
+    A structurally sound candle remains unverified until its source provenance is
+    explicitly accepted by the caller. For the primary Bybit pipeline this means
+    the row was parsed from the official V5 endpoint; structural validity does
+    not prove that the exchange's historical database is error-free. Cross-venue
+    price similarity alone is not source verification.
     """
     step = interval_milliseconds(candle.interval)
     structurally_valid = (
