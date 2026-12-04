@@ -146,7 +146,7 @@ The historical anomaly is **not yet root-caused**. Until repeated REST samples a
 
 ### Independent historical audit: Bitunix vs Binance USD-M
 
-The audit CLI fetches the same UTC range from three series:
+The audit CLI fetches the same UTC range from five series:
 - Bitunix `LAST_PRICE` Klines;
 - Bitunix `MARK_PRICE` Klines;
 - Binance USD-M Futures trade-price Klines.
@@ -244,6 +244,19 @@ This is a conservative retry/recovery mechanism, not proof that the exchange
 has permanently corrected its historical database. No values are interpolated
 or taken from Binance/WebSocket data.
 
+
+### Independent historical source: OKX V5 USDT perpetual swaps
+
+OKX is an independent public reference using the V5 historical-candles endpoint:
+- Endpoint: `GET https://www.okx.com/api/v5/market/history-candles`.
+- Instrument IDs: `BTC-USDT-SWAP`, `ETH-USDT-SWAP`, `SOL-USDT-SWAP`.
+- Bar mapping: `15m -> 15m`, `1h -> 1H`.
+- Pages are newest-first; `after` requests older candles. The client advances the cursor to the oldest timestamp returned and caps page size at 100.
+- Rows contain `[ts, o, h, l, c, vol, volCcy, volCcyQuote, confirm]`. For SWAP instruments, `vol` is contract quantity; `volCcy` and `volCcyQuote` are mapped to base- and quote-currency volume. Only confirmed candles (`confirm=1`) are retained.
+
+OKX candles are diagnostic only. They are not merged into Bitunix history and are never used to fill gaps or repair OHLC values. Inspect source availability, coverage, missing timestamps and OHLC validity in the audit report.
+
+Official documentation: https://www.okx.com/docs-v5/en/#rest-api-market-data-get-candlesticks-history
 
 ### Independent historical source: Bybit V5 linear futures
 
