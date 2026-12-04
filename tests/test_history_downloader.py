@@ -87,7 +87,7 @@ async def test_download_retries_transient_http_error(monkeypatch):
         request_interval_seconds=0, retries=1,
     )
     assert len(result.candles) == 1
-    assert result.request_count == 1
+    assert result.request_count == 2
     assert len(fake.calls) == 2
 
 
