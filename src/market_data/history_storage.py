@@ -63,10 +63,12 @@ def write_quality_split(
     rejected = [candle for candle in ordered if not _is_backtest_eligible(candle)]
 
     clean_path = write_candles_csv(clean, output_path)
-    if not rejected:
-        return clean_path, None
-
     path = Path(output_path)
     quarantine_path = path.with_name(f"{path.stem}_quarantine{path.suffix}")
+    if not rejected:
+        # Do not leave a stale quarantine from an earlier download at this path.
+        quarantine_path.unlink(missing_ok=True)
+        return clean_path, None
+
     write_candles_csv(rejected, quarantine_path)
     return clean_path, quarantine_path
