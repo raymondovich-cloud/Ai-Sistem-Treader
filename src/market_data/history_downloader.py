@@ -8,7 +8,7 @@ from typing import Protocol
 
 import httpx
 
-from src.exchange.bitunix_public_client import Candle, BitunixPublicClient
+from src.exchange.bitunix_public_client import Candle, BitunixPublicClient, parse_klines
 
 INTERVAL_MS = {
     "1m": 60_000,
@@ -242,26 +242,56 @@ async def recheck_invalid_candles(
         step = interval_milliseconds(original.interval)
         samples: list[Candle] = []
         sample_errors: list[str] = []
+        raw_responses: list[dict] = []
 
         for _ in range(repeats):
             if previous_request and request_interval_seconds:
                 await asyncio.sleep(request_interval_seconds)
             previous_request = True
             try:
-                page, _ = await _request_page(
-                    client=client,
-                    symbol=original.symbol,
-                    interval=original.interval,
-                    limit=1,
-                    end_time_ms=original.open_time_ms + step,
-                    retries=retries,
-                    backoff_seconds=backoff_seconds,
-                    price_type=price_type,
-                )
+                raw_getter = getattr(client, "get_klines_raw", None)
+                raw_payload = None
+                if callable(raw_getter):
+                    raw_payload = await raw_getter(
+                        symbol=original.symbol,
+                        interval=original.interval,
+                        limit=1,
+                        end_time_ms=original.open_time_ms + step,
+                        price_type=price_type,
+                    )
+                    page = parse_klines(
+                        raw_payload, original.symbol, original.interval
+                    )
+                else:
+                    page, _ = await _request_page(
+                        client=client,
+                        symbol=original.symbol,
+                        interval=original.interval,
+                        limit=1,
+                        end_time_ms=original.open_time_ms + step,
+                        retries=retries,
+                        backoff_seconds=backoff_seconds,
+                        price_type=price_type,
+                    )
                 match = next(
                     (row for row in page if row.open_time_ms == original.open_time_ms),
                     None,
                 )
+                raw_rows = (
+                    raw_payload.get("data", [])
+                    if isinstance(raw_payload, dict) else []
+                )
+                raw_match = next(
+                    (row for row in raw_rows
+                     if isinstance(row, dict)
+                     and str(row.get("time")) == str(original.open_time_ms)),
+                    None,
+                )
+                raw_responses.append({
+                    "code": raw_payload.get("code") if isinstance(raw_payload, dict) else None,
+                    "msg": raw_payload.get("msg") if isinstance(raw_payload, dict) else None,
+                    "target_row": raw_match,
+                })
                 if match is None:
                     sample_errors.append("target_timestamp_not_returned")
                 else:
@@ -287,6 +317,7 @@ async def recheck_invalid_candles(
             "price_type": price_type,
             "repeats_requested": repeats,
             "responses_received": len(samples),
+            "raw_responses": raw_responses,
             "samples": [
                 {
                     "open": str(row.open), "high": str(row.high),
