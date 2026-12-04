@@ -21,3 +21,23 @@
 - Используйте API-ключи без права вывода средств.
 - На этапе разработки используйте только публичные рыночные данные.
 - Режим реальной торговли должен оставаться выключенным по умолчанию.
+
+## Market Data Engine
+
+The initial Bitunix public REST integration is in place:
+
+- Futures symbols: `BTCUSDT`, `ETHUSDT`, `SOLUSDT`.
+- Intervals: `15m` and `1h`.
+- Closed-candle history: up to 200 candles per request.
+- Public endpoints: futures klines, tickers, and trading-pair specifications.
+- Candle values are normalized to `Decimal`; timestamps remain Unix milliseconds (UTC).
+- No API key is required. No private endpoints or order placement are implemented.
+
+### Run locally
+
+1. Install dependencies: `pip install -r requirements.txt`.
+2. Copy `.env.example` to `.env` if you need to override defaults.
+3. Run: `python main.py`.
+4. Run unit tests: `pytest`.
+
+The first collector fetches one market snapshot. It is not yet a continuous trading service.
