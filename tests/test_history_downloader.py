@@ -1,0 +1,118 @@
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from src.exchange.bitunix_public_client import Candle
+from src.market_data.history_downloader import (
+    download_history,
+    find_missing_candles,
+)
+
+
+def candle(timestamp: int) -> Candle:
+    return Candle(
+        symbol="BTCUSDT",
+        interval="15m",
+        open_time_ms=timestamp,
+        open=Decimal("10"),
+        high=Decimal("12"),
+        low=Decimal("9"),
+        close=Decimal("11"),
+        base_volume=Decimal("1"),
+        quote_volume=Decimal("11"),
+    )
+
+
+class FakeClient:
+    def __init__(self, pages):
+        self.pages = list(pages)
+        self.calls = []
+
+    async def get_klines(self, symbol, interval, limit=200, end_time_ms=None,
+                         price_type="LAST_PRICE"):
+        self.calls.append((symbol, interval, limit, end_time_ms))
+        page = self.pages.pop(0)
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+
+@pytest.mark.asyncio
+async def test_download_paginates_using_exclusive_oldest_open_time():
+    fake = FakeClient([
+        [candle(2_700_000), candle(1_800_000)],
+        [candle(1_800_000), candle(900_000), candle(0)],
+    ])
+
+    result = await download_history(
+        fake, "BTCUSDT", "15m", 0, 3_600_000,
+        page_limit=3, request_interval_seconds=0,
+    )
+
+    assert [item.open_time_ms for item in result.candles] == [0, 900_000, 1_800_000, 2_700_000]
+    assert fake.calls == [
+        ("BTCUSDT", "15m", 3, 3_600_000),
+        ("BTCUSDT", "15m", 3, 1_800_000),
+    ]
+    assert result.duplicate_count == 1
+    assert result.missing_open_times_ms == []
+
+
+@pytest.mark.asyncio
+async def test_download_detects_missing_candle_open_times():
+    fake = FakeClient([[candle(0), candle(1_800_000)]])
+    result = await download_history(
+        fake, "BTCUSDT", "15m", 0, 2_700_000,
+        request_interval_seconds=0,
+    )
+    assert result.missing_open_times_ms == [900_000]
+
+
+def test_find_missing_candles_in_requested_half_open_range():
+    assert find_missing_candles([candle(0), candle(1_800_000)], "15m", 0, 2_700_000) == [900_000]
+
+
+@pytest.mark.asyncio
+async def test_download_retries_transient_http_error(monkeypatch):
+    response = httpx.Response(503, request=httpx.Request("GET", "https://example.test"))
+    fake = FakeClient([httpx.HTTPStatusError("unavailable", request=response.request, response=response),
+                       [candle(0)]])
+    async def no_sleep(_seconds):
+        return None
+    monkeypatch.setattr("src.market_data.history_downloader.asyncio.sleep", no_sleep)
+
+    result = await download_history(
+        fake, "BTCUSDT", "15m", 0, 900_000,
+        request_interval_seconds=0, retries=1,
+    )
+    assert len(result.candles) == 1
+    assert result.request_count == 1
+    assert len(fake.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_download_does_not_retry_non_transient_http_error():
+    response = httpx.Response(400, request=httpx.Request("GET", "https://example.test"))
+    error = httpx.HTTPStatusError("bad request", request=response.request, response=response)
+    fake = FakeClient([error])
+
+    with pytest.raises(httpx.HTTPStatusError):
+        await download_history(
+            fake, "BTCUSDT", "15m", 0, 900_000,
+            request_interval_seconds=0, retries=3,
+        )
+
+
+@pytest.mark.asyncio
+async def test_download_enforces_exclusive_end_time_and_aligned_bounds():
+    fake = FakeClient([[candle(0), candle(900_000)]])
+    result = await download_history(
+        fake, "BTCUSDT", "15m", 0, 900_000,
+        request_interval_seconds=0,
+    )
+    assert [item.open_time_ms for item in result.candles] == [0]
+    assert fake.calls[0][3] == 900_000
+
+    with pytest.raises(ValueError, match="align"):
+        await download_history(fake, "BTCUSDT", "15m", 1, 900_000)
