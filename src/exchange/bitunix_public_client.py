@@ -5,42 +5,12 @@ This module deliberately contains no private endpoints or order execution.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
 
-
-@dataclass(frozen=True, slots=True)
-class Candle:
-    symbol: str
-    interval: str
-    open_time_ms: int
-    open: Decimal
-    high: Decimal
-    low: Decimal
-    close: Decimal
-    base_volume: Decimal
-    quote_volume: Decimal
-
-    @property
-    def ohlc_valid(self) -> bool:
-        """Whether high/low contain both open and close prices."""
-        return (
-            self.high >= max(self.open, self.close)
-            and self.low <= min(self.open, self.close)
-            and self.high >= self.low
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class Ticker:
-    symbol: str
-    last_price: Decimal
-    mark_price: Decimal
-    quote_volume_24h: Decimal
-    base_volume_24h: Decimal
+from src.market_data.models import Candle, Ticker
 
 
 class BitunixAPIError(RuntimeError):
