@@ -39,6 +39,7 @@ class HistoryResult:
     candles: list[Candle]
     missing_open_times_ms: list[int]
     duplicate_count: int
+    invalid_ohlc_count: int
     request_count: int
 
 
@@ -166,6 +167,7 @@ async def download_history(
         candles=candles,
         missing_open_times_ms=missing,
         duplicate_count=duplicate_count,
+        invalid_ohlc_count=sum(not candle.ohlc_valid for candle in candles),
         request_count=request_count,
     )
 
