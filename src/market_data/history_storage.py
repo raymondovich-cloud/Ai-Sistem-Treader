@@ -50,3 +50,17 @@ def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
                 "ohlc_valid": str(candle.ohlc_valid).lower(),
             })
     return path
+
+
+def write_quality_split(candles: list[Candle], output_path: str | Path) -> tuple[Path, Path | None]:
+    """Write only valid OHLC rows to the backtest CSV and invalid rows separately."""
+    ordered = sorted(candles, key=lambda candle: candle.open_time_ms)
+    clean = [candle for candle in ordered if candle.ohlc_valid]
+    rejected = [candle for candle in ordered if not candle.ohlc_valid]
+    clean_path = write_candles_csv(clean, output_path)
+    if not rejected:
+        return clean_path, None
+    path = Path(output_path)
+    quarantine_path = path.with_name(f"{path.stem}_quarantine{path.suffix}")
+    write_candles_csv(rejected, quarantine_path)
+    return clean_path, quarantine_path
