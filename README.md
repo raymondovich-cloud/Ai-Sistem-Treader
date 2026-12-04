@@ -70,9 +70,9 @@ CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`. The prim
 Columns: `timestamp` (ISO-8601 UTC), `timestamp_ms`, `symbol`, `interval`,
 `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`.
 The downloader reports duplicate rows, missing candle open times and OHLC
-inconsistencies. It preserves exchange-returned candles but marks invalid
-OHLC rows as `ohlc_valid=false`; strategy and backtest code must exclude or
-explicitly handle those rows. It does not silently fill gaps or synthesize candles.
+inconsistencies. The regular CSV contains only valid, interval-aligned candles
+with non-negative volumes. Rejected rows are preserved in a sibling
+`*_quarantine.csv` file. It does not silently fill gaps or synthesize candles.
 
 ### Bitunix history pagination constraints
 
@@ -142,3 +142,63 @@ A dataset is eligible for a first backtest only when:
 5. the raw/quarantine files are retained for auditability.
 
 The historical anomaly is **not yet root-caused**. Until repeated REST samples and a same-period independent reference establish the scope, treat Bitunix rows that fail OHLC validation as untrusted and keep them out of strategy calculations.
+
+
+### Independent historical audit: Bitunix vs Binance USD-M
+
+The audit CLI fetches the same UTC range from three series:
+- Bitunix `LAST_PRICE` Klines;
+- Bitunix `MARK_PRICE` Klines;
+- Binance USD-M Futures trade-price Klines.
+
+Run a bounded sample (for example, 24 hours; choose end points aligned to both
+15m and 1h when requesting both):
+
+```bash
+python -m src.market_data.audit_cli \
+  --start 2026-12-01T00:00:00Z \
+  --end 2026-12-02T00:00:00Z
+```
+
+The JSON report is written to `data/quality_audit/report.json` (ignored by Git).
+It reports OHLC violations, gaps, timestamp coverage and absolute close-price
+differences for matching open timestamps. Different venues and price types
+are not expected to have identical prices. Binance is a reference only; it
+must not be used to fill or replace Bitunix rows.
+
+### Live WebSocket Kline probe
+
+Capture a short public WebSocket sample:
+
+```bash
+python -m src.market_data.bitunix_ws_probe \
+  --symbol BTCUSDT --interval 15m --price-type LAST_PRICE \
+  --seconds 120
+```
+
+For `1h`, use `--interval 1h`; for mark-price Klines use
+`--price-type MARK_PRICE`. Output is JSON Lines under
+`data/quality_audit/ws_probe.jsonl` by default. The probe records local
+receive time, the exchange event `ts`, OHLC and volume fields, and OHLC
+validity.
+
+**Timestamp limitation:** the official WebSocket Kline page documents `ts`
+as a timestamp but does not define it as the candle's open time. The payload
+does not include a separate candle-open-time field. The probe therefore does
+not invent an open timestamp or claim an exact WS-to-REST candle join. It
+checks the stream's OHLC invariants and preserves raw timing evidence. Exact
+historical timestamp parity needs clarification from Bitunix or a verified
+boundary-capture experiment.
+
+### Interpretation rules
+
+- Bitunix `LAST_PRICE` is the candidate execution-price history for strategy
+  backtests; `MARK_PRICE` is a separate series useful for mark/ liquidation
+  analysis. Never combine them into one OHLC series.
+- Binance comparison is a cross-venue sanity check, not an equality test.
+- WebSocket data is live and includes in-progress candle updates. Do not use
+  intermediate updates as closed historical candles.
+- A clean CSV means structural validation passed, not that every market event
+  was captured or that Bitunix history is proven complete.
+- No result in the audit can establish the root cause of the earlier OHLC
+  anomalies without repeated observations and a verified same-series sample.
