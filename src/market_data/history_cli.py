@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import httpx
 from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config.settings import settings
 from src.exchange.bybit_reference_client import download_bybit_history
 from src.market_data.data_quality import classify_candle
-from src.market_data.timeframes import find_missing_candles
+from src.market_data.timeframes import find_missing_candles, interval_milliseconds
 from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
@@ -38,6 +39,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def run(args: argparse.Namespace) -> None:
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    for interval in args.intervals:
+        latest_closed_boundary = (now_ms // interval_milliseconds(interval)) * interval_milliseconds(interval)
+        if args.end > latest_closed_boundary:
+            raise ValueError(
+                f"--end must not be later than the latest closed {interval} candle boundary "
+                f"({datetime.fromtimestamp(latest_closed_boundary / 1000, tz=timezone.utc).isoformat()})"
+            )
     for symbol in args.symbols:
         for interval in args.intervals:
             candles = await download_bybit_history(
@@ -89,7 +98,7 @@ def main() -> None:
         parser.error("--end must be later than --start")
     try:
         asyncio.run(run(args))
-    except (ValueError, RuntimeError) as exc:
+    except (ValueError, RuntimeError, httpx.HTTPError) as exc:
         parser.error(str(exc))
 
 
