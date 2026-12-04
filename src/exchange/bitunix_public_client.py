@@ -131,15 +131,19 @@ class BitunixPublicClient:
             raise ValueError("Bitunix response must be a JSON object")
         return payload
 
-    async def get_klines(
+    async def get_klines_raw(
         self,
         symbol: str,
         interval: str,
         limit: int = 200,
         end_time_ms: int | None = None,
         price_type: str = "LAST_PRICE",
-    ) -> list[Candle]:
-        """Fetch up to 200 closed candles; end_time_ms is an exclusive boundary."""
+    ) -> dict[str, Any]:
+        """Return the decoded Kline API payload without normalizing its rows.
+
+        This diagnostic surface preserves the exact field names and string
+        values received from the HTTP JSON response for data-quality audits.
+        """
         if not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
         if interval not in {"1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}:
@@ -156,7 +160,20 @@ class BitunixPublicClient:
         if end_time_ms is not None:
             params["endTime"] = end_time_ms
 
-        payload = await self._get("/api/v1/futures/market/kline", params)
+        return await self._get("/api/v1/futures/market/kline", params)
+
+    async def get_klines(
+        self,
+        symbol: str,
+        interval: str,
+        limit: int = 200,
+        end_time_ms: int | None = None,
+        price_type: str = "LAST_PRICE",
+    ) -> list[Candle]:
+        """Fetch up to 200 closed candles; end_time_ms is an exclusive boundary."""
+        payload = await self.get_klines_raw(
+            symbol, interval, limit, end_time_ms, price_type
+        )
         return parse_klines(payload, symbol.upper(), interval)
 
     async def get_tickers(self, symbols: list[str] | None = None) -> list[Ticker]:
