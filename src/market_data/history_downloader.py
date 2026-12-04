@@ -77,15 +77,16 @@ async def _request_page(
     end_time_ms: int,
     retries: int,
     backoff_seconds: float,
-) -> list[Candle]:
+) -> tuple[list[Candle], int]:
     for attempt in range(retries + 1):
         try:
-            return await client.get_klines(
+            page = await client.get_klines(
                 symbol=symbol,
                 interval=interval,
                 limit=limit,
                 end_time_ms=end_time_ms,
             )
+            return page, attempt + 1
         except httpx.HTTPStatusError as exc:
             if not _is_retryable_http_error(exc) or attempt >= retries:
                 raise
@@ -133,11 +134,11 @@ async def download_history(
         if request_count:
             await asyncio.sleep(request_interval_seconds)
 
-        page = await _request_page(
+        page, attempts_used = await _request_page(
             client, symbol.upper(), interval, page_limit, boundary,
             retries, backoff_seconds,
         )
-        request_count += 1
+        request_count += attempts_used
         if not page:
             break
 
