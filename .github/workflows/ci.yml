@@ -40,6 +40,6 @@ jobs:
           python -m src.market_data.history_cli \
             --start 2025-01-01T00:00:00Z \
             --end 2025-01-04T00:00:00Z \
-            --symbols BTCUSDT \
-            --intervals 15m \
+            --symbols BTCUSDT ETHUSDT SOLUSDT \
+            --intervals 15m 1h \
             --output-dir /tmp/bitunix-history-smoke
