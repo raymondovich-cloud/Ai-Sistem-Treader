@@ -54,13 +54,12 @@ def normalize_ws_message(payload: dict, received_at: datetime) -> dict | None:
 
 
 async def _subscribe_and_record(
-    socket, symbol: str, channel: str, deadline: float, output_file
-) -> tuple[int, int]:
+    socket, symbol: str, channel: str, deadline: float, output_file, totals: dict
+) -> None:
     await socket.send(json.dumps({
         "op": "subscribe",
         "args": [{"symbol": symbol.upper(), "ch": channel}],
     }))
-    count = invalid = 0
     loop = asyncio.get_running_loop()
 
     while True:
@@ -80,9 +79,10 @@ async def _subscribe_and_record(
             continue
         output_file.write(json.dumps(row, ensure_ascii=False) + "\n")
         output_file.flush()
-        count += 1
-        invalid += int(not row["ohlc_valid"])
-    return count, invalid
+        # Update shared totals immediately: if recv() then disconnects, these
+        # already-written rows must remain included in the final counters.
+        totals["updates"] += 1
+        totals["invalid_ohlc_updates"] += int(not row["ohlc_valid"])
 
 
 async def capture(
@@ -119,11 +119,10 @@ async def capture(
                 async with websockets.connect(
                     WS_URI, ping_interval=20, ping_timeout=20, close_timeout=5
                 ) as socket:
-                    count, invalid = await _subscribe_and_record(
-                        socket, symbol, channel, deadline, file
+                    await _subscribe_and_record(
+                        socket, symbol, channel, deadline, file,
+                        {"updates": total_count, "invalid_ohlc_updates": total_invalid},
                     )
-                    total_count += count
-                    total_invalid += invalid
                     # A normal deadline exit is the only successful terminal state.
                     if asyncio.get_running_loop().time() >= deadline:
                         break
