@@ -116,3 +116,25 @@ async def test_download_enforces_exclusive_end_time_and_aligned_bounds():
 
     with pytest.raises(ValueError, match="align"):
         await download_history(fake, "BTCUSDT", "15m", 1, 900_000)
+
+
+@pytest.mark.asyncio
+async def test_download_counts_invalid_ohlc_rows():
+    malformed = Candle(
+        symbol="BTCUSDT",
+        interval="15m",
+        open_time_ms=0,
+        open=Decimal("10"),
+        high=Decimal("12"),
+        low=Decimal("10.5"),
+        close=Decimal("11"),
+        base_volume=Decimal("1"),
+        quote_volume=Decimal("11"),
+    )
+    fake = FakeClient([[malformed]])
+    result = await download_history(
+        fake, "BTCUSDT", "15m", 0, 900_000,
+        request_interval_seconds=0,
+    )
+    assert result.invalid_ohlc_count == 1
+    assert len(result.candles) == 1
