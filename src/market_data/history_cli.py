@@ -9,7 +9,7 @@ from pathlib import Path
 
 from src.config.settings import settings
 from src.market_data.history_downloader import download_bitunix_history
-from src.market_data.history_storage import write_candles_csv
+from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
 
@@ -46,18 +46,21 @@ async def run(args: argparse.Namespace) -> None:
                 base_url=settings.bitunix_base_url,
             )
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
-            write_candles_csv(result.candles, output)
+            clean_output, quarantine_output = write_quality_split(result.candles, output)
             print(
                 f"{symbol.upper()} {interval}: {len(result.candles)} candles, "
                 f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
                 f"{len(result.missing_open_times_ms)} missing, "
-                f"{result.invalid_ohlc_count} invalid OHLC -> {output}"
+                f"{result.invalid_ohlc_count} invalid OHLC; clean backtest CSV -> {clean_output}"
             )
             if result.missing_open_times_ms:
                 print(
                     "  Missing UTC opens (first 10): "
                     + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
                 )
+
+            if quarantine_output:
+                print(f"  Rejected OHLC rows quarantined -> {quarantine_output}")
 
             invalid_candles = [candle for candle in result.candles if not candle.ohlc_valid]
             for candle in invalid_candles[:5]:
