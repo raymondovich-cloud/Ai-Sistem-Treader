@@ -50,12 +50,19 @@ jobs:
           pip install -r requirements.txt
 
       - name: Compare Bitunix REST and Binance USD-M REST
+        env:
+          AUDIT_START: ${{ inputs.start }}
+          AUDIT_END: ${{ inputs.end }}
+          AUDIT_SYMBOLS: ${{ inputs.symbols }}
+          AUDIT_INTERVALS: ${{ inputs.intervals }}
         run: |
+          read -r -a SYMBOL_ARRAY <<< "$AUDIT_SYMBOLS"
+          read -r -a INTERVAL_ARRAY <<< "$AUDIT_INTERVALS"
           python -m src.market_data.audit_cli \
-            --start "${{ inputs.start }}" \
-            --end "${{ inputs.end }}" \
-            --symbols ${{ inputs.symbols }} \
-            --intervals ${{ inputs.intervals }}
+            --start "$AUDIT_START" \
+            --end "$AUDIT_END" \
+            --symbols "${SYMBOL_ARRAY[@]}" \
+            --intervals "${INTERVAL_ARRAY[@]}"
 
       - name: Capture live Bitunix WebSocket sample
         if: ${{ inputs.capture_ws }}
