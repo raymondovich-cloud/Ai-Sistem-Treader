@@ -1,4 +1,4 @@
-name: Python checks and Bitunix public API smoke test
+name: Python unit tests
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  test-and-market-data-smoke:
+  unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,17 +29,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run unit tests
+      - name: Run offline unit tests
         run: python -m pytest -q
-
-      - name: Smoke test public Bitunix market data
-        run: python main.py
-
-      - name: Smoke test historical Kline pagination
-        run: |
-          python -m src.market_data.history_cli \
-            --start 2025-01-01T00:00:00Z \
-            --end 2025-01-04T00:00:00Z \
-            --symbols BTCUSDT ETHUSDT SOLUSDT \
-            --intervals 15m 1h \
-            --output-dir /tmp/bitunix-history-smoke
