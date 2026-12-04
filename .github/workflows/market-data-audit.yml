@@ -56,6 +56,12 @@ jobs:
           AUDIT_SYMBOLS: ${{ inputs.symbols }}
           AUDIT_INTERVALS: ${{ inputs.intervals }}
         run: |
+          # GitHub's workflow_dispatch form may pad string inputs with whitespace.
+          # Trim all scalar/list inputs before parsing timestamps and arrays.
+          AUDIT_START="$(printf '%s' "$AUDIT_START" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_END="$(printf '%s' "$AUDIT_END" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_SYMBOLS="$(printf '%s' "$AUDIT_SYMBOLS" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_INTERVALS="$(printf '%s' "$AUDIT_INTERVALS" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           read -r -a SYMBOL_ARRAY <<< "$AUDIT_SYMBOLS"
           read -r -a INTERVAL_ARRAY <<< "$AUDIT_INTERVALS"
           python -m src.market_data.audit_cli \
