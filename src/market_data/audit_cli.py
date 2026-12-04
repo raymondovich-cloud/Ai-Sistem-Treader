@@ -11,7 +11,7 @@ from statistics import median
 
 from src.exchange.binance_reference_client import download_binance_history
 from src.market_data.data_quality import audit_candles, compare_candle_sets
-from src.market_data.history_downloader import download_bitunix_history
+from src.market_data.history_downloader import download_bitunix_history, recheck_bitunix_history
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
 
@@ -117,13 +117,46 @@ async def run(args):
                         if isinstance(exc, httpx.HTTPStatusError) else None
                     ),
                 }
+            initial_last = summarize(bitunix_last.candles, interval, args.start, args.end)
+            initial_mark = summarize(bitunix_mark.candles, interval, args.start, args.end)
+
+            last_recheck = None
+            if any(not candle.ohlc_valid for candle in bitunix_last.candles):
+                last_recheck = await recheck_bitunix_history(
+                    symbol, interval, bitunix_last.candles, price_type="LAST_PRICE"
+                )
+            mark_recheck = None
+            if any(not candle.ohlc_valid for candle in bitunix_mark.candles):
+                mark_recheck = await recheck_bitunix_history(
+                    symbol, interval, bitunix_mark.candles, price_type="MARK_PRICE"
+                )
+
+            final_last = last_recheck.candles if last_recheck else bitunix_last.candles
+            final_mark = mark_recheck.candles if mark_recheck else bitunix_mark.candles
+            last_summary = summarize(final_last, interval, args.start, args.end)
+            mark_summary = summarize(final_mark, interval, args.start, args.end)
+            last_summary["initial_invalid_ohlc"] = initial_last["invalid_ohlc"]
+            mark_summary["initial_invalid_ohlc"] = initial_mark["invalid_ohlc"]
+
             report["results"][key] = {
-                "bitunix_last_price": summarize(
-                    bitunix_last.candles, interval, args.start, args.end
-                ),
-                "bitunix_mark_price": summarize(
-                    bitunix_mark.candles, interval, args.start, args.end
-                ),
+                "bitunix_last_price": last_summary,
+                "bitunix_mark_price": mark_summary,
+                "history_recheck": {
+                    "last_price": (
+                        {
+                            "recovered": last_recheck.recovered_count,
+                            "unresolved": last_recheck.unresolved_count,
+                            "details": last_recheck.details,
+                        } if last_recheck else {"status": "not_needed", "recovered": 0, "unresolved": 0}
+                    ),
+                    "mark_price": (
+                        {
+                            "recovered": mark_recheck.recovered_count,
+                            "unresolved": mark_recheck.unresolved_count,
+                            "details": mark_recheck.details,
+                        } if mark_recheck else {"status": "not_needed", "recovered": 0, "unresolved": 0}
+                    ),
+                },
                 "binance_usdm": (
                     summarize(binance, interval, args.start, args.end)
                     if binance is not None
@@ -131,10 +164,10 @@ async def run(args):
                 ),
                 "timestamp_coverage": {
                     "bitunix_last_vs_mark": comparison_summary(
-                        bitunix_last.candles, bitunix_mark.candles
+                        final_last, final_mark
                     ),
                     "bitunix_last_vs_binance": (
-                        comparison_summary(bitunix_last.candles, binance)
+                        comparison_summary(final_last, binance)
                         if binance is not None else None
                     ),
                 },
