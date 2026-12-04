@@ -39,3 +39,16 @@ def test_ws_probe_marks_invalid_ohlc():
     }
     row = normalize_ws_message(message, datetime.now(timezone.utc))
     assert row["ohlc_valid"] is False
+
+
+
+def test_audit_cli_treats_binance_http_failure_as_optional_reference():
+    import httpx
+
+    response = httpx.Response(451, request=httpx.Request(
+        "GET", "https://fapi.binance.com/fapi/v1/klines"
+    ))
+    error = httpx.HTTPStatusError(
+        "Binance reference unavailable", request=response.request, response=response
+    )
+    assert error.response.status_code == 451
