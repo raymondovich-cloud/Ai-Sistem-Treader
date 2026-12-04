@@ -66,7 +66,7 @@ python -m src.market_data.history_cli \
   --intervals 15m 1h
 ```
 
-CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`.
+CSV files are written to `data/market_history/<SYMBOL>_<INTERVAL>.csv`. The primary CSV now contains only candles passing the OHLC invariant; rejected rows are retained separately as `*_quarantine.csv`.
 Columns: `timestamp` (ISO-8601 UTC), `timestamp_ms`, `symbol`, `interval`,
 `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`.
 The downloader reports duplicate rows, missing candle open times and OHLC
@@ -106,3 +106,39 @@ not an assumption that all Bitunix candles are malformed.
 Run tests with `pytest -q`. Historical downloads are separate from the
 startup market snapshot. No authenticated endpoints or order execution are
 used.
+
+
+## Bitunix candle-quality audit
+
+### What the anomaly means
+
+For a valid trade-price candle, the following invariant must hold:
+
+- `high >= max(open, close)`
+- `low <= min(open, close)`
+- `high >= low`
+
+The earlier smoke sample contained rows violating this invariant. The REST parser maps the documented `open`, `high`, `low`, and `close` fields directly to Decimal values; it does not reorder or calculate them. This rules out a deliberate OHLC transformation in the parser, but it does **not** prove whether the cause is an exchange-side historical-data defect, a transient response defect, or a defect in the earlier sampling/collection process. The old sample alone cannot establish the root cause.
+
+The official Bitunix change log dated 2026-10-27 documents a fix for skipped candles in historical Kline queries and confirms that `startTime` is unsupported. It does not state that OHLC price-field corruption was fixed. Do not interpret that change as proof that the OHLC anomaly is resolved.
+
+### REST, WebSocket and independent reference
+
+- **REST Kline** is the historical source for this backtester. It supports `LAST_PRICE` and `MARK_PRICE`; these are different price series and must never be mixed in one dataset. The default backtest input remains `LAST_PRICE`.
+- **WebSocket Kline** is a live stream that sends an initial snapshot and updates about every 500 ms. It is useful for checking live candle evolution, but it is not a historical archive and its in-progress candle must not be treated as closed. A proper independent live check should compare the final closed REST candle to the final WS candle by symbol, price type, interval and open timestamp.
+- **Binance USDⓈ-M Futures REST Kline** can be used as an independent market sanity reference for BTCUSDT, ETHUSDT and SOLUSDT. It is a different venue with a different order book. Prices and OHLC are expected to differ; Binance data must never be used to fill, replace or silently correct Bitunix candles.
+
+The `src.market_data.data_quality` module provides deterministic invariant, alignment, gap and timestamp-based cross-source comparison helpers. The comparison deliberately reports differences rather than merging data.
+
+### Clean backtest dataset policy
+
+The history CLI writes valid OHLC rows to the regular CSV. Invalid OHLC rows are preserved in a sibling `*_quarantine.csv` file for investigation and are excluded from the clean backtest input. No prices are interpolated, no candles are synthesized, and no other exchange's prices are substituted. Missing timestamps remain missing and are reported.
+
+A dataset is eligible for a first backtest only when:
+1. its source and price type are explicit (`Bitunix / LAST_PRICE`);
+2. timestamps are unique, interval-aligned and UTC;
+3. the requested range has no unexplained gaps;
+4. every included candle passes OHLC and volume checks;
+5. the raw/quarantine files are retained for auditability.
+
+The historical anomaly is **not yet root-caused**. Until repeated REST samples and a same-period independent reference establish the scope, treat Bitunix rows that fail OHLC validation as untrusted and keep them out of strategy calculations.
