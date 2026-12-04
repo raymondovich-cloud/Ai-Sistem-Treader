@@ -49,8 +49,9 @@ async def run(args: argparse.Namespace) -> None:
             write_candles_csv(result.candles, output)
             print(
                 f"{symbol.upper()} {interval}: {len(result.candles)} candles, "
-                f"{result.request_count} requests, {result.duplicate_count} duplicates, "
-                f"{len(result.missing_open_times_ms)} missing -> {output}"
+                f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
+                f"{len(result.missing_open_times_ms)} missing, "
+                f"{result.invalid_ohlc_count} invalid OHLC -> {output}"
             )
             if result.missing_open_times_ms:
                 print(
