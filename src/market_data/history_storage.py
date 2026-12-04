@@ -10,18 +10,19 @@ from src.exchange.bitunix_public_client import Candle
 from src.market_data.history_downloader import interval_milliseconds
 
 CSV_COLUMNS = (
-    "timestamp",
-    "timestamp_ms",
-    "symbol",
-    "interval",
-    "open",
-    "high",
-    "low",
-    "close",
-    "base_volume",
-    "quote_volume",
-    "ohlc_valid",
+    "timestamp", "timestamp_ms", "symbol", "interval", "open", "high",
+    "low", "close", "base_volume", "quote_volume", "ohlc_valid",
 )
+
+
+def _is_backtest_eligible(candle: Candle) -> bool:
+    """Reject malformed OHLC, negative volumes and non-aligned timestamps."""
+    return (
+        candle.ohlc_valid
+        and candle.base_volume >= 0
+        and candle.quote_volume >= 0
+        and candle.open_time_ms % interval_milliseconds(candle.interval) == 0
+    )
 
 
 def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
@@ -53,21 +54,18 @@ def write_candles_csv(candles: list[Candle], output_path: str | Path) -> Path:
     return path
 
 
-def write_quality_split(candles: list[Candle], output_path: str | Path) -> tuple[Path, Path | None]:
-    """Write valid, aligned, non-negative-volume rows to backtest CSV; quarantine the rest."""
+def write_quality_split(
+    candles: list[Candle], output_path: str | Path
+) -> tuple[Path, Path | None]:
+    """Write eligible rows to backtest CSV and preserve every rejected row."""
     ordered = sorted(candles, key=lambda candle: candle.open_time_ms)
-    clean = [
-        candle for candle in ordered
-        if candle.ohlc_valid
-        and candle.base_volume >= 0
-        and candle.quote_volume >= 0
-        and candle.open_time_ms % interval_milliseconds(candle.interval) == 0
-    ]
-    clean_times = {candle.open_time_ms for candle in clean}
-    rejected = [candle for candle in ordered if candle.open_time_ms not in clean_times]
+    clean = [candle for candle in ordered if _is_backtest_eligible(candle)]
+    rejected = [candle for candle in ordered if not _is_backtest_eligible(candle)]
+
     clean_path = write_candles_csv(clean, output_path)
     if not rejected:
         return clean_path, None
+
     path = Path(output_path)
     quarantine_path = path.with_name(f"{path.stem}_quarantine{path.suffix}")
     write_candles_csv(rejected, quarantine_path)
