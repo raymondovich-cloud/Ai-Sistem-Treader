@@ -1,4 +1,4 @@
-"""CLI for downloading a bounded range of Bitunix futures history."""
+"""Download Bybit USDT-linear historical candles and split by quality."""
 
 from __future__ import annotations
 
@@ -8,11 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config.settings import settings
+from src.exchange.bybit_reference_client import download_bybit_history
 from src.market_data.data_quality import classify_candle
-from src.market_data.history_downloader import (
-    download_bitunix_history,
-    recheck_bitunix_history,
-)
+from src.market_data.history_downloader import find_missing_candles
 from src.market_data.history_storage import write_quality_split
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
 
@@ -27,10 +25,10 @@ def parse_utc_ms(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Download closed Bitunix USDT-M futures candles to CSV."
+        description="Download Bybit USDT-linear historical candles to CSV."
     )
     parser.add_argument("--start", required=True, type=parse_utc_ms,
-                        help="Inclusive UTC start, e.g. 2025-01-01T00:00:00Z")
+                        help="Inclusive UTC start, e.g. 2026-11-01T00:00:00Z")
     parser.add_argument("--end", required=True, type=parse_utc_ms,
                         help="Exclusive UTC end, aligned to candle open time")
     parser.add_argument("--symbols", nargs="+", default=list(WATCHLIST))
@@ -42,59 +40,46 @@ def build_parser() -> argparse.ArgumentParser:
 async def run(args: argparse.Namespace) -> None:
     for symbol in args.symbols:
         for interval in args.intervals:
-            result = await download_bitunix_history(
+            candles = await download_bybit_history(
                 symbol=symbol,
                 interval=interval,
                 start_time_ms=args.start,
                 end_time_ms=args.end,
-                base_url=settings.bitunix_base_url,
+                base_url=settings.bybit_base_url,
             )
-            recheck = None
-            if any(not candle.ohlc_valid for candle in result.candles):
-                recheck = await recheck_bitunix_history(
-                    symbol, interval, result.candles,
-                    base_url=settings.bitunix_base_url,
-                    price_type="LAST_PRICE",
-                )
-                result_candles = recheck.candles
-            else:
-                result_candles = result.candles
+            missing = find_missing_candles(candles, interval, args.start, args.end)
+            statuses = [classify_candle(candle) for candle in candles]
+            invalid_count = statuses.count("invalid")
+            # The data came directly from Bybit's official V5 endpoint. This
+            # records source provenance; it does not claim cross-venue equality.
+            source_verified = {
+                candle.open_time_ms for candle in candles
+                if classify_candle(candle, source_verified=True) == "valid"
+            }
 
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
-            clean_output, quarantine_output, unverified_output = write_quality_split(result_candles, output)
-            statuses = [classify_candle(candle) for candle in result_candles]
-            invalid_count = statuses.count("invalid")
-            unverified_count = statuses.count("unverified")
-            print(
-                f"{symbol.upper()} {interval}: {len(result_candles)} candles, "
-                f"{result.request_count} HTTP attempts, {result.duplicate_count} duplicates, "
-                f"{len(result.missing_open_times_ms)} missing, "
-                f"{invalid_count} invalid; {unverified_count} structurally sound but unverified; "
-                f"backtest-eligible CSV -> {clean_output}"
+            clean_output, quarantine_output, unverified_output = write_quality_split(
+                candles, output, verified_timestamps=source_verified
             )
-            if recheck:
-                print(
-                    f"  Isolated recheck: recovered={recheck.recovered_count}, "
-                    f"still_invalid={recheck.unresolved_count}"
-                )
-            if result.missing_open_times_ms:
-                print(
-                    "  Missing UTC opens (first 10): "
-                    + ", ".join(str(value) for value in result.missing_open_times_ms[:10])
-                )
+            print(
+                f"{symbol.upper()} {interval}: {len(candles)} candles, "
+                f"{len(missing)} missing, {invalid_count} invalid; "
+                f"Bybit-source valid CSV -> {clean_output}"
+            )
+            if missing:
+                print("  Missing UTC opens (first 10): " +
+                      ", ".join(str(value) for value in missing[:10]))
             if quarantine_output:
                 print(f"  Invalid rows quarantined -> {quarantine_output}")
             if unverified_output:
                 print(f"  Unverified rows preserved separately -> {unverified_output}")
-            if len(clean_output.read_text(encoding="utf-8").splitlines()) <= 1:
-                print("  No source-verified candles are eligible for backtesting yet.")
-
-            invalid_candles = [candle for candle in result_candles if not candle.ohlc_valid]
-            for candle in invalid_candles[:5]:
-                print(
-                    f"  Invalid OHLC at {candle.open_time_ms}: "
-                    f"O={candle.open} H={candle.high} L={candle.low} C={candle.close}"
-                )
+            if invalid_count:
+                print("  Invalid OHLC samples:")
+                for candle in [c for c in candles if not c.ohlc_valid][:5]:
+                    print(
+                        f"    {candle.open_time_ms}: O={candle.open} H={candle.high} "
+                        f"L={candle.low} C={candle.close}"
+                    )
 
 
 def main() -> None:
