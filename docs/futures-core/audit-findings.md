@@ -106,3 +106,16 @@ Official API contract rechecked on 2026-12-05: Bybit V5 `GET /v5/market/mark-pri
 - It uses no credentials, private endpoints, or order operations. Artifact retention is 14 days.
 - The workflow has been committed but has not yet been run. GitHub-hosted runner geography may cause Bybit HTTP 403; such a result is an environment/network block and does not validate the data.
 - Stage 1 remains open until a successful real API run is inspected, including exact row counts (expected count derived from requested range/interval), first/last timestamps, zero missing/duplicate/invalid rows, CSV hashes, and manifest provenance.
+
+
+## First real Bybit Mark Price workflow attempt (2026-12-05)
+
+Run `47523530010` (workflow_dispatch, commit `bbdb05756ab13fe87a092ad947afbbaca00f0cd3`) was inspected through GitHub Actions job logs:
+
+- GitHub-hosted runner region: AWS `us-west-2`.
+- Python setup and dependency installation succeeded.
+- The first public request to `https://api.bybit.com/v5/market/mark-price-kline` returned HTTP `403 Forbidden` for BTCUSDT 15m.
+- The downloader exited with code 2 before writing either interval dataset. The 1h request was not reached.
+- Artifact upload step ran, but no files existed; GitHub reported that no artifact was uploaded.
+
+This is evidence of a network/geographic access block from this GitHub runner, not evidence about the quality or availability of Bybit historical candles. No Mark Price data was obtained, no CSV/manifest exists from this run, and expected candle counts were not validated. Do not retry the same GitHub-hosted runner expecting a different result and do not attempt to bypass regional restrictions. Stage 1 remains open.
