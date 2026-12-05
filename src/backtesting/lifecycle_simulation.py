@@ -440,6 +440,16 @@ def run_unified_lifecycle_simulation(
                     raise ValueError(
                         "funding settlement and protective fill share a candle; event order is ambiguous"
                     )
+                if not exit_result.fills and not protective_triggered:
+                    # A previously triggered exit may remain active without a
+                    # fill in this candle. Funding still settles on the open
+                    # position when no new intrabar fill makes ordering ambiguous.
+                    for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
+                        if funding_event.event_id in processed_funding_ids:
+                            raise ValueError("funding event would be processed more than once")
+                        events.append(funding_event)
+                        processed_funding.append(funding_event.event_id)
+                        processed_funding_ids.add(funding_event.event_id)
                 for index, fill in enumerate(exit_result.fills, start=1):
                     protective_fills.append(fill)
                     events.append(fill_event_from_partial_fill(
