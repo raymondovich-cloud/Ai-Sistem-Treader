@@ -204,7 +204,7 @@ def test_funding_settlement_inside_candle_is_counted_for_open_position():
         1_000.0, position, bar, cfg, 900_000, favorable=False
     )
     assert adverse_mark == pytest.approx(
-        1_000.0 - 1.0 - 0.499 - 0.5
+        1_000.0 + 9.0 - (0.01 * 49_900.0 * cfg.fee_rate) - 0.5
     )
 
 
