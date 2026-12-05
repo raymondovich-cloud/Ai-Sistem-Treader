@@ -285,7 +285,7 @@ Workflow не использует API-ключи, приватные endpoints 
 
 Значения — timestamped snapshot, а не постоянные константы. Перед каждым воспроизводимым экспериментом их нужно обновлять и сохранять вместе с параметрами эксперимента. Тест использует точный fixture предоставленного ответа и проверяет Decimal-парсинг всех полей.
 
-**Этап 2 — получение и проверка метаданных BTCUSDT — закрыт для snapshot от 2026-12-05.** Метаданные пока не подключены к sizing или расчёту маржи. Следующий этап — Stage 3: проверка Risk Limit tiers и реализация Initial/Maintenance Margin. Официальный контракт: https://bybit-exchange.github.io/docs/v5/market/instrument.
+**Этап 2 — получение и проверка метаданных BTCUSDT — закрыт для snapshot от 2026-12-05.** Для Stage 3 реализованы Decimal-расчёты Initial / Maintenance Margin по Risk Limit tiers; Stage 4 — теоретическая Isolated liquidation price — также реализован и покрыт тестами. Эти расчёты ограничены задокументированной моделью Isolated / One-Way и не являются реальным исполнением ликвидации. Официальный контракт метаданных: https://bybit-exchange.github.io/docs/v5/market/instrument.
 
 
 ### Isolated margin calculation core (Stage 3 — implemented and tested)
