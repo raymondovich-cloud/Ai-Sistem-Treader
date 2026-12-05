@@ -434,7 +434,22 @@ was added. For 5m backtests, both Last Price and Mark Price 5m histories
 must be acquired and quality-checked first; existing verified Mark Price
 persistence evidence covers 15m and 1h, not 5m.
 
-**Stage 6 status:** standalone primitive and deterministic tests are
-implemented; CI verification is pending. Stage 7 (ledger) remains blocked
-until Stage 6 tests pass and is reviewed. Stage 5 remains unchanged and is
-still not integrated into the baseline backtester.
+**Initial CI findings:** the first workflow run failed during test collection
+because several new test calls omitted the `config=` keyword. After that
+syntax correction, 426 tests passed and one assertion expected a more
+specific next-candle validation message than the implementation emitted.
+The validation message was made explicit; no fill formula or execution rule
+was changed to satisfy the assertion.
+
+**Final Stage 6 verification:** commit
+`3551a270bbadb907b9b0bbd830473ce33ebc5891` passed both GitHub Actions
+Python workflows on 2026-12-05: full Python suite **427 passed**, offline
+unit-test workflow **427 passed**. The Pages build and deployment also
+completed successfully.
+
+**Stage 6 status:** closed for the standalone partial-fill primitive and
+its declared assumptions. It is not integrated into the baseline backtester.
+Stage 7 (event-based ledger) remains the next gate; do not infer ledger
+completion or complete position-state integration from this primitive.
+Stage 5 remains unchanged and is still not integrated into the baseline
+backtester.

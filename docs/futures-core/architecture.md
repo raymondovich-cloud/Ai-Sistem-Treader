@@ -505,3 +505,12 @@ input contract, but the Stage 1 persistence CLI currently documents 15m/1h;
 a 5m experiment must first acquire and validate both Last Price and Mark
 Price 5m datasets. The public Mark Price adapter accepts the Bybit 5m
 interval, but adapter support alone is not proof of a persisted 5m dataset.
+
+
+**Stage 6 verification:** commit
+`3551a270bbadb907b9b0bbd830473ce33ebc5891` passed both GitHub Actions
+Python workflows on 2026-12-05: the full Python suite and offline unit-test
+workflow each reported **427 passed**. The Pages build and deployment also
+completed successfully. Stage 6 is closed as a standalone, tested partial-fill
+primitive only; it is not integrated into the baseline backtester and does
+not close Stage 7 (ledger).
