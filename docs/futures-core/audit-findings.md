@@ -2,8 +2,8 @@
 
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
-**Base reviewed:** `main` at `2e614ea245ed647718dd2e307411eb9c2d033367`  
-**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 is in progress: the unified lifecycle runner, synthetic tests and real-history runner regressions have been added on PR #3. Both Python GitHub Actions workflows passed on code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** in each workflow. Subsequent changes preserve parent-candle fill cadence when using 1m event-order refinement and update its regression test; latest-head CI and final diff review are pending. PR #3 remains open and unmerged; `main` is unchanged. The repository remains research/simulation-only; no private order execution or live trading is implemented.
+**Base reviewed:** `main` at `10ddbcff685a972d64f4e323af9b94807d37678d`  
+**Status:** Stages 1–8.6 are implemented within their documented scopes. Stage 8.6 unified lifecycle simulation is merged into `main` through PR #3. Post-merge GitHub Actions on the current main commit passed `build`, `test`, and `unit-tests`; GitHub Pages deployment and build-status report also succeeded. Stage 9 strategy research is the next unstarted gate. The repository remains research/simulation-only; no private order execution or live trading is implemented.
 
 ## Current implementation state
 
