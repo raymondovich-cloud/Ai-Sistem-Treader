@@ -120,3 +120,8 @@ Until Gates A–E pass and separate explicit authorization is given, the system 
 ## 12. Implementation status update (2026-12-05)
 
 The repository now includes a read-only Bybit adapter in `src/backtesting/bybit_market_data.py` for historical Mark Price Klines, BTCUSDT instrument metadata, and Risk Limit tiers. Focused mocked tests are in `tests/test_bybit_market_data.py`. These are data-access foundations only: the current backtest has not yet integrated these series and metadata into its calculations. Initial/Maintenance Margin, liquidation price, and intrabar Mark Price liquidation remain subsequent implementation gates. See [audit-findings.md](audit-findings.md) for the evidence-based status and remaining blockers.
+
+
+## 13. Mark Price adapter correction (2026-12-05)
+
+The read-only Mark Price Kline adapter now follows the documented Bybit reverse-chronological page order: when a page reaches 1000 rows, the next request moves its `end` boundary backwards from the oldest candle in that page. It validates source symbol/category, aligned timestamps, OHLC values, duplicate conflicts, and requested-range completeness. This remains an adapter-level milestone, not proof of persistence or backtest integration. Official endpoint contract checked 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
