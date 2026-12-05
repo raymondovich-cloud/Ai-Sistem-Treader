@@ -226,29 +226,64 @@ def _estimate_stop_risk_per_unit(
     return expected_stop_fill, price_loss + fees
 
 
+
+
+def _funding_cashflow(
+    position: dict,
+    bar: Bar,
+    config: BacktestConfig,
+    interval_ms: int,
+    *,
+    intrabar_exit: bool = False,
+) -> float:
+    """Return funding cashflows through this candle's close.
+
+    Candle timestamps are open times. If an exit occurs inside a candle,
+    OHLC cannot establish whether a settlement later in that candle preceded
+    the exit. In that ambiguous case, include adverse funding payments but
+    suppress favorable funding credits. A position surviving the candle, or
+    an explicit end-of-data close at its close, receives the full cashflow.
+    """
+    if interval_ms <= 0:
+        raise ValueError("interval_ms must be positive")
+    bar_end_ms = bar.timestamp_ms + interval_ms
+    total = 0.0
+    for event in config.funding_events:
+        if not (
+            position["entry_time_ms"] < event.timestamp_ms <= bar_end_ms
+        ):
+            continue
+        cashflow = (
+            position["quantity"] * event.mark_price * event.rate
+            * position["side"]
+        )
+        if intrabar_exit and event.timestamp_ms > bar.timestamp_ms and cashflow < 0:
+            continue
+        total += cashflow
+    return total
+
 def _mark_position_equity(
     base_equity: float,
     position: dict,
     bar: Bar,
     config: BacktestConfig,
+    interval_ms: int,
     *,
     favorable: bool,
 ) -> float:
-    """Mark equity at a favorable or adverse candle extreme, including costs."""
+    """Mark equity at a favorable or adverse last-price candle extreme."""
     side: Side = position["side"]
-    mark_price = (
+    valuation_price = (
         (bar.high if side == 1 else bar.low)
         if favorable
         else (bar.low if side == 1 else bar.high)
     )
     unrealized = position["quantity"] * (
-        mark_price - position["entry_price"]
+        valuation_price - position["entry_price"]
     ) * side
-    estimated_exit_fee = position["quantity"] * mark_price * config.fee_rate
-    accrued_funding = sum(
-        position["quantity"] * event.mark_price * event.rate * side
-        for event in config.funding_events
-        if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+    estimated_exit_fee = position["quantity"] * valuation_price * config.fee_rate
+    accrued_funding = _funding_cashflow(
+        position, bar, config, interval_ms
     )
     return (
         base_equity + unrealized - position["entry_fee"]
@@ -290,7 +325,15 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
     position: dict | None = None
     pending: tuple[Side, float] | None = None
 
-    def close_position(bar: Bar, raw_price: float, reason: str) -> None:
+    bar_interval_ms = next(iter(intervals))
+
+    def close_position(
+        bar: Bar,
+        raw_price: float,
+        reason: str,
+        *,
+        intrabar_exit: bool = False,
+    ) -> None:
         nonlocal equity, position
         assert position is not None
         side: Side = position["side"]
@@ -300,10 +343,9 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
         # Positive rates charge longs and credit shorts. Use actual historical
         # settlement timestamps and mark prices, not an assumed 8-hour cadence.
         # Exclude entry exactly at settlement: candle data cannot prove eligibility.
-        funding = sum(
-            position["quantity"] * event.mark_price * event.rate * side
-            for event in cfg.funding_events
-            if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+        funding = _funding_cashflow(
+            position, bar, cfg, bar_interval_ms,
+            intrabar_exit=intrabar_exit,
         )
         fees = position["entry_fee"] + exit_fee
         net = gross - fees - funding
@@ -354,7 +396,9 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             )
             if resolved_exit is not None:
                 raw_exit_price, exit_reason = resolved_exit
-                close_position(bar, raw_exit_price, exit_reason)
+                close_position(
+                    bar, raw_exit_price, exit_reason, intrabar_exit=True
+                )
 
         # Mark open risk to the adverse intrabar extreme. This conservative
         # mark-to-market includes entry fee, estimated exit fee and accrued funding.
@@ -362,10 +406,10 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             # Unknown intrabar path: conservatively allow the favorable extreme
             # to establish a peak, then measure drawdown at the adverse extreme.
             favorable_equity = _mark_position_equity(
-                equity, position, bar, cfg, favorable=True
+                equity, position, bar, cfg, bar_interval_ms, favorable=True
             )
             adverse_equity = _mark_position_equity(
-                equity, position, bar, cfg, favorable=False
+                equity, position, bar, cfg, bar_interval_ms, favorable=False
             )
             peak = max(peak, favorable_equity)
             if peak > 0:
