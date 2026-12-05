@@ -64,3 +64,19 @@ A future full ledger must additionally reconcile `equity = balance + unrealized_
 - Public Bybit adapters are read-only.
 - `enable_live_trading` remains `false` by default and `trading_mode` remains `signals`.
 - No live order placement is authorized by this document.
+
+
+## Mark Price pagination correction (2026-12-05)
+
+The Mark Price adapter's page traversal was corrected after checking the official Bybit V5 Get Mark Price Kline contract on 2026-12-05:
+
+- Endpoint: `GET /v5/market/mark-price-kline`.
+- Bybit documents a maximum page size of 1000 and returns rows in reverse `startTime` order (newest first).
+- The previous implementation advanced the request start from the newest timestamp. With a full page this could terminate beyond the requested end and omit older history.
+- The adapter now keeps the requested start fixed and moves the request end backwards to one interval before the oldest row in each full page.
+- Returned series are normalized to ascending timestamps and validated for response symbol/category, timestamp alignment, OHLC validity, conflicting duplicates, and complete inclusive range coverage when `require_complete=True`.
+- New offline tests cover a 1001-candle two-page response and malformed/misaligned response data.
+
+Official contract checked: https://bybit-exchange.github.io/docs/v5/market/mark-kline (Bybit V5; checked 2026-12-05).
+
+**Stage 1 status:** pagination and response validation are improved and have focused tests. Stage 1 is not yet complete: there is no dedicated persisted Mark Price dataset/provenance manifest, no real-data range audit, and the backtest still does not consume Mark Price candles.
