@@ -44,13 +44,29 @@ def test_csv_loader_requires_valid_quality_and_rejects_duplicates(tmp_path):
         writer.writerow(dict(timestamp_ms=900000, symbol="BTCUSDT", open=101, high=103, low=100, close=102, quality_status="valid"))
     assert len(load_csv(path)) == 2
     with path.open("a", newline="", encoding="utf-8") as file:
-        file.write("0,BTCUSDT,100,102,99,101,valid\\n")
+        file.write("0,BTCUSDT,100,102,99,101,valid\n")
     with pytest.raises(ValueError, match="duplicate"):
         load_csv(path)
 
 
 def test_rejects_non_valid_csv_status(tmp_path):
     path = tmp_path / "candles.csv"
-    path.write_text("timestamp_ms,symbol,open,high,low,close,quality_status\\n0,BTCUSDT,100,102,99,101,unverified\\n", encoding="utf-8")
+    path.write_text("timestamp_ms,symbol,open,high,low,close,quality_status\n0,BTCUSDT,100,102,99,101,unverified\n", encoding="utf-8")
     with pytest.raises(ValueError, match="non-verified"):
         load_csv(path)
+
+
+def test_entry_fee_is_charged_once():
+    cfg = BacktestConfig(fast_ema=3, slow_ema=5, atr_period=3, fee_rate=0.001, slippage_rate=0.0)
+    closes = [10, 9, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    result = run_backtest(make_bars(closes), cfg)
+    for trade in result.trades:
+        expected_fees = trade.quantity * (trade.entry_price + trade.exit_price) * cfg.fee_rate
+        assert trade.fees == pytest.approx(expected_fees)
+
+
+def test_rejects_gaps_in_candle_series():
+    rows = make_bars([100 + i for i in range(60)])
+    rows[20] = Bar(**{**{k: getattr(rows[20], k) for k in rows[20].__dataclass_fields__}, "timestamp_ms": 25 * 900_000})
+    with pytest.raises(ValueError, match="continuous"):
+        run_backtest(rows, BacktestConfig(fast_ema=5, slow_ema=12, atr_period=5))
