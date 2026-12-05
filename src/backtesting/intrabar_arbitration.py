@@ -240,7 +240,9 @@ def arbitrate_intrabar_events(
 
     if one_minute_bars is None:
         rows = (market_bar,)
-        resolution: Resolution = "coarse_ohlc"
+        resolution: Resolution = (
+            "one_minute" if interval_ms == _ONE_MINUTE_MS else "coarse_ohlc"
+        )
     else:
         rows = _validate_one_minute_aggregation(
             parent=market_bar,

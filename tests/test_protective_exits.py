@@ -354,3 +354,65 @@ def test_integrated_arbitration_liquidation_wins_and_does_not_create_a_fill():
     assert result.ledger.final.signed_position_quantity == D("0.010")
     assert result.ledger.final.fees_paid == D("0.5")
     assert result.remaining_quantity == D("0.010")
+
+
+
+def test_runner_uses_validated_one_minute_bars_for_exit_order_and_partial_slices():
+    ledger_config = LedgerConfig(
+        initial_balance=D("10000"), leverage=D("10"),
+        taker_fee_rate=D("0.001"), instrument=instrument(), risk_tiers=tiers(),
+    )
+    prior = (
+        MarkPriceEvent("entry-mark", TS, D("50000")),
+        FillEvent("entry-fill", TS, "BUY", D("0.200"), D("50000"), D("10"), "entry"),
+    )
+    minutes = (
+        bar(TS, last_open="50000", last_high="50500", last_low="49500",
+            last_close="50000", volume="0.5", mark_open="50000",
+            mark_high="50500", mark_low="49500", mark_close="50000"),
+        bar(TS + 60_000, last_open="50000", last_high="50500", last_low="48800",
+            last_close="50000", volume="0.5", mark_open="50000",
+            mark_high="50500", mark_low="48800", mark_close="50000"),
+        bar(TS + 120_000, last_open="48000", last_high="49000", last_low="47500",
+            last_close="48000", volume="0.5", mark_open="48000",
+            mark_high="49000", mark_low="47500", mark_close="48000"),
+        bar(TS + 180_000, last_open="47000", last_high="48000", last_low="46500",
+            last_close="47000", volume="0.5", mark_open="47000",
+            mark_high="48000", mark_low="46500", mark_close="47000"),
+        bar(TS + 240_000, last_open="46000", last_high="47000", last_low="45500",
+            last_close="46000", volume="0.5", mark_open="46000",
+            mark_high="47000", mark_low="45500", mark_close="46000"),
+    )
+    parent_last = LastPriceExecutionBar(
+        TS, "BTCUSDT", D("50000"), D("50500"), D("45500"), D("46000"),
+        D("2.5"), None,
+    )
+    parent_mark = MarkPriceBar(
+        TS, D("50000"), D("50500"), D("45500"), D("46000")
+    )
+    parent = ExecutionMarketBar(parent_last, parent_mark)
+
+    result = run_protective_exit_simulation(
+        side="LONG",
+        open_position_quantity=D("0.200"),
+        market_bars=(parent,),
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        partial_fill=fill_config(rate="0.1", max_candles=5),
+        instrument=instrument(),
+        ledger_config=ledger_config,
+        prior_events=prior,
+        interval_ms=5 * 60_000,
+        one_minute_bars_by_timestamp={TS: minutes},
+    )
+    assert result.status == "filled"
+    assert [fill.timestamp_ms for fill in result.fills] == [
+        TS + 60_000, TS + 120_000, TS + 180_000, TS + 240_000
+    ]
+    assert [fill.quantity for fill in result.fills] == [
+        D("0.050"), D("0.050"), D("0.050"), D("0.050")
+    ]
+    assert result.arbitration is not None
+    assert result.arbitration.resolution == "one_minute"
+    assert result.ledger.final.signed_position_quantity == D("0")

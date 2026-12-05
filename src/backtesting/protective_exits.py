@@ -357,6 +357,28 @@ def run_protective_exit_simulation(
             raise ValueError(
                 "1m mapping must provide exactly one complete series for every parent candle"
             )
+        # Validate each complete 1m segment against its parent before flattening.
+        # The runner then processes actual 1m candles in order, so a protective
+        # fill and any carried slices are timestamped/volume-capped at 1m.
+        for parent in rows:
+            arbitrate_intrabar_events(
+                side=side,
+                market_bar=parent,
+                protective=None,
+                liquidation_price=None,
+                interval_ms=interval_ms,
+                policy=arbitration_policy,
+                one_minute_bars=minute_map[parent.last_price.timestamp_ms],
+            )
+        simulation_rows = tuple(
+            minute
+            for parent in rows
+            for minute in minute_map[parent.last_price.timestamp_ms]
+        )
+        simulation_interval_ms = 60_000
+    else:
+        simulation_rows = rows
+        simulation_interval_ms = interval_ms
 
     funding = tuple(funding_events)
     funding_ids: set[str] = set()
@@ -388,9 +410,9 @@ def run_protective_exit_simulation(
     last_arbitration: IntrabarArbitrationResult | None = None
     last_liquidation_price: Decimal | None = None
 
-    for row in rows:
+    for row in simulation_rows:
         timestamp = row.last_price.timestamp_ms
-        bar_end = timestamp + interval_ms
+        bar_end = timestamp + simulation_interval_ms
         if remaining <= _ZERO:
             status = "filled"
             break
@@ -421,11 +443,8 @@ def run_protective_exit_simulation(
             market_bar=row,
             protective=None if state.active else protective,
             liquidation_price=last_liquidation_price,
-            interval_ms=interval_ms,
+            interval_ms=simulation_interval_ms,
             policy=arbitration_policy,
-            one_minute_bars=(
-                minute_map[timestamp] if minute_map is not None else None
-            ),
         )
         last_arbitration = arbitration
 
