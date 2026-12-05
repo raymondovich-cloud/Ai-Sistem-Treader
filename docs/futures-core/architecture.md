@@ -107,7 +107,7 @@ As of 2026-12-05, the Stage 8.5 real-history regression changes are integrated i
 
 **Important integration boundary:** Stage 8.5 exercises real-history scenarios across these components, but it does not prove that every event path is orchestrated by one unified production runner. The legacy float-based `engine.py` has not been replaced. No private order execution exists.
 
-**Stage 8.6 implementation is in progress.** The unified runner now lives in `src/backtesting/lifecycle_simulation.py` as `run_unified_lifecycle_simulation(...)`. It owns one event loop and ordered ledger history while composing the existing entry-fill, adjusted liquidation-price, arbitration, protective-exit, liquidation-execution and ledger primitives. Synthetic tests cover LONG/SHORT exits, partial entry cancellation, carried protective fills, liquidation takeover and IOC survival, same-candle arbitration, funding ambiguity, and end-of-data behavior. The Stage 8.5 61-candle fixture now also exercises SHORT protective-exit and LONG liquidation scenarios through this runner. Optional complete 1m refinements are validated and flattened into the same lifecycle. The ledger now permits a candle-open entry fill to precede a same-bucket liquidation settlement, but rejects any fill after that settlement. CI verification of the latest branch head is pending; the last completed CI before the final 1m and ledger-ordering additions passed 538 tests in each Python workflow on commit `685d0c5a1239598012130dc4b184f8c44caeba9b`. Stage 8.6 is not closed until the latest full CI and diff review pass. Strategy research (Gate B onward) must wait until then.
+**Stage 8.6 implementation is in progress.** The unified runner now lives in `src/backtesting/lifecycle_simulation.py` as `run_unified_lifecycle_simulation(...)`. It owns one event loop and ordered ledger history while composing the existing entry-fill, adjusted liquidation-price, arbitration, protective-exit, liquidation-execution and ledger primitives. Synthetic tests cover LONG/SHORT exits, partial entry cancellation, carried protective fills, liquidation takeover and IOC survival, same-candle arbitration, funding ambiguity, and end-of-data behavior. The Stage 8.5 61-candle fixture now also exercises SHORT protective-exit and LONG liquidation scenarios through this runner. Optional complete 1m refinements are validated and flattened into the same lifecycle. The ledger now permits a candle-open entry fill to precede a same-bucket liquidation settlement, but rejects any fill after that settlement. Both Python GitHub Actions workflows passed on code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** in each workflow. This includes final 1m-refinement, carried-protective funding, and ledger event-ordering changes. The PR diff has been reviewed. The work remains on PR #3 and is not yet integrated into `main`; do not start Stage 9 before the PR is explicitly merged and the post-merge state is checked. Strategy research (Gate B onward) must wait until then.
 
 ## 11. Non-negotiable safety rule
 
@@ -889,7 +889,7 @@ The fixture contains 61 continuous paired BTCUSDT 15m Last Price / Mark Price ca
 
 Assumptions and limitations: Isolated Margin / One-Way; test instrument filters and Risk Limit tiers are fixed fixtures rather than historical metadata snapshots; taker fee 0.001; zero spread and impact for these vectors; Mark Price 15m open at the funding timestamp is used as a proxy because the fixture has no exact settlement Mark Price. OHLC does not reveal intrabar path. These results are not decision-grade evidence and do not establish profitability.
 
-**Next planned gate — Stage 8.6:** unify the existing entry, position, margin, protective-exit, liquidation-settlement and ledger components in one explicitly specified simulation lifecycle. This work has not started. Do not treat Stage 8.5 as proof that the legacy float-based baseline engine has been replaced.
+**Stage 8.6 status:** the unified lifecycle runner is implemented and CI-tested on PR #3; it is not yet merged into `main`. Stage 8.5 alone did not replace the legacy float-based baseline engine, and the Stage 8.6 runner does not replace it either.
 
 
 ## 28. Stage 8.5 closure and next gate
@@ -901,7 +901,4 @@ regression fixture and declared model assumptions; they do not establish
 strategy profitability, tick-level event ordering, or a unified production
 runner.
 
-Stage 8.6 is the next planned engineering gate. Its scope is to integrate the
-existing simulation components into one coherent position/account lifecycle.
-The interface contract, event ordering, state transitions and acceptance tests
-must be specified before implementation. Stage 8.6 is not yet implemented.
+Stage 8.6 implementation is present on PR #3 and passed both Python workflows (541 tests each) on code head `7b70e57afc16c716a67467ee922780408901161e`. It remains unmerged; the merge decision is separate. This PR does not replace legacy `engine.py` and does not add live execution.
