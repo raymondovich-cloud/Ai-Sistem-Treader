@@ -77,10 +77,13 @@ async def download_bybit_history(
         raise ValueError("page_limit must be between 1 and 1000")
     if request_interval_seconds < 0 or retries < 0:
         raise ValueError("Pacing and retries must be non-negative")
+    normalized_base_url = base_url.rstrip("/")
+    if not normalized_base_url.startswith(("https://", "http://")):
+        raise ValueError("Bybit base URL must use http:// or https://")
 
     owns_client = client is None
     http = client or httpx.AsyncClient(
-        base_url=base_url.rstrip("/"), timeout=httpx.Timeout(15.0)
+        base_url=normalized_base_url, timeout=httpx.Timeout(15.0)
     )
     try:
         cursor_end = end_time_ms - 1
