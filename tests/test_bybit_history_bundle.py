@@ -10,6 +10,7 @@ from src.market_data.bybit_history_bundle import (
     audit_paired_series,
     fetch_funding_history,
     fetch_last_price_klines,
+    parse_utc_ms,
     audit_timeframe_consistency,
     write_history_bundle,
 )
@@ -230,3 +231,13 @@ def test_bundle_refuses_missing_funding_after_valid_paired_series(tmp_path):
             start_time_ms=0, end_time_ms_exclusive=3_600_000,
             funding_interval_minutes=480,
         )
+
+
+
+def test_parse_utc_ms_requires_timezone_and_millisecond_precision():
+    assert parse_utc_ms("1970-01-01T00:00:01.234Z") == 1234
+    assert parse_utc_ms("1970-01-01T03:00:01.234+03:00") == 1234
+    with pytest.raises(Exception, match="timezone"):
+        parse_utc_ms("2026-09-06T14:00:00")
+    with pytest.raises(Exception, match="milliseconds"):
+        parse_utc_ms("2026-09-06T14:00:00.000001Z")
