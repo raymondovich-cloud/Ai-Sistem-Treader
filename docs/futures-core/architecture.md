@@ -286,3 +286,70 @@ exchange constant and must be refreshed for future experiments.
 The appended note below this section previously claimed that isolated position IM uses Mark Price. That interpretation was incorrect because it applied the generic Initial Margin article without the margin-mode-specific rule. The current Bybit article “The New Margin Calculation: Adjustments and Implications” explicitly states that in USDT/USDC Isolated Margin, Position IM remains entry-price based while Position MM uses Mark Price. The formula contract in Section 18 above is authoritative for this repository's Isolated + One-Way scope. The code and regression tests now use `V_entry / L + estimated_close_fee` for IM.
 
 Official source checked 2026-12-05; article last updated 2026-06-18: https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation.
+
+
+## 19. Isolated liquidation-price estimate (Stage 4, 2026-12-05)
+
+The pure calculation is implemented in
+`src/backtesting/isolated_liquidation.py` for the same scope as Section 18:
+Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way, fixed
+leverage, Auto Add Margin disabled, no open orders, and extra margin added
+fixed at 0 USDT.
+
+Inputs:
+- `Q`: positive BTC quantity;
+- `E`: average entry price;
+- `M`: current Mark Price;
+- `L`: constant leverage;
+- `r`: tier Maintenance Margin Rate;
+- `D`: tier Maintenance Margin Deduction.
+
+Bybit's isolated USDT liquidation-price equations are:
+
+- LONG: `LP = (Q*E - Q*E/L - D) / (Q - Q*r)`.
+- SHORT: `LP = (Q*E + Q*E/L + D) / (Q + Q*r)`.
+
+These are the official equations with `Extra Margin Added = 0`. Therefore
+the taker-fee adjustment applied to non-zero extra margin has no effect on
+this LP calculation. Estimated closing taker fee remains included in the
+position IM/MM calculation from Section 18; do not add it a second time to
+this published LP equation.
+
+**Tier selection at LP is a model inference explicitly approved by the user,
+not a documented step-by-step Bybit algorithm.** The current tier is first
+selected from `Q × M`. For the LP, the implementation evaluates each tier's
+candidate equation and accepts only a candidate for which `Q × LP` lies in
+that tier's interval: `(previous tier riskLimitValue, current tier
+riskLimitValue]`. Exactly one candidate is required; zero or multiple
+candidates fail closed. The selected tier supplies both MMR and
+mmDeduction. This resolves the price/tier circular dependency without
+silently freezing the current-Mark tier. The reported current tier and LP
+tier are kept separately.
+
+Risk Limit tiers are based on position value (quantity × Mark Price), not
+leverage or entry price. Open limit orders are excluded from this first
+position-only model. Bybit states that order value can contribute to
+account-level tier/MM requirements, but this implementation does not
+simulate order MM; the position LP estimate remains position-only.
+
+No tick-size rounding is applied to theoretical LP. Tick rounding and actual
+liquidation execution belong to later execution/intrabar modeling. LP is not
+bankruptcy price and does not model liquidation execution price or fees.
+
+**BTCUSDT snapshot warning:** an illustrative example sometimes shown in
+Bybit's general MM article uses 2.5% and 500 USDT for a generic example.
+Those are not the supplied BTCUSDT tier-2 values. The user-provided
+BTCUSDT V5 snapshot dated 2026-12-05 has tier 2 MMR 0.5% and
+mmDeduction 510 USDT. The fixture, not a generic illustration, is used for
+BTCUSDT calculations.
+
+Official Bybit Help Center source checked 2026-12-05; article last updated
+2026-06-18:
+https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation
+Maintenance Margin article, last updated 2026-04-16:
+https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
+
+**Stage 4 status:** formula and self-consistent tier inference are
+implemented with deterministic Decimal tests, including LONG/SHORT and
+the full 35-tier snapshot. Stage 4 remains in progress until focused and
+full CI pass and the implementation is reviewed.
