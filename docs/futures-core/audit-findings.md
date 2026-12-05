@@ -581,4 +581,16 @@ Known boundaries:
   remain explicit uncalibrated assumptions.
 
 No live orders or private exchange endpoints were added. Stage 8 remains
-open. CI verification for this increment is pending.
+open.
+
+**Initial CI finding:** the first full run exposed two invalid Last Price OHLC
+fixtures: their close was above the declared high. Only the test candle closes
+were corrected; production logic was unchanged.
+
+**Final CI verification:** commit `88bd426bfbb1f80a6b9c3234ae533dc9aec9dd02`
+passed on GitHub Actions / Python 3.12:
+- Full Python workflow: **475 passed in 0.94s**.
+- Offline Python unit workflow: **475 passed in 0.86s**.
+- GitHub Pages build, deploy, and build-status report: success.
+
+Tests were executed by GitHub Actions; no local test run is claimed.
