@@ -295,3 +295,26 @@ selection boundaries, every transition, `mmDeduction` recurrence,
 maintenance-margin continuity, IM/MM calculations for every tier, leverage
 ceilings, and the maximum risk-limit rejection. Refresh the snapshot before
 using it in future experiments.
+
+
+### Isolated liquidation price (Stage 4 in progress)
+
+A separate pure Decimal module, `src/backtesting/isolated_liquidation.py`,
+implements Bybit's isolated USDT LONG/SHORT liquidation-price equations.
+The current Risk Limit tier is selected by `quantity × current Mark Price`.
+The LP calculation then resolves the tier circularity using the approved
+self-consistency inference: the tier's candidate LP is valid only when
+`quantity × LP` falls inside that same tier's Risk Limit interval.
+
+Assumptions: Isolated Margin, One-Way, fixed leverage, Auto Add Margin off,
+no open orders, and extra margin added = 0 USDT. Open-order MM is not
+modeled. The LP is theoretical and is not rounded to tick size; it is not
+bankruptcy price or an actual liquidation fill. Estimated close taker fee
+remains included in the separate IM/MM calculation.
+
+The BTCUSDT 2026-12-05 tier-2 snapshot uses MMR 0.5% and deduction 510 USDT.
+Generic 2.5% / 500 USDT examples in Bybit's MM article are illustrative,
+not BTCUSDT contract parameters. See
+`docs/futures-core/architecture.md` and
+`docs/futures-core/audit-findings.md` for the formula, inference, source,
+and limitations. Stage 4 remains in progress until focused and full CI pass.
