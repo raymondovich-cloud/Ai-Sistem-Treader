@@ -9,7 +9,6 @@ from __future__ import annotations
 import csv
 import math
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Literal
 
@@ -169,8 +168,17 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
     for bar in rows:
         if bar.quality_status != "valid":
             raise ValueError("backtest accepts only quality_status=valid candles")
+        values = (bar.open, bar.high, bar.low, bar.close)
+        if not all(math.isfinite(value) and value > 0 for value in values):
+            raise ValueError(f"non-finite or non-positive OHLC at {bar.timestamp_ms}")
         if bar.high < max(bar.open, bar.close) or bar.low > min(bar.open, bar.close) or bar.high < bar.low:
             raise ValueError(f"invalid OHLC at {bar.timestamp_ms}")
+    timestamps = [bar.timestamp_ms for bar in rows]
+    if len(timestamps) != len(set(timestamps)):
+        raise ValueError("duplicate candle timestamps")
+    intervals = {right - left for left, right in zip(timestamps, timestamps[1:])}
+    if len(intervals) != 1 or next(iter(intervals)) <= 0:
+        raise ValueError("candles must form a continuous, evenly spaced time series")
 
     closes = [bar.close for bar in rows]
     fast = _ema(closes, cfg.fast_ema)
@@ -223,7 +231,6 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             if quantity > 0:
                 entry_fee = quantity * entry * cfg.fee_rate
                 entry_slippage = quantity * abs(entry - bar.open)
-                equity -= entry_fee
                 position = {
                     "side": side, "entry_price": entry, "entry_time_ms": bar.timestamp_ms,
                     "stop": stop, "target": target, "quantity": quantity,
