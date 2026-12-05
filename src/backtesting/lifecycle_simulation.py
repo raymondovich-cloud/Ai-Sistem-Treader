@@ -206,13 +206,15 @@ def run_unified_lifecycle_simulation(
     if partial_fill.fee_rate != ledger_config.taker_fee_rate:
         raise ValueError("entry/protective fee_rate must match ledger taker_fee_rate")
 
-    if one_minute_bars_by_timestamp is not None:
+    minute_map = one_minute_bars_by_timestamp
+    if minute_map is not None:
         expected_keys = {row.last_price.timestamp_ms for row in parents}
-        if set(one_minute_bars_by_timestamp) != expected_keys:
+        if set(minute_map) != expected_keys:
             raise ValueError("1m mapping must cover every parent candle exactly")
-        flattened: list[ExecutionMarketBar] = []
         for parent in parents:
-            # The arbitrator owns the exact OHLCV aggregation validation.
+            # Validate every refinement before simulation. Minute data refines
+            # event ordering only; fills and carry limits remain parent-candle
+            # based so max_candles keeps its declared interval semantics.
             arbitrate_intrabar_events(
                 side=intent.side,
                 market_bar=parent,
@@ -220,16 +222,14 @@ def run_unified_lifecycle_simulation(
                 liquidation_price=None,
                 interval_ms=interval_ms,
                 policy=arbitration_policy,
-                one_minute_bars=one_minute_bars_by_timestamp[parent.last_price.timestamp_ms],
+                one_minute_bars=minute_map[parent.last_price.timestamp_ms],
             )
-            flattened.extend(one_minute_bars_by_timestamp[parent.last_price.timestamp_ms])
-        rows = tuple(flattened)
-        candle_interval_ms = 60_000
-        resolution: Resolution = "one_minute"
-    else:
-        rows = parents
-        candle_interval_ms = interval_ms
-        resolution = "one_minute" if interval_ms == 60_000 else "coarse_ohlc"
+    rows = parents
+    candle_interval_ms = interval_ms
+    resolution: Resolution = (
+        "one_minute" if minute_map is not None or interval_ms == 60_000
+        else "coarse_ohlc"
+    )
 
     first_open = parents[0].last_price.timestamp_ms
     final_close = parents[-1].last_price.timestamp_ms + interval_ms
@@ -355,6 +355,10 @@ def run_unified_lifecycle_simulation(
                 liquidation_price=adjusted.liquidation_price,
                 interval_ms=candle_interval_ms,
                 policy=arbitration_policy,
+                one_minute_bars=(
+                    minute_map[row.last_price.timestamp_ms]
+                    if minute_map is not None else None
+                ),
             )
             arbitration_results.append(arbitration)
 
