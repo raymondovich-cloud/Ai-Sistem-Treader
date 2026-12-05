@@ -112,7 +112,7 @@ def test_rejects_position_above_highest_tier(tiers):
 
 
 def test_rejects_non_positive_long_liquidation_price(tiers):
-    with pytest.raises(ValueError, match="non-positive liquidation price"):
+    with pytest.raises(ValueError, match="could not resolve a unique self-consistent liquidation risk tier"):
         calculate_isolated_liquidation_price(
             side="LONG", quantity=D("0.1"), entry_price=D("50000"),
             mark_price=D("50000"), leverage=D("1"), tiers=tiers,
