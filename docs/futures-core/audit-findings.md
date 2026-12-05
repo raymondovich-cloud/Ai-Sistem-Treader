@@ -807,3 +807,45 @@ Declared test assumptions:
 - OHLC does not reveal intrabar path. Liquidation is evaluated on Mark Price low/high; execution and protective fills use the documented Last Price OHLC proxies. Modeled bankruptcy takeover is not a real exchange fill.
 
 The protective-exit replay tracks processed funding event IDs so a settlement at a candle boundary is not posted again by the following candle. This is covered by the real-history scenario. GitHub Actions on PR head `d73e072f782fa39ab410aee23ec88205716bb2a6` passed both Python workflows: Python unit tests **515 passed** and full Python tests **515 passed**. Tests ran in CI; no local pytest run is claimed. PR #1 was subsequently merged into `main` on 2026-12-05; merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`. Stage 8.5 is therefore integrated into `main`. The legacy float-based `engine.py` is not replaced and no live order execution is added. Stage 8.6 — unified lifecycle integration — remains the next unimplemented gate.
+
+
+## Stage 8.6 — unified lifecycle integration (closed 2026-12-05)
+
+**Integration:** PR #3 merged into `main`; merge commit
+`10ddbcff685a972d64f4e323af9b94807d37678d`.
+
+**Implementation:** `src/backtesting/lifecycle_simulation.py` exposes
+`run_unified_lifecycle_simulation(...)`. One event loop composes next-candle
+partial entry fills, Mark Price risk/liquidation checks, protective SL/TP
+arbitration and partial exits, isolated liquidation IOC reduction and
+Bankruptcy Price takeover, explicit funding settlements, and Decimal ledger
+replay. Stage 8.5 real-history SHORT and LONG regression scenarios are routed
+through the unified runner. Optional validated 1m data refines event ordering
+only; fill prices, volume participation and `max_candles` remain on the
+parent interval.
+
+**Model scope and limitations:** Bybit V5 BTCUSDT USDT linear perpetual,
+Isolated Margin, One-Way. Mark Price is used for margin/liquidation and Last
+Price for simulated fills. Funding is supplied as explicit events. OHLC
+cannot reconstruct tick-level chronology; 1m refinement is still candle
+resolution. Bankruptcy takeover is a modeled ledger settlement, not actual
+matching-engine execution. No Cross Margin, Hedge Mode, private account state,
+or live orders are included. The legacy float-based `engine.py` remains.
+
+**Post-merge verification on 2026-12-05**, exact main commit
+`10ddbcff685a972d64f4e323af9b94807d37678d`:
+- GitHub Actions `build`: success.
+- GitHub Actions `test`: success.
+- GitHub Actions `unit-tests`: success.
+- GitHub Pages `deploy`: success.
+- Build-status reporting job: success.
+
+Both Python workflows on the PR implementation history reported 548 tests
+passing each; post-merge workflows completed successfully on the merge
+commit. Tests ran in GitHub Actions. No local pytest run is claimed.
+
+**Next gate:** Stage 9 — strategy research, beginning with falsifiable
+hypotheses, LONG/SHORT/NO_TRADE decisions, chronological train/validation/
+test splits, walk-forward analysis, and net expectancy after fees, funding
+and slippage plus drawdown. Stage 8.6 completion does not establish strategy
+profitability or readiness for paper/live execution.
