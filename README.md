@@ -282,14 +282,9 @@ This is not yet a liquidation model and is not integrated into the baseline
 backtester. Stage 3 remains open pending passing CI and review.
 
 
-### IM basis correction (2026-12-05)
+### Isolated Initial Margin basis correction (2026-12-05)
 
-The current Bybit Help Center article for USDT perpetual Initial Margin
-specifies Mark Price notional divided by leverage for position IM; the
-estimated closing fee is separately based on average entry price. The
-implementation and LONG/SHORT reference tests were corrected to match this
-documented basis. Source checked 2026-12-05:
-https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
+For Bybit USDT/USDC Isolated Margin, Position IM remains based on Entry Price, while Position MM and Risk Limit tier selection use Mark Price. The estimated closing taker fee is calculated from Entry Price with a direction-specific factor. The generic Initial Margin article must not override this margin-mode-specific rule. Source: https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation.
 
 
 ### Full 35-tier Risk Limit regression tests
