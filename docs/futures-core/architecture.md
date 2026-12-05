@@ -862,7 +862,7 @@ The generated package stores Last Price and Mark Price in separate CSV files,
 funding events in a separate CSV, and a manifest with row counts, quality
 reports, retrieval time, source endpoints, and SHA-256 hashes.
 
-Last/Mark candle timestamps must match exactly for each interval. No series is
+Last/Mark candle timestamps must match exactly for each interval. Every 1h Last Price OHLCV and Mark Price OHLC bar must also match aggregation of its four 15m bars. No series is
 filled from another source. Funding is not interpolated into candles. The
 funding endpoint is limited to 200 rows per request; a full page causes the
 requested time window to be split recursively until each subrequest is below
