@@ -1,7 +1,9 @@
 from decimal import Decimal
 
+import httpx
+
 from src.market_data.models import Candle
-from src.market_data.audit_cli import summarize
+from src.market_data.audit_cli import error_diagnostics, summarize
 
 
 def test_audit_summary_includes_offending_ohlc_values_and_reason():
@@ -20,3 +22,17 @@ def test_audit_summary_includes_offending_ohlc_values_and_reason():
         "close": "101",
         "violations": ["high_below_open_or_close"],
     }]
+
+
+def test_http_error_diagnostics_capture_bounded_body_and_safe_headers():
+    request = httpx.Request("GET", "https://api.bybit.com/v5/market/kline")
+    response = httpx.Response(
+        403, request=request, text="restricted region",
+        headers={"cf-ray": "abc123", "server": "cloudflare", "set-cookie": "secret"},
+    )
+    error = httpx.HTTPStatusError("403 Forbidden", request=request, response=response)
+    result = error_diagnostics(error)
+    assert result["http_status"] == 403
+    assert result["response_body"] == "restricted region"
+    assert result["response_headers"] == {"server": "cloudflare", "cf-ray": "abc123"}
+    assert "set-cookie" not in result["response_headers"]
