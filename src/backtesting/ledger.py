@@ -383,8 +383,6 @@ def replay_ledger(
             )
             if wallet_after_fill < _ZERO:
                 raise ValueError("ledger wallet balance became negative")
-            if isolated_position_margin > wallet_after_fill:
-                isolated_position_margin = wallet_after_fill
 
         elif isinstance(event, FundingSettlementEvent):
             rate = _decimal(event.funding_rate, "funding_rate")
