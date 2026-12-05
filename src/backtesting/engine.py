@@ -27,6 +27,14 @@ class Bar:
 
 
 @dataclass(frozen=True, slots=True)
+class FundingEvent:
+    """Historical funding settlement with its actual timestamp and mark price."""
+    timestamp_ms: int
+    rate: float
+    mark_price: float
+
+
+@dataclass(frozen=True, slots=True)
 class BacktestConfig:
     initial_equity: float = 10_000.0
     risk_per_trade: float = 0.005
@@ -38,8 +46,7 @@ class BacktestConfig:
     reward_risk: float = 2.0
     fast_ema: int = 20
     slow_ema: int = 50
-    funding_rate_per_8h: float = 0.0
-    funding_interval_ms: int = 8 * 60 * 60 * 1000
+    funding_events: tuple[FundingEvent, ...] = ()
 
     def __post_init__(self) -> None:
         if self.initial_equity <= 0:
@@ -54,6 +61,13 @@ class BacktestConfig:
             raise ValueError("invalid indicator periods")
         if self.stop_atr_multiple <= 0 or self.reward_risk <= 0:
             raise ValueError("stop and reward-risk multiples must be positive")
+        previous_timestamp = -1
+        for event in self.funding_events:
+            if event.timestamp_ms <= previous_timestamp:
+                raise ValueError("funding events must be strictly ordered and unique")
+            if not math.isfinite(event.rate) or not math.isfinite(event.mark_price) or event.mark_price <= 0:
+                raise ValueError("funding events require a finite rate and positive mark price")
+            previous_timestamp = event.timestamp_ms
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,11 +212,14 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
         exit_price = raw_price * (1 - cfg.slippage_rate if side == 1 else 1 + cfg.slippage_rate)
         gross = position["quantity"] * (exit_price - position["entry_price"]) * side
         exit_fee = position["quantity"] * exit_price * cfg.fee_rate
-        funding = 0.0
-        elapsed = max(0, bar.timestamp_ms - position["entry_time_ms"])
-        funding_events = elapsed // cfg.funding_interval_ms
-        if funding_events:
-            funding = position["quantity"] * position["entry_price"] * cfg.funding_rate_per_8h * funding_events * side
+        # Positive rates charge longs and credit shorts. Use actual historical
+        # settlement timestamps and mark prices, not an assumed 8-hour cadence.
+        # Exclude entry exactly at settlement: candle data cannot prove eligibility.
+        funding = sum(
+            position["quantity"] * event.mark_price * event.rate * side
+            for event in cfg.funding_events
+            if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+        )
         fees = position["entry_fee"] + exit_fee
         net = gross - fees - funding
         equity += net
@@ -225,7 +242,16 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             stop = entry - stop_distance * side
             target = entry + stop_distance * cfg.reward_risk * side
             risk_budget = max(0.0, equity) * cfg.risk_per_trade
-            quantity_by_risk = risk_budget / stop_distance
+            # Include adverse entry/stop slippage and entry/exit fees in the
+            # per-unit risk budget; avoid sizing to the raw ATR distance only.
+            expected_stop_fill = stop * (1 - cfg.slippage_rate if side == 1 else 1 + cfg.slippage_rate)
+            price_risk_per_unit = abs(entry - expected_stop_fill)
+            cost_per_unit = (
+                entry * cfg.fee_rate + expected_stop_fill * cfg.fee_rate
+                + abs(entry - bar.open) + abs(expected_stop_fill - stop)
+            )
+            risk_per_unit = price_risk_per_unit + cost_per_unit
+            quantity_by_risk = risk_budget / risk_per_unit if risk_per_unit > 0 else 0.0
             quantity_by_leverage = max(0.0, equity) * cfg.max_leverage / entry
             quantity = min(quantity_by_risk, quantity_by_leverage)
             if quantity > 0:
@@ -261,9 +287,23 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
                 elif bar.low <= target:
                     close_position(bar, target, "target")
 
-        peak = max(peak, equity)
+        # Mark open risk to the adverse intrabar extreme. This conservative
+        # mark-to-market includes entry fee, estimated exit fee and accrued funding.
+        marked_equity = equity
+        if position is not None:
+            side = position["side"]
+            adverse_price = bar.low if side == 1 else bar.high
+            unrealized = position["quantity"] * (adverse_price - position["entry_price"]) * side
+            estimated_exit_fee = position["quantity"] * adverse_price * cfg.fee_rate
+            accrued_funding = sum(
+                position["quantity"] * event.mark_price * event.rate * side
+                for event in cfg.funding_events
+                if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+            )
+            marked_equity += unrealized - position["entry_fee"] - estimated_exit_fee - accrued_funding
+        peak = max(peak, marked_equity)
         if peak > 0:
-            max_drawdown = max(max_drawdown, (peak - equity) / peak)
+            max_drawdown = max(max_drawdown, (peak - marked_equity) / peak)
 
         # Signal is known only after this candle has closed; never fill on same bar.
         if position is None and index + 1 < len(rows) and fast[index] is not None and slow[index] is not None and fast[index - 1] is not None and slow[index - 1] is not None and atr[index] is not None:
