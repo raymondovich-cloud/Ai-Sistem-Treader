@@ -656,3 +656,65 @@ Python 3.12:
 - GitHub Pages build/deploy: success.
 
 This is the latest verified code state for Stage 8 point 2.
+
+## Stage 8 — isolated liquidation execution implementation (2026-12-05)
+
+Implemented:
+- `src/backtesting/liquidation_execution.py`: a standalone one-bucket
+  liquidation ladder for BTCUSDT Isolated / One-Way.
+- `src/backtesting/ledger.py`: explicit allocated isolated position margin,
+  funding debit from available balance then allocated margin, and a distinct
+  `LiquidationSettlementEvent`.
+- `tests/test_liquidation_execution.py`: ledger allocation/release,
+  funding-margin fallback, bankruptcy settlement, lowest-tier direct takeover,
+  above-lowest-tier IOC, IOC cancellation, SHORT settlement and fail-closed
+  trigger checks.
+
+The model follows the documented Bybit ladder: above the lowest Risk Limit
+tier, it calculates an IOC reduction toward the previous tier's position
+limit, then recalculates risk; if the position remains beyond its liquidation
+threshold, the remainder is taken over at Bankruptcy Price. At the lowest
+tier, it skips the partial IOC. The IOC uses a separate required
+participation/slippage configuration, Last Price adverse OHLC boundary,
+taker fee, and same-bucket execution. IOC remainder is cancelled rather than
+carried.
+
+The ledger's allocated margin is the entry notional divided by leverage,
+excluding the Stage 3 estimated close-fee reserve. Partial reductions release
+allocated margin pro rata. Funding payments first consume balance above the
+greater of required IM and allocated margin; the residual reduces allocated
+margin. This is a declared model waterfall based on Bybit's statement that
+funding may be deducted from position IM when Available Balance is
+insufficient. Realized PnL from IOC fills remains in wallet balance and is
+not automatically reallocated to remaining position margin. These internal
+accounting details are not fully specified by the public Help Center rules.
+
+The adjusted LP replaces the original `Q × Entry / leverage` collateral term
+with the remaining allocated margin. The Bankruptcy Price is derived from
+zero remaining isolated margin:
+LONG `Entry − margin / quantity`; SHORT
+`Entry + margin / quantity`, with Bybit's documented tick rounding
+(LONG up, SHORT down). The takeover is a ledger settlement at BP, not a Last
+Price market fill. Bybit confirms no liquidation fee for Perpetual/Futures.
+Insurance-fund settlement, actual market execution and ADL remain excluded.
+
+**Known limitation:** the new liquidation runner is a standalone primitive;
+it is not yet called automatically by `run_protective_exit_simulation` or
+`run_integrated_entry_simulation`. The protective runner still reports the
+liquidation trigger without automatically invoking this policy. The complete
+entry-to-exit lifecycle is not yet unified. The adverse Last Price boundary
+used for IOC is a conservative OHLC proxy, not tick-exact matching-engine
+execution. Funding and liquidation in the same timestamp are rejected.
+
+Official sources checked 2026-12-05:
+- Bybit UTA Trading Rules: Liquidation Process (last updated 2026-10-15).
+- Bybit Bankruptcy Price (last updated 2026-08-11).
+- Bybit Fees That You Need to Know (no liquidation fee for Perpetual/Futures).
+
+**Verification status:** the first GitHub Actions run on commit
+`0d191ae06ccdf3073614c466d47ac058251dc990` found two invalid test OHLC
+fixtures; 500 tests passed and 2 failed for fixture construction only.
+The fixtures were corrected in commit
+`f7c8629d43924f67c7cfa77ac2ab567963bd0f1e`. Final CI status for that commit
+is pending at the time of this document update; do not treat this point as
+closed until the full and unit Python workflows pass.
