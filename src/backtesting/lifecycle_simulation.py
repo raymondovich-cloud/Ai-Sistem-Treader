@@ -294,7 +294,7 @@ def run_unified_lifecycle_simulation(
                 entry_expired = True
             else:
                 instrument = ledger_config.instrument
-                if entry_remaining < instrument.min_order_qty:
+                if entry_candles_used > 0 and entry_remaining < instrument.min_order_qty:
                     entry_cancelled = True
                 else:
                     fill_result = simulate_partial_fills(
