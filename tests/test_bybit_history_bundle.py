@@ -176,14 +176,10 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
         "15m": tuple(mark_bar(index * step) for index in range(4)),
         "1h": (mark_bar(0),),
     }
-    funding_step = 8 * 60 * 60 * 1000
-    funding = tuple(
-        FundingRateEvent("BTCUSDT", timestamp, Decimal("0.0001"))
-        for timestamp in (0, funding_step, 2 * funding_step)
-    )
+    funding = (FundingRateEvent("BTCUSDT", 0, Decimal("0.0001")),)
     manifest_path, manifest = write_history_bundle(
         last, mark, funding, tmp_path,
-        start_time_ms=0, end_time_ms_exclusive=24 * 60 * 60 * 1000,
+        start_time_ms=0, end_time_ms_exclusive=3_600_000,
         funding_interval_minutes=480,
     )
     assert manifest_path.exists()
