@@ -23,6 +23,79 @@ _BPS = Decimal("10000")
 
 
 @dataclass(frozen=True, slots=True)
+class AdjustedLiquidationPrice:
+    """Liquidation threshold based on the position's actual allocated margin."""
+
+    side: Side
+    quantity: Decimal
+    entry_price: Decimal
+    allocated_margin: Decimal
+    mark_price: Decimal
+    risk_tier_id: int
+    liquidation_price: Decimal
+
+
+def calculate_adjusted_isolated_liquidation_price(
+    *,
+    side: Side,
+    quantity: Decimal,
+    entry_price: Decimal,
+    allocated_margin: Decimal,
+    mark_price: Decimal,
+    tiers: Sequence[RiskLimitTier],
+) -> AdjustedLiquidationPrice:
+    """Calculate the isolated liquidation threshold from current ledger state.
+
+    The Risk Limit tier is selected from quantity * adverse Mark Price.
+    Allocated margin is supplied by the Decimal ledger, so funding debits and
+    partial position reductions are reflected without duplicating accounting.
+    """
+    if side not in ("LONG", "SHORT"):
+        raise ValueError("side must be LONG or SHORT")
+    for value, name in (
+        (quantity, "quantity"),
+        (entry_price, "entry_price"),
+        (allocated_margin, "allocated_margin"),
+        (mark_price, "mark_price"),
+    ):
+        if not isinstance(value, Decimal) or not value.is_finite():
+            raise ValueError(f"{name} must be a finite Decimal")
+    if quantity <= _ZERO:
+        raise ValueError("quantity must be positive")
+    if entry_price <= _ZERO or mark_price <= _ZERO:
+        raise ValueError("entry_price and mark_price must be positive")
+    if allocated_margin < _ZERO:
+        raise ValueError("allocated_margin cannot be negative")
+    if not tiers:
+        raise ValueError("risk tiers are required")
+
+    tier = select_risk_limit_tier(quantity * mark_price, tiers)
+    if side == "LONG":
+        price = (
+            quantity * entry_price
+            - allocated_margin
+            - tier.maintenance_margin_deduction
+        ) / (quantity * (_ONE - tier.maintenance_margin_rate))
+    else:
+        price = (
+            quantity * entry_price
+            + allocated_margin
+            + tier.maintenance_margin_deduction
+        ) / (quantity * (_ONE + tier.maintenance_margin_rate))
+    if not price.is_finite() or price <= _ZERO:
+        raise ValueError("adjusted liquidation price is not positive")
+    return AdjustedLiquidationPrice(
+        side=side,
+        quantity=quantity,
+        entry_price=entry_price,
+        allocated_margin=allocated_margin,
+        mark_price=mark_price,
+        risk_tier_id=tier.risk_id,
+        liquidation_price=price,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class LiquidationExecutionConfig:
     ioc_participation_rate: Decimal
     fixed_spread_bps: Decimal
@@ -55,22 +128,6 @@ class LiquidationExecutionResult:
 
 def _floor_step(value: Decimal, step: Decimal) -> Decimal:
     return (value / step).to_integral_value(rounding=ROUND_FLOOR) * step
-
-
-def _adjusted_lp(side: Side, qty: Decimal, entry: Decimal, margin: Decimal,
-                 mark: Decimal, tiers: Sequence[RiskLimitTier]) -> tuple[Decimal, int]:
-    tier = select_risk_limit_tier(qty * mark, tiers)
-    if side == "LONG":
-        price = (qty * entry - margin - tier.maintenance_margin_deduction) / (
-            qty * (_ONE - tier.maintenance_margin_rate)
-        )
-    else:
-        price = (qty * entry + margin + tier.maintenance_margin_deduction) / (
-            qty * (_ONE + tier.maintenance_margin_rate)
-        )
-    if not price.is_finite() or price <= _ZERO:
-        raise ValueError("adjusted liquidation price is not positive")
-    return price, tier.risk_id
 
 
 def _bankruptcy_price(side: Side, qty: Decimal, entry: Decimal,
@@ -112,9 +169,16 @@ def simulate_liquidation_execution(
         raise ValueError("open position has no average entry price")
     ts = market_bar.last_price.timestamp_ms
     mark = market_bar.mark_price.low if side == "LONG" else market_bar.mark_price.high
-    lp, tier_id = _adjusted_lp(
-        side, qty, entry, prior.final.isolated_position_margin, mark, ledger_config.risk_tiers
+    adjusted = calculate_adjusted_isolated_liquidation_price(
+        side=side,
+        quantity=qty,
+        entry_price=entry,
+        allocated_margin=prior.final.isolated_position_margin,
+        mark_price=mark,
+        tiers=ledger_config.risk_tiers,
     )
+    lp = adjusted.liquidation_price
+    tier_id = adjusted.risk_tier_id
     if not (mark <= lp if side == "LONG" else mark >= lp):
         raise ValueError("Mark Price adverse extreme has not reached adjusted liquidation price")
 
@@ -165,10 +229,16 @@ def simulate_liquidation_execution(
             _ZERO, tuple(fills), None, after_ioc
         )
 
-    lp_after, tier_after = _adjusted_lp(
-        side, remaining, after_ioc.final.average_entry_price or entry,
-        after_ioc.final.isolated_position_margin, mark, ledger_config.risk_tiers
+    adjusted_after = calculate_adjusted_isolated_liquidation_price(
+        side=side,
+        quantity=remaining,
+        entry_price=after_ioc.final.average_entry_price or entry,
+        allocated_margin=after_ioc.final.isolated_position_margin,
+        mark_price=mark,
+        tiers=ledger_config.risk_tiers,
     )
+    lp_after = adjusted_after.liquidation_price
+    tier_after = adjusted_after.risk_tier_id
     still_triggered = mark <= lp_after if side == "LONG" else mark >= lp_after
     if not still_triggered:
         return LiquidationExecutionResult(

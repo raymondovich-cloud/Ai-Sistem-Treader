@@ -285,12 +285,34 @@ def replay_ledger(
             "liquidation settlement and funding share a timestamp; event order is ambiguous"
         )
     for timestamp in liquidation_timestamps & fill_timestamps:
-        if any(
-            event.reason != "liquidation_ioc"
-            for event in rows
+        same_timestamp_fills = [
+            (index, event)
+            for index, event in enumerate(rows)
             if isinstance(event, FillEvent) and event.timestamp_ms == timestamp
+        ]
+        if any(event.reason not in ("entry", "liquidation_ioc") for _, event in same_timestamp_fills):
+            raise ValueError(
+                "only candle-open entry fills and liquidation IOC fills may precede "
+                "settlement at the same timestamp"
+            )
+        first_ioc_index = next(
+            (index for index, event in same_timestamp_fills
+             if event.reason == "liquidation_ioc"),
+            len(rows),
+        )
+        if any(
+            event.reason == "entry" and index > first_ioc_index
+            for index, event in same_timestamp_fills
         ):
-            raise ValueError("only liquidation IOC fills may precede settlement at the same timestamp")
+            raise ValueError("entry fills cannot follow liquidation IOC fills at the same timestamp")
+        settlement_index = next(
+            (index for index, event in enumerate(rows)
+             if isinstance(event, LiquidationSettlementEvent)
+             and event.timestamp_ms == timestamp),
+            len(rows),
+        )
+        if any(index > settlement_index for index, _ in same_timestamp_fills):
+            raise ValueError("fills cannot follow liquidation settlement at the same timestamp")
 
     realized_pnl = _ZERO
     fees_paid = _ZERO

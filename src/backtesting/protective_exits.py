@@ -12,7 +12,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from typing import Literal, Mapping, Sequence
 
 from src.backtesting.bybit_market_data import InstrumentMetadata
-from src.backtesting.isolated_liquidation import calculate_isolated_liquidation_price
+from src.backtesting.liquidation_execution import calculate_adjusted_isolated_liquidation_price
 from src.backtesting.intrabar_arbitration import (
     IntrabarArbitrationPolicy, IntrabarArbitrationResult,
     arbitrate_intrabar_events,
@@ -427,15 +427,15 @@ def run_protective_exit_simulation(
         adverse_mark = (
             row.mark_price.low if side == "LONG" else row.mark_price.high
         )
-        liquidation_estimate = calculate_isolated_liquidation_price(
+        adjusted_liquidation = calculate_adjusted_isolated_liquidation_price(
             side=side,
             quantity=abs(snapshot.signed_position_quantity),
             entry_price=snapshot.average_entry_price,
+            allocated_margin=snapshot.isolated_position_margin,
             mark_price=adverse_mark,
-            leverage=ledger_config.leverage,
             tiers=ledger_config.risk_tiers,
         )
-        last_liquidation_price = liquidation_estimate.liquidation_price
+        last_liquidation_price = adjusted_liquidation.liquidation_price
 
         # A carried protective order was triggered in an earlier candle.
         # It is already active; only a new liquidation conflict is arbitrated.

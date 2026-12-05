@@ -2,8 +2,8 @@
 
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
-**Branch:** `main` at merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`  
-**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. The repository is still a research/simulation system; no private order execution or live trading is implemented.
+**Base reviewed:** `main` at `2e614ea245ed647718dd2e307411eb9c2d033367`  
+**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 is in progress: the unified lifecycle runner, synthetic tests and real-history runner regressions have been added on PR #3. Both Python GitHub Actions workflows passed on code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** in each workflow. Subsequent changes preserve parent-candle fill cadence when using 1m event-order refinement and update its regression test; latest-head CI and final diff review are pending. PR #3 remains open and unmerged; `main` is unchanged. The repository remains research/simulation-only; no private order execution or live trading is implemented.
 
 ## Current implementation state
 
@@ -18,9 +18,9 @@
 
 - `src/backtesting/integrated_simulation.py` provides an entry-side integration contour: next-candle entry timing, Last Price partial fills, Mark Price IM/MM and liquidation-price updates, intrabar liquidation trigger checks, explicit funding events and Decimal ledger updates.
 - `src/backtesting/protective_exits.py` and `src/backtesting/intrabar_arbitration.py` provide protective SL/TP execution and same-candle arbitration. This runner starts from an already-open position.
-- `src/backtesting/liquidation_execution.py` provides a separate modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
+- `src/backtesting/liquidation_execution.py` provides a modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. Its public `calculate_adjusted_isolated_liquidation_price` helper is also used by protective-exit arbitration; both paths now derive the trigger from actual ledger-allocated isolated margin. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
 - `src/backtesting/ledger.py` contains Decimal accounting events and reconciliation invariants.
-- These components are covered by unit and integration tests, but the complete entry → position management → protective exit / liquidation → final ledger lifecycle is not yet orchestrated by one unified runner.
+- `src/backtesting/lifecycle_simulation.py` now orchestrates entry → position management → protective exit / liquidation → final ledger through one event loop. It retains one ordered event history, validates ledger invariants after each replay, supports validated 1m event-order refinement without changing parent-candle fill cadence, and reports terminal state and transitions. The last completed CI passed **541 tests** in each Python workflow on `7b70e57afc16c716a67467ee922780408901161e`; latest-head CI remains pending. PR #3 remains unmerged.
 - The legacy float-based `engine.py` remains and has not been replaced by the newer Decimal components.
 
 ### Stage 8.5 real-history regression
@@ -40,9 +40,9 @@
 5. **Intrabar liquidation detection:** Mark Price high/low trigger detection implemented and tested. OHLC cannot reveal the exact intrabar path or event timestamp.
 6. **Partial fills:** Last Price OHLCV fill simulation implemented and tested, with explicit participation and slippage assumptions.
 7. **Ledger:** event-based Decimal ledger implemented and tested, including funding, fees, realized/unrealized PnL and isolated allocated margin under documented assumptions.
-8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **The next unfinished gate is Stage 8.6 — unified lifecycle integration.** The entry contour, protective-exit runner, liquidation-settlement runner and ledger must be orchestrated into one coherent simulation lifecycle with explicit event ordering and full accounting invariants. This gate has not yet been implemented or tested.
+8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **Stage 8.6 — unified lifecycle integration is in progress.** The single runner, synthetic LONG/SHORT lifecycle coverage, same-candle arbitration, funding-boundary checks, IOC-survival/takeover paths, validated 1m refinement and real-history regression through the runner are implemented in PR #3. Both Python workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`. Subsequent parent-candle fill-cadence corrections and regression updates await latest-head CI and final diff review. PR #3 remains open pending an explicit merge decision; Stage 8.6 is not yet integrated into `main`.
 
-Do not describe the legacy `engine.py` as margin-aware, liquidation-aware, partial-fill-aware or execution-accurate. Do not describe the newer components as a unified full-lifecycle runner until Stage 8.6 is implemented and its tests pass.
+Do not describe the legacy `engine.py` as margin-aware, liquidation-aware, partial-fill-aware or execution-accurate. The newer components may be described as a CI-tested unified lifecycle runner on PR #3, but not as integrated into `main` until that PR is merged.
 
 ## Accounting invariants
 
