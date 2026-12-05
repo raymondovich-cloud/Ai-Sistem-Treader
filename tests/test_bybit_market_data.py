@@ -106,3 +106,64 @@ def test_bybit_api_error_is_not_treated_as_empty_market_data():
     with client_for(handler) as client:
         with pytest.raises(RuntimeError, match="10001"):
             fetch_risk_limit_tiers(client=client)
+
+
+def test_mark_price_paginates_backwards_from_oldest_row():
+    requested_ends = []
+
+    def handler(request):
+        requested_ends.append(int(request.url.params["end"]))
+        if len(requested_ends) == 1:
+            rows = [
+                [str(timestamp), "100", "101", "99", "100"]
+                for timestamp in range(60_000_000, 0, -60_000)
+            ]
+        else:
+            rows = [["0", "100", "101", "99", "100"]]
+        return httpx.Response(200, json={
+            "retCode": 0,
+            "result": {"category": "linear", "symbol": "BTCUSDT", "list": rows},
+        })
+
+    with client_for(handler) as client:
+        bars = fetch_mark_price_klines("BTCUSDT", "1", 0, 60_000_000, client=client)
+
+    assert requested_ends == [60_000_000, 0]
+    assert len(bars) == 1001
+    assert bars[0].timestamp_ms == 0
+    assert bars[-1].timestamp_ms == 60_000_000
+
+
+def test_mark_price_rejects_misaligned_candle_timestamp():
+    def handler(request):
+        return httpx.Response(200, json={"retCode": 0, "result": {
+            "category": "linear", "symbol": "BTCUSDT",
+            "list": [["1", "99", "102", "98", "101"]],
+        }})
+
+    with client_for(handler) as client:
+        with pytest.raises(ValueError, match="misaligned"):
+            fetch_mark_price_klines("BTCUSDT", "15", 0, 0, client=client)
+
+
+def test_mark_price_rejects_response_symbol_mismatch():
+    def handler(request):
+        return httpx.Response(200, json={"retCode": 0, "result": {
+            "category": "linear", "symbol": "ETHUSDT", "list": [],
+        }})
+
+    with client_for(handler) as client:
+        with pytest.raises(ValueError, match="symbol mismatch"):
+            fetch_mark_price_klines("BTCUSDT", "15", 0, 0, client=client)
+
+
+def test_mark_price_rejects_malformed_timestamp():
+    def handler(request):
+        return httpx.Response(200, json={"retCode": 0, "result": {
+            "category": "linear", "symbol": "BTCUSDT",
+            "list": [["not-a-time", "99", "102", "98", "101"]],
+        }})
+
+    with client_for(handler) as client:
+        with pytest.raises(ValueError, match="timestamp"):
+            fetch_mark_price_klines("BTCUSDT", "15", 0, 0, client=client)
