@@ -65,7 +65,7 @@ jobs:
             echo "- No API keys, private endpoints, or order placement."
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -f data/bybit_history/BTCUSDT_history_bundle.manifest.json ]; then
-            python - <<'PY'
+            python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           from pathlib import Path
           manifest = json.loads(Path("data/bybit_history/BTCUSDT_history_bundle.manifest.json").read_text())
