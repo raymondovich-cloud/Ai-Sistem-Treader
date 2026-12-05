@@ -788,11 +788,7 @@ the selected range from public Bybit V5 endpoints, validates the complete
 bundle, and uploads one ZIP artifact containing the CSVs and manifest
 (retention: 14 days). It requires no secrets and does not place orders.
 
-**Data validation is not yet closed:** the manual real-data workflow has not
-yet been run. No real 90-day Last Price + Mark Price + Funding bundle has
-therefore been inspected. Run the workflow, then review the manifest, exact
-15m/1h row counts, funding coverage, and hashes. Do not mark Stage 8 point 4
-complete based only on mocked tests. No local test run is claimed.
+**Historical note:** this was the status at the time the initial loader implementation was reviewed. It is superseded by the user-provided seven-day bundle inspection documented immediately above. The seven-day sample closes Stage 8 point 4 for that range only; it does not establish a 90-day history.
 
 
 ## Stage 8.5 — end-to-end regression on user-provided real history (2026-12-05)
