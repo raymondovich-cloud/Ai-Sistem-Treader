@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>Bybit Market Data Downloader</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#111318;color:#f4f5f7}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px 48px;max-width:760px;margin-inline:auto}
+header{margin:12px 0 24px}h1{font-size:27px;line-height:1.15;margin:0 0 9px}p{color:#aeb4bf;line-height:1.5}
+.card{background:#1b1f27;border:1px solid #303642;border-radius:16px;padding:18px;margin:14px 0}
+label{display:block;font-weight:600;margin-bottom:8px}select,button{font:inherit;border-radius:11px;padding:13px;border:1px solid #414957;background:#252b35;color:#fff;width:100%}
+button.primary{background:#f28b35;border-color:#f28b35;color:#171717;font-weight:700;margin-top:16px}
+button:disabled{opacity:.5}small,.muted{color:#aeb4bf}.status{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.progress{height:8px;background:#303642;border-radius:8px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:#f28b35;transition:width .2s}
+.result{border-top:1px solid #343b47;padding:14px 0}.result h3{margin:0 0 8px;font-size:16px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{font-size:13px;padding:10px}
+.note{font-size:13px}.good{color:#8fdbad}.warn{color:#ffd08a}.bad{color:#ff9292}
+</style>
+</head>
+<body>
+<header><h1>Bybit Market Data Downloader</h1><p>Бесплатная загрузка исторических свечей USDT Perpetual напрямую из публичного API Bybit. API-ключ не нужен.</p></header>
+<section class="card">
+<label for="days">Глубина истории</label>
+<select id="days"><option value="30" selected>30 дней</option><option value="7">7 дней</option><option value="90">90 дней</option></select>
+<p class="note">Загрузка: BTCUSDT, ETHUSDT, SOLUSDT · 15m и 1h · UTC. Конец диапазона автоматически ограничивается последней закрытой свечой.</p>
+<button class="primary" id="start">Загрузить 6 наборов данных</button>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="status" id="status" aria-live="polite">Ожидание запуска.</div>
+</section>
+<section class="card" id="results" hidden><h2>Результаты</h2><div id="resultList"></div></section>
+<section class="card">
+<h2>Правила качества</h2>
+<p class="note">В CSV сохраняется схема, совместимая с основным загрузчиком бота. Свечи с неверным OHLC, отрицательными объёмами или смещённым временем попадают отдельно в quarantine. Пропуски не заполняются догадками. Наличие пропусков будет явно показано.</p>
+<p class="note">Запросы выполняются из Safari непосредственно к api.bybit.com. Если браузер или сеть блокируют запрос (CORS/403), инструмент покажет ошибку — сторонние прокси и обходы ограничений не используются.</p>
+<p class="note">Не закрывай вкладку во время загрузки. На iPhone сохраняй каждый CSV отдельным нажатием. Файлы остаются на устройстве и автоматически никуда не отправляются.</p>
+</section>
+<script>
+"use strict";
+const API="https://api.bybit.com/v5/market/kline";
+const SYMBOLS=["BTCUSDT","ETHUSDT","SOLUSDT"];
+const FRAMES=[{name:"15m",api:"15",ms:900000},{name:"1h",api:"60",ms:3600000}];
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function utc(ms){return new Date(ms).toISOString().replace(".000Z","Z")}
+function csvEscape(v){const s=String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function makeCsv(rows){const cols=["timestamp","timestamp_ms","symbol","interval","open","high","low","close","base_volume","quote_volume","ohlc_valid","quality_status"];return [cols.join(","),...rows.map(r=>cols.map(c=>csvEscape(r[c])).join(","))].join("\r\n")}
+function download(name,content){const blob=new Blob(["\uFEFF",content],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+async function getPage(params){
+ const url=API+"?"+new URLSearchParams(params).toString();
+ for(let attempt=0;attempt<4;attempt++){
+  let response;
+  try{response=await fetch(url,{method:"GET",cache:"no-store"})}
+  catch(e){throw new Error("Сетевая/CORS ошибка: "+e.message+". Проверь подключение и доступ к api.bybit.com.")}
+  if(response.status===429||response.status>=500){if(attempt<3){await sleep(700*(attempt+1));continue}}
+  if(!response.ok){const body=(await response.text()).slice(0,350);throw new Error("HTTP "+response.status+": "+body)}
+  const data=await response.json();
+  if(data.retCode!==0)throw new Error("Bybit retCode "+data.retCode+": "+data.retMsg);
+  if(!data.result||!Array.isArray(data.result.list))throw new Error("Неожиданный формат ответа Bybit");
+  return data.result.list;
+ }
+ throw new Error("Превышено число повторных запросов");
+}
+function normalize(row,symbol,frame){
+ if(!Array.isArray(row)||row.length<7)throw new Error("Некорректная структура свечи");
+ const t=Number(row[0]), vals=row.slice(1,7).map(Number);
+ if(!Number.isSafeInteger(t)||!vals.every(Number.isFinite))throw new Error("Некорректные числовые поля свечи");
+ const [o,h,l,c,bv,qv]=vals;
+ const aligned=t%frame.ms===0;
+ const valid=h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l&&bv>=0&&qv>=0&&aligned;
+ return {timestamp:utc(t),timestamp_ms:t,symbol,interval:frame.name,open:row[1],high:row[2],low:row[3],close:row[4],base_volume:row[5],quote_volume:row[6],ohlc_valid:String(h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l).toLowerCase(),quality_status:valid?"valid":"invalid",_valid:valid};
+}
+async function downloadSeries(symbol,frame,start,end,onPage){
+ const collected=new Map();let cursor=end-1;let pageCount=0;let previousOldest=null;let duplicates=0;
+ while(cursor>=start){
+  const list=await getPage({category:"linear",symbol,interval:frame.api,start:String(start),end:String(cursor),limit:"1000"});
+  pageCount++;onPage(pageCount);
+  if(!list.length)break;
+  let oldest=Infinity;
+  for(const raw of list){
+   const t=Number(raw[0]);if(Number.isFinite(t)&&t<oldest)oldest=t;
+   if(t>=start&&t<end){if(collected.has(t))duplicates++;else collected.set(t,normalize(raw,symbol,frame))}
+  }
+  if(!Number.isFinite(oldest)||oldest<=start)break;
+  if(previousOldest!==null&&oldest>=previousOldest)throw new Error("Пагинация не продвигается назад по времени");
+  previousOldest=oldest;cursor=oldest-1;
+  if(cursor>=start)await sleep(350);
+ }
+ const rows=[...collected.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms);
+ const valid=rows.filter(r=>r._valid).map(({_valid,...r})=>r);
+ const invalid=rows.filter(r=>!r._valid).map(({_valid,...r})=>r);
+ const expected=Math.floor((end-start)/frame.ms);
+ const missing=Math.max(0,expected-rows.length);
+ return {rows,valid,invalid,expected,missing,duplicates,pageCount};
+}
+function addResult(symbol,frame,data){
+ const wrap=document.createElement("div");wrap.className="result";
+ const title=document.createElement("h3");title.textContent=symbol+" · "+frame.name;wrap.appendChild(title);
+ const p=document.createElement("p");p.className="note";
+ p.textContent="Получено: "+data.rows.length+" / "+data.expected+" · пропусков: "+data.missing+" · невалидных: "+data.invalid.length+" · дублей: "+data.duplicates+" · страниц: "+data.pageCount;
+ wrap.appendChild(p);
+ const actions=document.createElement("div");actions.className="actions";
+ const clean=document.createElement("button");clean.textContent="Скачать CSV (valid)";clean.disabled=!data.valid.length;clean.onclick=()=>download(symbol+"_"+frame.name+".csv",makeCsv(data.valid));actions.appendChild(clean);
+ if(data.invalid.length){const bad=document.createElement("button");bad.textContent="Скачать quarantine";bad.onclick=()=>download(symbol+"_"+frame.name+"_quarantine.csv",makeCsv(data.invalid));actions.appendChild(bad)}
+ wrap.appendChild(actions);
+ if(data.missing||data.invalid.length||data.duplicates){const warning=document.createElement("p");warning.className="note warn";warning.textContent="Набор неполный или содержит строки для проверки. Не считай его готовым для бэктеста до выяснения причин.";wrap.appendChild(warning)}
+ $("resultList").appendChild(wrap);
+}
+$("start").addEventListener("click",async()=>{
+ const button=$("start");button.disabled=true;$("results").hidden=true;$("resultList").replaceChildren();$("bar").style.width="0%";
+ const days=Number($("days").value);const total=SYMBOLS.length*FRAMES.length;let done=0;
+ try{
+  for(const symbol of SYMBOLS){
+   for(const frame of FRAMES){
+    $("status").textContent="Загрузка "+symbol+" "+frame.name+"…";
+    const end=Math.floor(Date.now()/frame.ms)*frame.ms;
+    const start=end-days*86400000;
+    const data=await downloadSeries(symbol,frame,start,end,()=>{$("status").textContent="Загрузка "+symbol+" "+frame.name+" · страницы обрабатываются…"});
+    addResult(symbol,frame,data);done++;$("bar").style.width=(done/total*100)+"%";
+    $("status").textContent="Готово наборов: "+done+" из "+total+".";
+    await sleep(350);
+   }
+  }
+  $("results").hidden=false;
+  $("status").textContent="Загрузка завершена. Сохрани CSV-файлы кнопками ниже. Отчёт о полноте отображён для каждого набора.";
+ }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nЗагрузка остановлена. Не используй частичные результаты как полный датасет.";$("status").classList.add("bad");$("results").hidden=false}
+ finally{button.disabled=false}
+});
+</script>
+</body></html>
