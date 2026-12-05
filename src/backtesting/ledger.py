@@ -12,6 +12,7 @@ from typing import Literal, Sequence
 
 from src.backtesting.bybit_market_data import InstrumentMetadata, RiskLimitTier
 from src.backtesting.isolated_margin import MarginBreakdown, calculate_isolated_margin
+from src.backtesting.partial_fills import Fill
 
 NumericInput = Decimal | str | int | float
 FillSide = Literal["BUY", "SELL"]
@@ -130,6 +131,7 @@ class LedgerSnapshot:
     initial_margin: Decimal
     maintenance_margin: Decimal
     available_balance: Decimal
+    risk_tier_id: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +162,7 @@ def _snapshot(
     initial_margin = _ZERO
     maintenance_margin = _ZERO
     side: Literal["LONG", "SHORT"] | None = None
+    risk_tier_id: int | None = None
 
     if signed_quantity != _ZERO:
         if average_entry_price is None or mark_price is None:
@@ -177,6 +180,7 @@ def _snapshot(
         )
         initial_margin = breakdown.initial_margin
         maintenance_margin = breakdown.maintenance_margin
+        risk_tier_id = breakdown.risk_tier_id
     elif average_entry_price is not None:
         raise ValueError("flat position cannot retain an average entry price")
 
@@ -197,6 +201,25 @@ def _snapshot(
         initial_margin=initial_margin,
         maintenance_margin=maintenance_margin,
         available_balance=balance - initial_margin,
+        risk_tier_id=risk_tier_id,
+    )
+
+
+def fill_event_from_partial_fill(
+    fill: Fill,
+    *,
+    event_id: str,
+    reason: FillReason = "other",
+) -> FillEvent:
+    """Adapt one Stage 6 fill without recomputing its execution price or fee."""
+    return FillEvent(
+        event_id=event_id,
+        timestamp_ms=fill.timestamp_ms,
+        side=fill.order_side,
+        quantity=fill.quantity,
+        price=fill.execution_price,
+        fee=fill.fee,
+        reason=reason,
     )
 
 

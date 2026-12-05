@@ -8,6 +8,7 @@ from src.backtesting.ledger import (
     FillEvent,
     FundingSettlementEvent,
     LedgerConfig,
+    fill_event_from_partial_fill,
     MarkPriceEvent,
     replay_ledger,
 )
@@ -174,6 +175,38 @@ def test_mark_price_update_recalculates_risk_tier_and_margin(config):
     assert result.snapshots[1].initial_margin > D("0")
     assert result.final.initial_margin > D("0")
     assert result.final.maintenance_margin > D("0")
+
+
+def test_mark_price_transition_reselects_risk_tier(config):
+    result = replay_ledger(config, (
+        MarkPriceEvent("mark-entry", 1_000, "50000"),
+        FillEvent("entry", 1_000, "BUY", "6.100", "50000", "305", "entry"),
+        MarkPriceEvent("mark-tier-three", 2_000, "400000"),
+    ))
+    assert result.snapshots[1].risk_tier_id == 2
+    assert result.final.risk_tier_id == 3
+    assert result.final.maintenance_margin > result.snapshots[1].maintenance_margin
+
+
+def test_stage_six_fill_adapter_preserves_actual_execution_and_fee(config):
+    from src.backtesting.partial_fills import Fill
+
+    fill = Fill(
+        timestamp_ms=1_000,
+        order_side="BUY",
+        quantity=D("0.010"),
+        reference_open=D("50000"),
+        execution_price=D("50015"),
+        participation_rate=D("0.1"),
+        slippage_bps=D("3"),
+        fee=D("0.50015"),
+    )
+    event = fill_event_from_partial_fill(fill, event_id="fill-from-stage-six", reason="entry")
+    assert event.timestamp_ms == fill.timestamp_ms
+    assert event.side == fill.order_side
+    assert event.quantity == fill.quantity
+    assert event.price == fill.execution_price
+    assert event.fee == fill.fee
 
 
 def test_liquidation_fee_is_recorded_only_as_explicit_external_cashflow(config):
