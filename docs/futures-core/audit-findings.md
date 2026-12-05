@@ -263,8 +263,56 @@ through all 35 tiers, tier-specific max leverage rejection, and rejection
 above the highest tier. The snapshot is dated evidence and must be refreshed
 before future experiments; it is not treated as a timeless constant.
 
-Stage 3 remains open until CI passes and formula assumptions are re-reviewed
-against the current official exchange documentation.
+Stage 3 formula correction and the complete 35-tier regression suite passed GitHub Actions on commit `f2a637d1da9badd3f2b9c11d91d3f95003b03b19`. Stage 3 is closed for the supplied timestamped BTCUSDT snapshot and declared Isolated + One-Way assumptions. The snapshot must be refreshed before future experiments.
 
 
-**Stage 3 formula correction:** the isolated IM basis correction is implemented and requires focused/full CI verification. Stage 3 remains open until those checks pass.
+**Stage 3 status:** closed for the current snapshot and declared assumptions. The corrected IM/MM model, all 35 tiers, and the focused/full Python CI passed on commit `f2a637d1da9badd3f2b9c11d91d3f95003b03b19`.
+
+
+## Stage 4 — isolated liquidation price implementation (2026-12-05)
+
+Implemented `src/backtesting/isolated_liquidation.py` as a pure Decimal
+calculation for BTCUSDT linear USDT perpetual, Isolated Margin, One-Way,
+fixed leverage, Auto Add Margin disabled, no open orders, and zero extra
+margin added.
+
+The module implements Bybit's USDT isolated LP equations:
+- LONG: `(Q*E - Q*E/L - mmDeduction) / (Q - Q*MMR)`.
+- SHORT: `(Q*E + Q*E/L + mmDeduction) / (Q + Q*MMR)`.
+
+The current Mark Price tier is selected using `Q × Mark Price`. Because
+Bybit's public article says tiers dynamically change with Mark Price but
+does not specify a step-by-step LP/tier iteration algorithm, the user
+explicitly approved a self-consistency inference: calculate a candidate
+under each tier and accept only the tier whose interval contains
+`Q × candidate LP`. The chosen tier provides both MMR and mmDeduction.
+The current tier and LP tier are separately returned. If there is not
+exactly one consistent tier, calculation fails closed.
+
+The formula's extra-margin fee adjustment has no effect because extra
+margin is fixed at zero. Estimated closing taker fee remains in the
+separate position IM/MM calculation. Open-order MM is not modeled; no
+orders are assumed. Theoretical LP is not tick-rounded.
+
+Added `tests/test_isolated_liquidation.py` for hand-calculated LONG/SHORT
+vectors, current-tier-to-LP-tier transition, invalid inputs, leverage
+ceiling, maximum tier, and zero-extra-margin behavior. Extended the
+35-tier regression suite to check LP tier consistency across all supplied
+BTCUSDT tiers in both directions.
+
+Important data distinction: Bybit's general MM article contains generic
+illustrative values (including 2.5% / 500 USDT); these are not the supplied
+BTCUSDT tier-2 values. The BTCUSDT snapshot used here has MMR 0.5% and
+mmDeduction 510 USDT for tier 2.
+
+Official sources checked 2026-12-05:
+- Bybit “The New Margin Calculation: Adjustments and Implications”,
+  last updated 2026-06-18:
+  https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation
+- Bybit “Maintenance Margin (USDT Perpetual and Expiry Contracts)”,
+  last updated 2026-04-16:
+  https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
+
+**Stage 4 status:** implementation and regression tests committed; awaiting
+focused/full CI verification. Stage 5 (intrabar liquidation) must not begin
+until Stage 4 is closed.
