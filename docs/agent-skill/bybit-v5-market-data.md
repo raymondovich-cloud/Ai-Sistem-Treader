@@ -38,8 +38,9 @@ Never substitute Last Price for Mark Price or mix different exchanges into one n
 For BTCUSDT linear:
 - Treat tick size, quantity step, minimum quantity/notional, maximum leverage, funding interval, and risk tiers as time-sensitive exchange metadata.
 - Preserve raw source values or a reproducible snapshot alongside normalized values where feasible.
-- Explicitly document percentage-to-fraction conversion. Test it with known fixture values.
-- Validate tier ordering, unique identifiers/thresholds, positive thresholds, and internally consistent rates.
+- Parse the API's `maintenanceMargin` and `initialMargin` values as fractional rates exactly as returned; do not divide them by 100. For example, `0.005` represents 0.5%.
+- The lowest tier may return an empty `mmDeduction`; normalize that one base-tier value to zero. Empty deductions on any higher tier are invalid.
+- Validate tier ordering, unique identifiers/thresholds, positive thresholds, and the published `mmDeduction` recurrence.
 - Do not assume metadata is immutable. Record retrieval time and refresh policy.
 - Do not treat successful retrieval as proof that the data has been integrated into the backtest.
 
