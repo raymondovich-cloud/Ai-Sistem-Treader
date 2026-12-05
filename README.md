@@ -4,7 +4,7 @@
 
 ## Текущий этап
 
-Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно реализованы multi-candle Stop Loss / Take Profit exits с выбором Last/Mark trigger, Last Price execution и partial fills, а также арбитраж SL / TP / Liquidation: консервативный SL-first, приоритет ликвидации в неразрешимом конфликте и уточнение последовательности по проверенным 1m свечам. Следующие незавершённые пункты — политика фактического исполнения ликвидации, проверенная полная история Last Price + Mark Price + Funding и end-to-end регрессии на реальных данных. Полный entry-to-exit lifecycle пока не объединён в один вызов. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
+Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно реализованы multi-candle Stop Loss / Take Profit exits, арбитраж SL / TP / Liquidation и модель ликвидационной лестницы: IOC-уменьшение позиции для Risk Limit tier выше минимального, повторная проверка риска и takeover остатка по Bankruptcy Price. Ledger учитывает выделенную изолированную маржу, funding и отдельное событие банкротства. Следующие незавершённые пункты — полная проверенная история Last Price + Mark Price + Funding и end-to-end регрессии на реальных данных. Полный entry-to-exit lifecycle пока не объединён в один вызов. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -455,3 +455,44 @@ baseline-бэктестеру и не рассчитывает исполнен�
 - `liquidation_triggered` останавливает симуляцию и возвращает текущий ledger до гипотетического исполнения ликвидации. Ликвидационный fill, bankruptcy price и liquidation fee не создаются.
 
 Время intrabar события известно только с точностью до свечного бакета: parent open при грубом OHLC или соответствующий 1m open при минутном уточнении. Это не tick-level тайминг. Runner по-прежнему принимает уже открытую позицию и не объединён с entry-контуром. Stage 8 остаётся открытым для модели фактического исполнения ликвидации, исторического Last/Mark/Funding bundle и E2E-регрессии.
+
+
+### Stage 8 — isolated liquidation execution and ledger settlement
+
+Added `src/backtesting/liquidation_execution.py` and the separate
+`LiquidationSettlementEvent` in the Decimal ledger.
+
+- Ledger tracks allocated isolated position margin separately from wallet
+  balance. Opening fills allocate entry notional / leverage; partial closes
+  release that allocation pro rata.
+- Funding payments consume balance available above the greater of current
+  required IM and allocated position margin first. Any remaining payment
+  reduces allocated isolated margin. If the payment exceeds both sources,
+  replay fails closed.
+- For a Risk Limit tier above the lowest, the model submits one IOC quantity
+  equal to the difference between current Mark Price position value and the
+  previous tier's risk limit, divided by Mark Price and rounded down to
+  qtyStep. Lowest tier skips this reduction step.
+- IOC volume is capped by an explicit, separate
+  `ioc_participation_rate`; unfilled IOC quantity is cancelled, never carried.
+  Last Price adverse OHLC boundary is used as a conservative execution
+  reference, followed by explicit spread/impact slippage and taker fee.
+- After the IOC, remaining position quantity, allocated margin, Mark Price
+  tier and liquidation threshold are recalculated. If still triggered, a
+  distinct liquidation-engine takeover event closes the remainder at the
+  rounded Bankruptcy Price with no additional liquidation fee.
+- The takeover settlement is not represented as a market fill. Actual
+  matching-engine execution, insurance-fund surplus/deficit and ADL are not
+  simulated.
+
+Model boundaries: Bybit documents that insufficient available balance may
+cause funding to be deducted from position Initial Margin. The exact free
+balance waterfall and pro-rata margin release on partial close are explicit
+simulation assumptions, not a claim to reproduce private exchange account
+internals. Realized PnL from IOC fills is posted to wallet balance; it is not
+automatically reallocated to remaining position margin. Intrabar event time
+remains candle-bucket precision, and funding in the same timestamp as
+liquidation settlement is rejected.
+
+Configuration has no guessed liquidity default: callers must provide the IOC
+participation rate, fixed spread and impact assumptions explicitly.
