@@ -107,7 +107,7 @@ The event loop must be deterministic and documented. For each continuous paired 
 - For unresolved same-bucket conflicts, liquidation wins.
 - If only SL and TP are both touched, use the configured tie-break; default is `stop_loss_first`.
 - OHLC does not reveal the path within a candle. The result must retain whether resolution used coarse OHLC or validated 1m refinement. It must not claim tick-level chronology.
-- If funding and a liquidation/protective trigger share an unresolved candle, fail closed rather than invent event order.
+- If funding and a liquidation/protective trigger share an unresolved candle, fail closed rather than invent event order. If a protective order was triggered in an earlier candle but produces no fill in the current candle, the current funding settlement is still posted against the open position; if the carried order produces a fill in that candle, the runner fails closed when funding is also present.
 
 ### Funding boundary convention
 
@@ -145,7 +145,7 @@ A failure of any invariant aborts the simulation with a specific error; it must 
 - Same-candle SL/TP conflict; configured tie-break applied.
 - Same-candle liquidation + SL/TP conflict; liquidation wins.
 - Opening gap precedence.
-- Funding before/after a position exists, at candle close boundary, duplicate ID, same timestamp as fill, and in a trigger candle.
+- Funding before/after a position exists, at candle close boundary, duplicate ID, same timestamp as fill, in a trigger candle, and during a carried protective order that has no fill.
 - Missing candle, misaligned timestamp, Last/Mark timestamp mismatch, malformed OHLC, incomplete 1m refinement, and data exhaustion.
 - End-of-data with an open position: final mark/equity/unrealized PnL preserved.
 - Every ledger snapshot satisfies all accounting invariants.
@@ -166,7 +166,7 @@ Implement in small reviewable increments:
 2. **Implemented:** unified lifecycle result/state contract and one event loop using existing primitives; no duplicate margin, liquidation or ledger formulas.
 3. **Implemented:** synthetic LONG/SHORT, partial-entry, protective-carry, IOC-survival/takeover, arbitration, funding-boundary and end-of-data tests.
 4. **Implemented:** Stage 8.5 real-history SHORT and LONG scenarios now execute through the unified runner.
-5. **Implemented:** optional validated 1m refinement and ledger ordering checks for same-bucket entry/liquidation events.
+5. **Implemented:** optional validated 1m refinement, funding settlement during an unfilled carried protective order, and ledger ordering checks for same-bucket entry/liquidation events.
 6. **Pending:** run focused tests and both Python workflows on the latest branch head, review the complete diff, and reconcile final CI evidence in README, architecture and audit findings.
 
 Stage 8.6 is complete only when one runner passes the full synthetic and real-history matrix and every ledger invariant is checked. Until then, Stage 9 strategy research must not start.
