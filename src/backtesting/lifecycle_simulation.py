@@ -465,15 +465,16 @@ def run_unified_lifecycle_simulation(
                     transition(candle_end, "POSITION_OPEN", "protective_order_ended_with_residual_position")
                 continue
 
-        # No unresolved trigger: apply settlements in their candle bucket once.
-        if ledger.final.signed_position_quantity != _ZERO:
-            for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
-                if funding_event.event_id in processed_funding_ids:
-                    raise ValueError("funding event would be processed more than once")
-                # replay_ledger rejects any same-timestamp fill/funding ambiguity.
-                events.append(funding_event)
-                processed_funding.append(funding_event.event_id)
-                processed_funding_ids.add(funding_event.event_id)
+        # No unresolved trigger: append every explicit settlement once. A flat
+        # account posts zero cashflow, but retaining the event lets the ledger
+        # reject a later fill sharing the exact funding timestamp.
+        for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
+            if funding_event.event_id in processed_funding_ids:
+                raise ValueError("funding event would be processed more than once")
+            # replay_ledger rejects any same-timestamp fill/funding ambiguity.
+            events.append(funding_event)
+            processed_funding.append(funding_event.event_id)
+            processed_funding_ids.add(funding_event.event_id)
 
         events.append(MarkPriceEvent(
             event_id=f"lifecycle-mark-close-{candle_end}",
