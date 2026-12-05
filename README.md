@@ -446,11 +446,12 @@ baseline-бэктестеру и не рассчитывает исполнен�
 инструмента и Risk Limit tiers. Funding передаётся только явными
 `FundingSettlementEvent`; автоматической загрузки funding в этом контуре нет.
 
-Пример запуска пока выполняется через Python API и тестовые/подготовленные
-объекты данных. CLI и загрузка полного исторического bundle будут добавлены
-после проверки интеграционных контрактов. При обнаружении ликвидационного
-триггера контур останавливается и возвращает состояние ledger до
-гипотетического исполнения ликвидации.
+Для подготовленного полного набора исторических входов используйте CLI
+`src.market_data.bybit_history_bundle`. Он загружает отдельные Last Price,
+Mark Price и Funding Rate серии; ограничения и формат описаны в разделе
+«Stage 8 — paired historical data bundle» ниже. При обнаружении
+ликвидационного триггера entry-контур останавливается и возвращает состояние
+ledger до гипотетического исполнения ликвидации.
 
 
 ### Stage 8 — protective exits v1
@@ -517,3 +518,42 @@ liquidation settlement is rejected.
 
 Configuration has no guessed liquidity default: callers must provide the IOC
 participation rate, fixed spread and impact assumptions explicitly.
+
+
+
+### Stage 8 — paired historical data bundle
+
+Read-only downloader: `python -m src.market_data.bybit_history_bundle`.
+
+Example for the already audited 90-day range:
+
+```bash
+python -m src.market_data.bybit_history_bundle \
+  --start 2026-09-06T14:00:00Z \
+  --end 2026-12-05T14:00:00Z
+```
+
+The command downloads BTCUSDT linear:
+- 15m and 1h Last Price OHLCV;
+- 15m and 1h Mark Price OHLC;
+- historical Funding Rate settlement events.
+
+The bundle is saved under `data/bybit_history/` (ignored by Git). It contains
+five CSV files and `BTCUSDT_history_bundle.manifest.json` with exact requested
+range, Bybit V5 endpoint names, retrieval time, code revision, quality reports,
+and SHA-256 hashes. Last Price and Mark Price are never merged.
+
+The validator requires complete, matching Last/Mark candle timestamps,
+valid OHLC and volumes, and exact 1h aggregation from four 15m bars. Funding
+events are checked for duplicates, missing expected settlement timestamps and
+irregular intervals using the current instrument funding interval. Historical
+changes to that interval are not available from the current instrument
+snapshot, so this check is a declared diagnostic assumption, not proof of
+historical schedule invariance. The command fails closed instead of filling
+missing candles or synthesizing funding.
+
+Offline CI validates parsers, pagination, quality checks, and manifest
+persistence. It does not prove that a live 90-day bundle was successfully
+retrieved from a particular network. Stage 8 point 4 remains open until the
+actual dataset has been downloaded and its counts, hashes, and coverage
+reviewed.
