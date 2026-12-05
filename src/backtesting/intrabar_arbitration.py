@@ -237,6 +237,14 @@ def arbitrate_intrabar_events(
         raise ValueError("side must be LONG or SHORT")
     if interval_ms <= 0:
         raise ValueError("interval_ms must be positive")
+    if protective is not None and (
+        protective.stop_loss_price is not None
+        and protective.take_profit_price is not None
+    ):
+        if side == "LONG" and protective.stop_loss_price >= protective.take_profit_price:
+            raise ValueError("LONG Stop Loss must be below Take Profit")
+        if side == "SHORT" and protective.stop_loss_price <= protective.take_profit_price:
+            raise ValueError("SHORT Stop Loss must be above Take Profit")
 
     if one_minute_bars is None:
         rows = (market_bar,)

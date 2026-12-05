@@ -314,3 +314,18 @@ def test_returns_no_trigger_when_all_levels_remain_untouched():
     assert result.winner is None
     assert result.resolution == "no_trigger"
     assert result.simultaneous_events == ()
+
+
+
+def test_arbitrator_rejects_protective_levels_in_wrong_position_order():
+    with pytest.raises(ValueError, match="LONG Stop Loss must be below"):
+        arbitrate_intrabar_events(
+            side="LONG",
+            market_bar=row(0),
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("51000"), stop_loss_source="last_price",
+                take_profit_price=D("50000"), take_profit_source="last_price",
+            ),
+            liquidation_price=None,
+            interval_ms=PARENT,
+        )
