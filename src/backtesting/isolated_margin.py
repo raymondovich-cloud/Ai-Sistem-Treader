@@ -74,7 +74,7 @@ def calculate_isolated_margin(
 ) -> MarginBreakdown:
     """Calculate Bybit-style position IM/MM for isolated one-way USDT contracts.
 
-    IM = entry notional / leverage + estimated taker close fee.
+    IM = mark-price notional / leverage + estimated taker close fee.
     MM = mark notional * tier MMR - tier mmDeduction + estimated taker close fee.
 
     Tier is selected by current mark-price position value. The tier's max
@@ -99,7 +99,7 @@ def calculate_isolated_margin(
     entry_value = quantity * entry_price
     mark_value = quantity * mark_price
     close_fee = _estimated_close_fee(quantity, entry_price, leverage, side, taker_fee_rate)
-    initial_margin = entry_value / leverage + close_fee
+    initial_margin = mark_value / leverage + close_fee
     mm_base = mark_value * tier.maintenance_margin_rate - tier.maintenance_margin_deduction
     if mm_base < 0:
         raise ValueError("calculated base maintenance margin is negative")
