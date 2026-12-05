@@ -22,3 +22,5 @@ data/bitunix_history/
 
 # Diagnostic downloads and raw live WebSocket captures are local-only.
 data/quality_audit/
+
+data/mark_price/
