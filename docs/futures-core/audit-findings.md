@@ -528,3 +528,17 @@ resolves the current tier using Mark Price low for LONG and Mark Price high
 for SHORT, while keeping ledger valuation at observed open/close prices.
 A regression test crosses the 300,000 USDT threshold between candle open and
 the LONG adverse low. This does not claim tick-level tier transition timing.
+
+
+**Stage 8 first-slice verification (2026-12-05):** after correcting the
+invalid OHLC/funding test fixtures and adding the adverse-extreme Risk Limit
+regression, commit `d43b12689caa20e881bbf1bed889e622e31e98d8` passed:
+- Full Python workflow: **462 passed**.
+- Offline Python unit workflow: **462 passed**.
+- GitHub Pages build and deployment: success.
+
+Tests were executed by GitHub Actions on Python 3.12; no local test run is
+claimed. The integration contour is accepted as a first vertical slice only.
+Stage 8 remains open for stop/target execution and arbitration, liquidation
+execution/accounting policy, historical bundle provenance, and broader
+end-to-end regression scenarios.
