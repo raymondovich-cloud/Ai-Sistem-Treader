@@ -18,7 +18,7 @@
 
 - `src/backtesting/integrated_simulation.py` provides an entry-side integration contour: next-candle entry timing, Last Price partial fills, Mark Price IM/MM and liquidation-price updates, intrabar liquidation trigger checks, explicit funding events and Decimal ledger updates.
 - `src/backtesting/protective_exits.py` and `src/backtesting/intrabar_arbitration.py` provide protective SL/TP execution and same-candle arbitration. This runner starts from an already-open position.
-- `src/backtesting/liquidation_execution.py` provides a separate modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
+- `src/backtesting/liquidation_execution.py` provides a modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. Its public `calculate_adjusted_isolated_liquidation_price` helper is also used by protective-exit arbitration; both paths now derive the trigger from actual ledger-allocated isolated margin. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
 - `src/backtesting/ledger.py` contains Decimal accounting events and reconciliation invariants.
 - These components are covered by unit and integration tests, but the complete entry → position management → protective exit / liquidation → final ledger lifecycle is not yet orchestrated by one unified runner.
 - The legacy float-based `engine.py` remains and has not been replaced by the newer Decimal components.
