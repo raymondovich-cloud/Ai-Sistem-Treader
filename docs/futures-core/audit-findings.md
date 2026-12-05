@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Base reviewed:** `main` at `2e614ea245ed647718dd2e307411eb9c2d033367`  
-**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 is in progress: the unified lifecycle runner, synthetic tests and real-history runner regressions have been added on PR #3. The last completed CI on commit `685d0c5a1239598012130dc4b184f8c44caeba9b` passed 538 tests in each Python workflow; final 1m-refinement and ledger event-order additions are newer and await CI. The repository remains research/simulation-only; no private order execution or live trading is implemented.
+**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 is in progress: the unified lifecycle runner, synthetic tests and real-history runner regressions have been added on PR #3. The last completed CI on commit `550f07fd45f3f06ae7fe004de1f96b4060d81ae6` passed 540 tests in each Python workflow. Subsequent fixes preserve funding settlements during carried protective orders with no fill and retain accurate entry/protective lifecycle states; these latest changes await CI. The repository remains research/simulation-only; no private order execution or live trading is implemented.
 
 ## Current implementation state
 
