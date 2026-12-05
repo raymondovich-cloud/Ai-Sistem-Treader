@@ -57,7 +57,7 @@ The public runner accepts:
 - one explicit `LiquidationExecutionConfig` (IOC participation, spread and impact; no guessed defaults);
 - an explicit `IntrabarArbitrationPolicy`;
 - explicit ordered `FundingSettlementEvent` values;
-- optionally, complete validated 1m refinements keyed by parent candle open timestamp, using the existing aggregation contract. The runner validates exact Last Price OHLCV and Mark Price OHLC aggregation before flattening the minute bars into its event loop.
+- optionally, complete validated 1m refinements keyed by parent candle open timestamp, using the existing aggregation contract. The runner validates exact Last Price OHLCV and Mark Price OHLC aggregation and passes the minute series to the arbitrator for event ordering only. Entry/protective/liquidation fills, volume participation and `max_candles` remain on the parent interval; 1m input does not imply 1m execution-price or fill-volume resolution.
 
 All financial values remain `Decimal`. All timestamps are UTC epoch milliseconds. The runner is pure/offline: no API, filesystem, global state, or hidden data retrieval. It returns entry-order status, actual fills, protective state, liquidation result(s), processed funding IDs, final ledger/position, resolution granularity and lifecycle transitions.
 
