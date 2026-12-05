@@ -38,8 +38,8 @@ Historical funding price remains a one-minute candle-open proxy, not a tick-exac
 
 The project must progress in this order; an adapter being present does not close an integration gate.
 
-1. **Historical Mark Price:** adapter and focused mocked tests exist. Remaining: verify current official endpoint semantics, strengthen pagination/edge-case tests, validate real requested-range coverage, and persist/source-label the series without confusing it with Last Price.
-2. **BTCUSDT instrument metadata:** read-only parser and basic tests exist. Remaining: verify all required exchange filters and refresh/provenance policy; persist or snapshot metadata for reproducible experiments.
+1. **Historical Mark Price:** acquisition and structural quality gate is closed for the supplied 90-day 15m/1h sample; see the real-data audit below. Backtest integration remains a later model task.
+2. **BTCUSDT instrument metadata:** current V5 response snapshot captured and parser expanded to all core price, quantity, leverage, funding, contract-identity, and server-time fields. Offline regression fixture and validation tests cover the snapshot. Ongoing metadata refresh/versioning is required before each reproducible experiment.
 3. **Initial and Maintenance Margin:** risk-tier parser and percentage normalization tests exist. Remaining: independently verify current API units/field semantics and implement tier selection, IM/MM, and deduction behavior with hand-calculated vectors.
 4. **Liquidation Price:** not implemented as an exchange-validated model. Requires explicit margin mode, position mode, wallet/position margin, fee assumptions, tier behavior, and authoritative formula verification.
 5. **Intrabar liquidation:** not integrated. Must use Mark Price high/low and document conservative ordering when OHLC cannot establish event order.
@@ -136,3 +136,26 @@ A user-provided bundle from the production Market Data Share Worker was retrieve
 **Conclusion:** the supplied real-world bundle passes structural, coverage, integrity, and cross-timeframe consistency checks. This closes the historical Mark Price dataset acquisition/quality gate for this 90-day sample. It does not mean Mark Price has been integrated into the backtester or liquidation model.
 
 **Provenance limitations:** the share record and manifest declare the Bybit endpoint and the CSV hashes prove integrity of the stored bytes. The share service does not cryptographically attest the original HTTP response, and this audit did not independently replay all 10,800 candles against Bybit. Treat exchange origin as uploader/manifest provenance, not a cryptographic source signature. The Workers KV record has a 30-day TTL and is not a permanent archive; retain the share URL or export the bundle before expiry.
+
+
+
+## BTCUSDT instrument metadata snapshot (2026-12-05)
+
+A user-supplied successful response from the official Bybit V5 endpoint was reviewed:
+
+- Endpoint: `GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT`.
+- API version: Bybit V5; official contract checked 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/instrument.
+- Response envelope: `retCode=0`, category `linear`, exactly one `BTCUSDT` result.
+- Exchange server timestamp: `1796479999453` = `2026-12-05T14:13:19.453Z`.
+- Contract identity: `LinearPerpetual`, `Trading`, base `BTC`, quote/settlement `USDT`; `unifiedMarginTrade=true`.
+- Price filters: min `0.10`, max `1999999.80`, tick `0.10`.
+- Quantity filters: min `0.001`, step `0.001`, limit max `1500.000`, market max `150.000`, minimum notional `5` USDT.
+- Leverage filter: min `1`, max `150.00`, step `0.01`.
+- Funding metadata: interval `480` minutes; upper rate `0.00333`, lower rate `-0.00333`. These are instrument-level funding bounds, not a historical funding-rate series or the user's account funding payment.
+- `maxOrderQty` and `maxMktOrderQty` are dynamic exchange filters. Bybit warns that order quantity caps can be adjusted; do not treat this snapshot as permanently current.
+
+The read-only `InstrumentMetadata` model now parses these values directly from decimal strings into `Decimal`, retains the exchange response timestamp, and fails closed on wrong contract identity, missing fields, non-positive filters, or inconsistent min/max bounds. The mocked regression test reproduces the supplied response values and verifies all parsed fields and exact request parameters.
+
+**Stage 2 status:** current BTCUSDT instrument specification has been acquired, parsed, and covered by deterministic tests. This closes the metadata acquisition/validation gate for the timestamped snapshot. It does not mean these values are yet consumed by position sizing, margin, or the backtest; future experiments must refresh the metadata and persist the exact snapshot with experiment inputs.
+
+No margin or liquidation formula was changed in this stage. Risk Limit tier semantics and IM/MM implementation remain Stage 3.
