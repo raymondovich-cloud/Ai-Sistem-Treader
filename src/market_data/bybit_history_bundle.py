@@ -222,8 +222,7 @@ def _fetch_funding_window(
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"malformed Bybit funding row: {row!r}") from exc
         if timestamp < start_time_ms or timestamp >= end_time_ms_exclusive:
-            # API bounds can be inclusive; the caller applies the canonical half-open range.
-            continue
+            raise ValueError("Bybit returned a funding event outside the requested half-open range")
         if timestamp < 0:
             raise ValueError("negative Bybit funding timestamp")
         events.append(FundingRateEvent(SYMBOL, timestamp, rate))
@@ -333,14 +332,21 @@ def audit_funding_history(
     ))
     ordered_times = sorted(seen)
     interval_ms = funding_interval_minutes * 60_000
-    missing = 0
+    # Bybit's public endpoint does not expose historical funding-interval
+    # metadata. Use the current instrument interval only as a conservative
+    # schedule check, anchored to UTC epoch boundaries; any schedule mismatch
+    # remains a visible quality failure rather than being silently repaired.
+    first_expected = ((start_time_ms + interval_ms - 1) // interval_ms) * interval_ms
+    expected_times = set(range(first_expected, end_time_ms_exclusive, interval_ms))
+    actual_times = set(ordered_times)
+    missing = len(expected_times - actual_times)
     irregular: list[tuple[int, int]] = []
     for previous, current in zip(ordered_times, ordered_times[1:]):
         delta = current - previous
-        if delta > interval_ms and delta % interval_ms == 0:
-            missing += delta // interval_ms - 1
-        elif delta != interval_ms:
+        if delta != interval_ms:
             irregular.append((previous, current))
+    if any(timestamp % interval_ms for timestamp in ordered_times):
+        irregular.append((start_time_ms, end_time_ms_exclusive))
     return FundingQuality(
         total_rows=len(rows), duplicate_times_ms=duplicates,
         conflicting_duplicate_times_ms=conflicts,
