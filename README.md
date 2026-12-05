@@ -125,3 +125,29 @@ Bybit публикует ограничения по странам и реги�
 - Хранить секреты только в защищённом хранилище переменных окружения.
 - Реальное исполнение ордеров не включать до завершения бэктестирования и paper trading.
 - До реализации торгового API не отправлять приватные запросы и ордера.
+
+
+## Bitunix USDT-M historical data (additional source)
+
+Bitunix history is downloaded separately from the existing Bybit pipeline. This command uses only the public market-data endpoint; no API keys, private endpoints, or order placement are involved. Live trading remains disabled.
+
+```bash
+python -m src.market_data.bitunix_history_cli \
+  --start 2026-11-01T00:00:00Z \
+  --end 2026-12-01T00:00:00Z \
+  --symbols BTCUSDT ETHUSDT SOLUSDT \
+  --intervals 15m 1h
+```
+
+Output: `data/bitunix_history/{SYMBOL}_{INTERVAL}.csv`, with columns `timestamp` (ISO-8601 UTC, Z), `timestamp_ms`, `symbol`, `interval`, `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`, `quality_status`. The data directory is local and ignored by Git.
+
+The public USDT-M endpoint is `GET https://fapi.bitunix.com/api/v1/futures/market/kline`. Parameters used: `symbol`, `interval`, `endTime` (exclusive candle-open timestamp in milliseconds), `limit` (maximum 200), and `type=LAST_PRICE`. Response rows contain string OHLC/volume fields and `time` (candle open in milliseconds). Only closed candles are returned. The official endpoint page states a rate limit of 10 requests/second/IP; the downloader defaults to 0.12 seconds between pages (about 8.3 requests/second), retries transient HTTP failures with exponential backoff, filters to the requested half-open interval, deduplicates by candle open time, and sorts ascending.
+
+**Historical-depth limitation:** the official K-line page and its 2026-10-27 change log document backward pagination by exclusive `endTime` + `limit`, but do not specify a guaranteed maximum lookback/retention period. The downloader does not claim complete deep history. Review missing timestamps for every downloaded range before using it in a backtest. An empty page terminates pagination.
+
+Official references:
+- https://www.bitunix.com/api-docs/futures/market/get_kline
+- https://www.bitunix.com/api-docs/futures/log/change_log.html
+- https://www.bitunix.com/api-docs/futures/common/introduction.html
+
+Run focused tests: `pytest -q tests/test_bitunix_history.py`. Full suite: `pytest -q`.
