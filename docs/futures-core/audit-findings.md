@@ -97,3 +97,12 @@ Implemented after the pagination correction:
 Official API contract rechecked on 2026-12-05: Bybit V5 `GET /v5/market/mark-price-kline`. The endpoint documents five OHLC fields, newest-first ordering, and a maximum futures page size of 1000. An unfinished candle's close is not a finalized close; the CLI therefore stops at a closed-candle boundary. Source: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
 
 **Stage 1 status:** adapter, offline quality checks, persistence, provenance manifest, and CLI are implemented with mocked tests. A real historical API download and review of its resulting coverage/manifest have not yet been performed. The backtest still does not consume Mark Price. Stage 1 remains open until an actual historical range is retrieved and inspected and the stored series is validated as a reproducible artifact.
+
+
+## Manual real-data validation workflow (2026-12-05)
+
+- Added .github/workflows/mark-price-real-data-check.yml, triggered only by workflow_dispatch.
+- It downloads BTCUSDT Mark Price history from the public Bybit V5 endpoint for both 15m and 1h over the same UTC half-open range, then uploads CSV and provenance manifests as one GitHub Actions artifact.
+- It uses no credentials, private endpoints, or order operations. Artifact retention is 14 days.
+- The workflow has been committed but has not yet been run. GitHub-hosted runner geography may cause Bybit HTTP 403; such a result is an environment/network block and does not validate the data.
+- Stage 1 remains open until a successful real API run is inspected, including exact row counts (expected count derived from requested range/interval), first/last timestamps, zero missing/duplicate/invalid rows, CSV hashes, and manifest provenance.
