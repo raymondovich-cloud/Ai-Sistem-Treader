@@ -167,13 +167,11 @@ def test_liquidation_price_is_self_consistent_across_all_35_tiers(
 ):
     current = all_35_tiers[index]
     lower = D("0") if index == 0 else all_35_tiers[index - 1].risk_limit_value
-    current_notional = (lower + current.risk_limit_value) / D("2")
+    current_notional = lower + (current.risk_limit_value - lower) / D("100")
     entry_price = D("50000")
     quantity = current_notional / entry_price
     leverage = min(D("10"), current.max_leverage)
 
-    if side == "LONG" and leverage == D("1"):
-        pytest.skip("1x long has zero theoretical liquidation price in this formula")
 
     result = calculate_isolated_liquidation_price(
         side=side,
