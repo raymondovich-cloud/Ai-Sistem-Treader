@@ -213,3 +213,70 @@ This contract only validates and normalizes exchange inputs. It does not by
 itself implement position-tier selection, Initial Margin, Maintenance Margin,
 fee reserves, or liquidation. The formula stage must explicitly declare
 margin mode, position mode, leverage, and fee treatment before calculation.
+
+
+## 18. Isolated IM/MM calculation contract (2026-12-05)
+
+**Scope fixed by user:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated
+Margin, One-Way mode, LONG or SHORT, Auto Add Margin disabled, constant
+leverage for the life of a position, and no open-order margin in this first
+position-only calculation. Cross Margin and Hedge Mode are out of scope.
+
+The deterministic calculation lives in `src/backtesting/isolated_margin.py`.
+It accepts normalized Risk Limit tiers and has no network or filesystem I/O.
+
+Let:
+- `Q` = positive BTC position quantity;
+- `E` = average entry price;
+- `M` = current Mark Price;
+- `L` = selected constant leverage;
+- `f` = estimated closing taker fee rate;
+- `V_entry = Q × E`;
+- `V_mark = Q × M`.
+
+The Risk Limit tier is selected using `V_mark`: the first tier whose
+inclusive `riskLimitValue` is greater than or equal to the current Mark Price
+position value. A value above the highest tier is rejected. The selected
+tier's `maxLeverage` is enforced. The API `initialMargin` rate is not
+substituted for the user's leverage; it is the tier's maximum-leverage
+requirement (for example, 0.0066 corresponds to 1/150, rounded by Bybit).
+
+Bybit's isolated USDT formula uses entry-price notional for position IM and
+Mark Price notional for position MM:
+
+- Estimated close fee, LONG:
+  `Q × E × (1 − 1/L) × f`.
+- Estimated close fee, SHORT:
+  `Q × E × (1 + 1/L) × f`.
+- Position IM:
+  `V_entry / L + estimated_close_fee`.
+- Base position MM:
+  `V_mark × selected_tier.MMR − selected_tier.mmDeduction`.
+- Position MM including estimated close fee:
+  `base_position_MM + estimated_close_fee`.
+
+For the supplied account fee screenshot, the model uses the standard crypto
+futures taker rate `f = 0.001` (0.1%). The maker rate `0.00036` is recorded
+as account tariff context but is not used for the conservative estimated
+closing fee: Bybit's published position IM/MM display formulas explicitly use
+the taker closing fee. Actual execution fees remain fill-specific and are not
+simulated by this calculation. The opening fee is an execution cashflow and
+is not added to this position IM formula.
+
+All values are exact `Decimal`; no rounding is applied inside the formula.
+Exchange tick/quantity rounding belongs at order construction, not in this
+pure calculation. This calculation does not yet calculate liquidation price,
+bankruptcy price, isolated wallet equity, funding, liquidation fee, or actual
+liquidation execution.
+
+Official Bybit Help Center materials checked 2026-12-05:
+- Initial Margin (USDT Perpetual and Expiry Contracts):
+  https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
+- Maintenance Margin (USDT Perpetual and Expiry Contracts):
+  https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
+- Updated margin calculation logic:
+  https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation
+
+The user-provided 35-tier BTCUSDT Risk Limit snapshot timestamped
+2026-12-05T14:25:49.323Z is used by regression fixtures; it is not a permanent
+exchange constant and must be refreshed for future experiments.
