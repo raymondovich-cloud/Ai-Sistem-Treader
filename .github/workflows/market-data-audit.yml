@@ -21,6 +21,11 @@ on:
         required: true
         default: 15m 1h
         type: string
+      bybit_base_url:
+        description: Official Bybit public REST host (default api.bybit.com; api.bytick.com is an official alternative)
+        required: true
+        default: https://api.bybit.com
+        type: string
 
 permissions:
   contents: read
@@ -50,6 +55,7 @@ jobs:
           AUDIT_END: ${{ inputs.end }}
           AUDIT_SYMBOLS: ${{ inputs.symbols }}
           AUDIT_INTERVALS: ${{ inputs.intervals }}
+          BYBIT_BASE_URL: ${{ inputs.bybit_base_url }}
         run: |
           AUDIT_START="$(printf '%s' "$AUDIT_START" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           AUDIT_END="$(printf '%s' "$AUDIT_END" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
@@ -61,7 +67,8 @@ jobs:
             --start "$AUDIT_START" \
             --end "$AUDIT_END" \
             --symbols "${SYMBOL_ARRAY[@]}" \
-            --intervals "${INTERVAL_ARRAY[@]}"
+            --intervals "${INTERVAL_ARRAY[@]}" \
+            --bybit-base-url "$BYBIT_BASE_URL"
 
       - name: Upload audit artifacts
         if: always()
