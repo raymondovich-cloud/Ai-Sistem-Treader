@@ -170,6 +170,91 @@ def _atr(bars: list[Bar], period: int) -> list[float | None]:
     return result
 
 
+
+def _resolve_intrabar_exit(
+    side: Side,
+    open_price: float,
+    high_price: float,
+    low_price: float,
+    stop_price: float,
+    target_price: float,
+) -> tuple[float, str] | None:
+    """Resolve candle exits without assuming an unknowable intrabar price path.
+
+    Gaps fill at the candle open. If both barriers are touched, stop wins.
+    """
+    if side == 1:
+        if open_price <= stop_price:
+            return open_price, "stop_gap"
+        if open_price >= target_price:
+            return open_price, "target_gap"
+        if low_price <= stop_price:
+            return stop_price, "stop"
+        if high_price >= target_price:
+            return target_price, "target"
+    elif side == -1:
+        if open_price >= stop_price:
+            return open_price, "stop_gap"
+        if open_price <= target_price:
+            return open_price, "target_gap"
+        if high_price >= stop_price:
+            return stop_price, "stop"
+        if low_price <= target_price:
+            return target_price, "target"
+    else:
+        raise ValueError("side must be 1 (LONG) or -1 (SHORT)")
+    return None
+
+
+def _estimate_stop_risk_per_unit(
+    entry_price: float,
+    stop_price: float,
+    side: Side,
+    fee_rate: float,
+    slippage_rate: float,
+) -> tuple[float, float]:
+    """Return adverse stop fill and total per-unit loss including both fees.
+
+    Entry slippage is already embedded in the actual entry fill. Stop slippage
+    is embedded in the adverse stop fill. Neither is added a second time.
+    """
+    expected_stop_fill = stop_price * (
+        1 - slippage_rate if side == 1 else 1 + slippage_rate
+    )
+    price_loss = abs(entry_price - expected_stop_fill)
+    fees = entry_price * fee_rate + expected_stop_fill * fee_rate
+    return expected_stop_fill, price_loss + fees
+
+
+def _mark_position_equity(
+    base_equity: float,
+    position: dict,
+    bar: Bar,
+    config: BacktestConfig,
+    *,
+    favorable: bool,
+) -> float:
+    """Mark equity at a favorable or adverse candle extreme, including costs."""
+    side: Side = position["side"]
+    mark_price = (
+        (bar.high if side == 1 else bar.low)
+        if favorable
+        else (bar.low if side == 1 else bar.high)
+    )
+    unrealized = position["quantity"] * (
+        mark_price - position["entry_price"]
+    ) * side
+    estimated_exit_fee = position["quantity"] * mark_price * config.fee_rate
+    accrued_funding = sum(
+        position["quantity"] * event.mark_price * event.rate * side
+        for event in config.funding_events
+        if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+    )
+    return (
+        base_equity + unrealized - position["entry_fee"]
+        - estimated_exit_fee - accrued_funding
+    )
+
 def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> BacktestResult:
     """Run one-symbol EMA crossover baseline with ATR stop and fixed-R target."""
     cfg = config or BacktestConfig()
@@ -244,13 +329,9 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             risk_budget = max(0.0, equity) * cfg.risk_per_trade
             # Include adverse entry/stop slippage and entry/exit fees in the
             # per-unit risk budget; avoid sizing to the raw ATR distance only.
-            expected_stop_fill = stop * (1 - cfg.slippage_rate if side == 1 else 1 + cfg.slippage_rate)
-            price_risk_per_unit = abs(entry - expected_stop_fill)
-            cost_per_unit = (
-                entry * cfg.fee_rate + expected_stop_fill * cfg.fee_rate
-                + abs(entry - bar.open) + abs(expected_stop_fill - stop)
+            expected_stop_fill, risk_per_unit = _estimate_stop_risk_per_unit(
+                entry, stop, side, cfg.fee_rate, cfg.slippage_rate
             )
-            risk_per_unit = price_risk_per_unit + cost_per_unit
             quantity_by_risk = risk_budget / risk_per_unit if risk_per_unit > 0 else 0.0
             quantity_by_leverage = max(0.0, equity) * cfg.max_leverage / entry
             quantity = min(quantity_by_risk, quantity_by_leverage)
@@ -268,42 +349,35 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
             side = position["side"]
             stop = position["stop"]
             target = position["target"]
-            if side == 1:
-                if bar.open <= stop:
-                    close_position(bar, bar.open, "stop_gap")
-                elif bar.open >= target:
-                    close_position(bar, bar.open, "target_gap")
-                elif bar.low <= stop:
-                    close_position(bar, stop, "stop")
-                elif bar.high >= target:
-                    close_position(bar, target, "target")
-            else:
-                if bar.open >= stop:
-                    close_position(bar, bar.open, "stop_gap")
-                elif bar.open <= target:
-                    close_position(bar, bar.open, "target_gap")
-                elif bar.high >= stop:
-                    close_position(bar, stop, "stop")
-                elif bar.low <= target:
-                    close_position(bar, target, "target")
+            resolved_exit = _resolve_intrabar_exit(
+                side, bar.open, bar.high, bar.low, stop, target
+            )
+            if resolved_exit is not None:
+                raw_exit_price, exit_reason = resolved_exit
+                close_position(bar, raw_exit_price, exit_reason)
 
         # Mark open risk to the adverse intrabar extreme. This conservative
         # mark-to-market includes entry fee, estimated exit fee and accrued funding.
-        marked_equity = equity
         if position is not None:
-            side = position["side"]
-            adverse_price = bar.low if side == 1 else bar.high
-            unrealized = position["quantity"] * (adverse_price - position["entry_price"]) * side
-            estimated_exit_fee = position["quantity"] * adverse_price * cfg.fee_rate
-            accrued_funding = sum(
-                position["quantity"] * event.mark_price * event.rate * side
-                for event in cfg.funding_events
-                if position["entry_time_ms"] < event.timestamp_ms <= bar.timestamp_ms
+            # Unknown intrabar path: conservatively allow the favorable extreme
+            # to establish a peak, then measure drawdown at the adverse extreme.
+            favorable_equity = _mark_position_equity(
+                equity, position, bar, cfg, favorable=True
             )
-            marked_equity += unrealized - position["entry_fee"] - estimated_exit_fee - accrued_funding
-        peak = max(peak, marked_equity)
-        if peak > 0:
-            max_drawdown = max(max_drawdown, (peak - marked_equity) / peak)
+            adverse_equity = _mark_position_equity(
+                equity, position, bar, cfg, favorable=False
+            )
+            peak = max(peak, favorable_equity)
+            if peak > 0:
+                max_drawdown = max(
+                    max_drawdown, (peak - adverse_equity) / peak
+                )
+        else:
+            peak = max(peak, equity)
+            if peak > 0:
+                max_drawdown = max(
+                    max_drawdown, (peak - equity) / peak
+                )
 
         # Signal is known only after this candle has closed; never fill on same bar.
         if position is None and index + 1 < len(rows) and fast[index] is not None and slow[index] is not None and fast[index - 1] is not None and slow[index - 1] is not None and atr[index] is not None:
