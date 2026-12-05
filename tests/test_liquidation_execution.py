@@ -9,7 +9,9 @@ from src.backtesting.ledger import (
 )
 from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
 from src.backtesting.liquidation_execution import (
-    LiquidationExecutionConfig, simulate_liquidation_execution,
+    LiquidationExecutionConfig,
+    calculate_adjusted_isolated_liquidation_price,
+    simulate_liquidation_execution,
 )
 
 D = Decimal
@@ -62,6 +64,100 @@ def opened(side="BUY", qty="0.010", entry="50000"):
 
 def cfg(rate="1", spread="0", impact="0"):
     return LiquidationExecutionConfig(D(rate), D(spread), D(impact))
+
+
+def test_adjusted_liquidation_price_long_uses_allocated_margin(instrument, tiers):
+    result = calculate_adjusted_isolated_liquidation_price(
+        side="LONG",
+        quantity=D("0.010"),
+        entry_price=D("50000"),
+        allocated_margin=D("50"),
+        mark_price=D("45000"),
+        tiers=tiers,
+    )
+    expected = (D("500") - D("50")) / (D("0.010") * (D("1") - D("0.0033")))
+    assert result.liquidation_price == expected
+    assert result.risk_tier_id == 1
+    assert result.allocated_margin == D("50")
+
+
+def test_adjusted_liquidation_price_short_uses_allocated_margin(instrument, tiers):
+    result = calculate_adjusted_isolated_liquidation_price(
+        side="SHORT",
+        quantity=D("0.010"),
+        entry_price=D("50000"),
+        allocated_margin=D("50"),
+        mark_price=D("55000"),
+        tiers=tiers,
+    )
+    expected = (D("500") + D("50")) / (D("0.010") * (D("1") + D("0.0033")))
+    assert result.liquidation_price == expected
+    assert result.risk_tier_id == 1
+
+
+def test_adjusted_liquidation_price_selects_tier_from_adverse_mark_value(instrument, tiers):
+    result = calculate_adjusted_isolated_liquidation_price(
+        side="LONG",
+        quantity=D("9"),
+        entry_price=D("50000"),
+        allocated_margin=D("45000"),
+        mark_price=D("45000"),
+        tiers=tiers,
+    )
+    expected = (D("450000") - D("45000") - D("510")) / (
+        D("9") * (D("1") - D("0.005"))
+    )
+    assert result.risk_tier_id == 2
+    assert result.liquidation_price == expected
+
+
+def test_adjusted_liquidation_price_reflects_funding_debit_to_allocated_margin(
+    instrument, tiers
+):
+    funded_config = LedgerConfig(
+        D("4"), D("10"), D("0.001"), instrument, tiers
+    )
+    ledger = replay_ledger(funded_config, (
+        MarkPriceEvent("entry-mark", 1000, D("50000")),
+        FillEvent("entry-fill", 1000, "BUY", D("0.010"), D("50000"), D("0.50"), "entry"),
+        FundingSettlementEvent("funding", 2000, D("0.001"), D("50000")),
+    ))
+    assert ledger.final.isolated_position_margin == D("49.5")
+
+    before = calculate_adjusted_isolated_liquidation_price(
+        side="LONG", quantity=D("0.010"), entry_price=D("50000"),
+        allocated_margin=D("50"), mark_price=D("45000"), tiers=tiers,
+    )
+    after = calculate_adjusted_isolated_liquidation_price(
+        side="LONG", quantity=D("0.010"), entry_price=D("50000"),
+        allocated_margin=ledger.final.isolated_position_margin,
+        mark_price=D("45000"), tiers=tiers,
+    )
+    assert after.liquidation_price > before.liquidation_price
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("quantity", D("0"), "quantity must be positive"),
+        ("allocated_margin", D("-1"), "allocated_margin cannot be negative"),
+        ("mark_price", 45000.0, "mark_price must be a finite Decimal"),
+    ],
+)
+def test_adjusted_liquidation_price_rejects_invalid_inputs(
+    instrument, tiers, field, value, message
+):
+    values = {
+        "side": "LONG",
+        "quantity": D("0.010"),
+        "entry_price": D("50000"),
+        "allocated_margin": D("50"),
+        "mark_price": D("45000"),
+        "tiers": tiers,
+    }
+    values[field] = value
+    with pytest.raises(ValueError, match=message):
+        calculate_adjusted_isolated_liquidation_price(**values)
 
 
 def test_ledger_allocates_and_releases_isolated_position_margin(config):
