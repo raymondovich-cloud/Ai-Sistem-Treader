@@ -125,3 +125,16 @@ The repository now includes a read-only Bybit adapter in `src/backtesting/bybit_
 ## 13. Mark Price adapter correction (2026-12-05)
 
 The read-only Mark Price Kline adapter now follows the documented Bybit reverse-chronological page order: when a page reaches 1000 rows, the next request moves its `end` boundary backwards from the oldest candle in that page. It validates source symbol/category, aligned timestamps, OHLC values, duplicate conflicts, and requested-range completeness. This remains an adapter-level milestone, not proof of persistence or backtest integration. Official endpoint contract checked 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
+
+
+## 14. Mark Price persistence and provenance (2026-12-05)
+
+A separate Mark Price data path now exists:
+- downloader CLI: `python -m src.market_data.mark_price_cli`;
+- accepted intervals: BTCUSDT 15m and 1h;
+- output: `data/mark_price/BTCUSDT_<interval>_mark_price.csv` plus a JSON manifest;
+- range contract: UTC `[start, end)`, closed candles only;
+- manifest includes source endpoint, API version, category, symbol, price type, interval, requested range, retrieval timestamp, code version, row count, quality summary, and CSV SHA-256;
+- incomplete or structurally invalid datasets are rejected instead of being silently repaired.
+
+This is still a separate research dataset. It has not been wired into the backtest or liquidation model. A real downloaded range must be inspected before Gate 1 can close. The official Mark Price endpoint contract was checked on 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
