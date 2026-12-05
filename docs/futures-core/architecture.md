@@ -845,3 +845,43 @@ These are Help Center rules, not a guarantee that every private UTA account
 path is reproduced. Cross Margin, Hedge Mode, open-order cancellation,
 liquidation-engine market matching, insurance-fund accounting and ADL remain
 outside this model.
+
+
+## 19. Stage 8 — paired historical market and funding bundle (2026-12-05)
+
+The Stage 8 historical input bundle is acquired from three independent public
+Bybit V5 series for BTCUSDT linear perpetual:
+
+- Last Price OHLCV: `GET /v5/market/kline`, 15m and 1h.
+- Mark Price OHLC: `GET /v5/market/mark-price-kline`, 15m and 1h.
+- Funding Rate settlement events: `GET /v5/market/funding/history`.
+
+The CLI is `python -m src.market_data.bybit_history_bundle`. It accepts a
+single UTC half-open range `[start, end)` aligned to both candle intervals.
+The generated package stores Last Price and Mark Price in separate CSV files,
+funding events in a separate CSV, and a manifest with row counts, quality
+reports, retrieval time, source endpoints, and SHA-256 hashes.
+
+Last/Mark candle timestamps must match exactly for each interval. No series is
+filled from another source. Funding is not interpolated into candles. The
+funding endpoint is limited to 200 rows per request; a full page causes the
+requested time window to be split recursively until each subrequest is below
+the cap.
+
+The funding schedule audit uses the current instrument `fundingInterval`
+against UTC-aligned expected settlement timestamps. This is a conservative
+diagnostic only: the current instrument response does not prove that the
+interval remained unchanged throughout historical data. Any missing expected
+event or schedule irregularity fails the package validation; no synthetic
+funding records are created.
+
+The CLI and offline tests do not establish that a real requested range is
+available from the user's network location or that the exchange's historical
+records are complete. Stage 8 point 4 remains open until the actual bundle is
+downloaded, its manifest/CSV hashes are inspected, and the complete 15m/1h
+Last/Mark and funding coverage is confirmed.
+
+Official V5 endpoint contracts checked 2026-12-05:
+- https://bybit-exchange.github.io/docs/v5/market/kline
+- https://bybit-exchange.github.io/docs/v5/market/mark-kline
+- https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
