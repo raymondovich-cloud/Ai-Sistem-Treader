@@ -4,7 +4,11 @@
 
 ## Текущий этап
 
-Текущий статус — Stage 8.5 в работе. Реализованы отдельные контуры entry/partial fills/IM-MM/liquidation trigger/Decimal ledger, protective SL/TP, same-candle arbitration и modeled liquidation settlement. Stage 8 point 4 закрыт для предоставленного пользователем 7-дневного Bybit V5 bundle: Last Price и Mark Price 15m/1h, Funding Rate, SHA-256, полнота временных сеток и точная агрегация 15m→1h проверены. Stage 8.5: сквозные регрессии на выборке реальных 15m Last/Mark и funding добавлены; оба Python CI workflow прошли (515 тестов каждый), PR #1 ожидает merge. В тестах используются явные Isolated/One-Way допущения, тестовые instrument/risk-tier значения и Mark Price 15m open как приближение цены funding settlement; это не исторический снимок аккаунта и не decision-grade бэктест. Полный entry-to-exit lifecycle пока не объединён в один production-вызов; старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
+**Stage 8.5 закрыт и объединён в `main`** (merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`). Два Python CI workflow на PR head прошли: по 515 тестов каждый. Это подтверждает регрессионные сценарии на выбранном историческом фрагменте, но не означает, что весь торговый жизненный цикл объединён в один runner или что результаты являются decision-grade бэктестом.
+
+В Stage 8.5 используются явные допущения Isolated / One-Way, тестовые instrument filters и Risk Limit tiers, taker fee 0.001, нулевые spread/impact для этих тестовых векторов и Mark Price 15m open как proxy цены funding settlement. Исторический fixture содержит 61 парную 15m свечу Last/Mark и два funding-события; это не исторический снимок параметров аккаунта и не доказательство доходности.
+
+**Текущий следующий шаг — подготовка Stage 8.6:** интеграционный аудит и объединение entry, позиции, IM/MM, protective exits, liquidation settlement и Decimal ledger в согласованный полный цикл. Stage 8.6 ещё не реализован и не протестирован. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -22,17 +26,13 @@
 - Instruments Info: https://bybit-exchange.github.io/docs/v5/market/instrument
 - Rate limits: https://bybit-exchange.github.io/docs/v5/rate-limit
 
-## План разработки
+## Актуальная последовательность разработки
 
-1. Перенос всей основной загрузки данных на Bybit.
-2. Проверка 30-дневной истории BTCUSDT, ETHUSDT и SOLUSDT на 15m и 1h.
-3. Контроль OHLC, объёмов, временных меток, дублей и пропусков.
-4. Реализация и тестирование бэктестера с комиссиями, проскальзыванием и funding.
-5. Paper trading в реальном времени.
-6. Отдельная реализация API-исполнения ордеров и проверка рисков.
-7. Только после тестирования — решение о включении автоматической торговли.
+1. **Stage 8.6 — интеграция полного симуляционного цикла.** Объединить уже реализованные компоненты и доказать корректность их взаимодействия сквозными тестами. Этот этап ещё не начат.
+2. **Stage 9 — Strategy Research.** Только после закрытия Stage 8.6: формализовать рыночные режимы и проверяемые гипотезы, сравнить LONG / SHORT / NO-TRADE, обеспечить train / validation / test и walk-forward оценку.
+3. **Stage 10 — Paper Trading.** Только после подтверждения качества модели на out-of-sample данных; исполнение остаётся симулированным.
 
-Ни один этап не предполагает гарантированной доходности или заданного процента прибыльных сделок.
+Testnet и live execution не входят в текущий план реализации и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности или заданного процента прибыльных сделок.
 
 ## Установка и запуск
 
@@ -288,7 +288,7 @@ Workflow не использует API-ключи, приватные endpoints 
 **Этап 2 — получение и проверка метаданных BTCUSDT — закрыт для snapshot от 2026-12-05.** Метаданные пока не подключены к sizing или расчёту маржи. Следующий этап — Stage 3: проверка Risk Limit tiers и реализация Initial/Maintenance Margin. Официальный контракт: https://bybit-exchange.github.io/docs/v5/market/instrument.
 
 
-### Isolated margin calculation core (Stage 3 in progress)
+### Isolated margin calculation core (Stage 3 — implemented and tested)
 
 A pure Decimal calculation module now implements position-level Initial
 Margin and Maintenance Margin for the declared Bybit BTCUSDT Isolated
@@ -299,8 +299,9 @@ standard-crypto futures rates are maker 0.036% and taker 0.1%; the estimated
 closing-fee reserve uses taker as specified by Bybit's position-margin
 formulas. See `docs/futures-core/architecture.md` for formulas and scope.
 
-This is not yet a liquidation model and is not integrated into the baseline
-backtester. Stage 3 remains open pending passing CI and review.
+This is not a liquidation model and is not integrated into the legacy baseline
+backtester. The Stage 3 formula and tier-boundary tests are implemented; the
+current assumptions and limitations are recorded in the architecture and audit documents.
 
 
 ### Isolated Initial Margin basis correction (2026-12-05)
@@ -318,7 +319,7 @@ ceilings, and the maximum risk-limit rejection. Refresh the snapshot before
 using it in future experiments.
 
 
-### Isolated liquidation price (Stage 4 in progress)
+### Isolated liquidation price (Stage 4 — implemented and tested)
 
 A separate pure Decimal module, `src/backtesting/isolated_liquidation.py`,
 implements Bybit's isolated USDT LONG/SHORT liquidation-price equations.
@@ -338,7 +339,7 @@ Generic 2.5% / 500 USDT examples in Bybit's MM article are illustrative,
 not BTCUSDT contract parameters. See
 `docs/futures-core/architecture.md` and
 `docs/futures-core/audit-findings.md` for the formula, inference, source,
-and limitations. Stage 4 remains in progress until focused and full CI pass.
+and limitations. The Stage 4 implementation and regression coverage are present; this remains a theoretical isolated liquidation-price estimate, not an actual liquidation execution.
 
 
 ## Isolated liquidation model — Stage 4
@@ -476,7 +477,7 @@ ledger до гипотетического исполнения ликвидац
 - При наличии 1m runner обрабатывает минутные свечи по порядку: триггерный slice исполняется в своей минутной свече, остаток переносится на следующий 1m open с отдельным лимитом объёма каждой минуты.
 - `liquidation_triggered` останавливает симуляцию и возвращает текущий ledger до гипотетического исполнения ликвидации. Ликвидационный fill, bankruptcy price и liquidation fee не создаются.
 
-Время intrabar события известно только с точностью до свечного бакета: parent open при грубом OHLC или соответствующий 1m open при минутном уточнении. Это не tick-level тайминг. Runner по-прежнему принимает уже открытую позицию и не объединён с entry-контуром. Stage 8 остаётся открытым для модели фактического исполнения ликвидации, исторического Last/Mark/Funding bundle и E2E-регрессии.
+Историческая заметка: на момент добавления этого контура Stage 8 ещё ожидал модель исполнения ликвидации, исторический bundle и E2E-регрессии. Эти пункты были реализованы последующими изменениями и проверены в Stage 8.5. Ограничение самого runner остаётся: он принимает уже открытую позицию; полный жизненный цикл не сводится к одному универсальному вызову. Интеграция всех компонентов в единый симуляционный цикл — следующий незакрытый этап, Stage 8.6.
 
 
 ### Stage 8 — isolated liquidation execution and ledger settlement
@@ -525,7 +526,7 @@ participation rate, fixed spread and impact assumptions explicitly.
 
 Read-only downloader: `python -m src.market_data.bybit_history_bundle`.
 
-Example for the already audited 90-day range:
+Example of a requested UTC range (the command does not imply that this full range has been independently audited):
 
 ```bash
 python -m src.market_data.bybit_history_bundle \
@@ -558,7 +559,18 @@ historical schedule invariance. The command fails closed instead of filling
 missing candles or synthesizing funding.
 
 Offline CI validates parsers, pagination, quality checks, and manifest
-persistence. It does not prove that a live 90-day bundle was successfully
-retrieved from a particular network. Stage 8 point 4 remains open until the
-actual dataset has been downloaded and its counts, hashes, and coverage
-reviewed.
+persistence. The supplied seven-day bundle was separately inspected: its five
+CSV hashes matched their manifests, the four candle series had complete and
+aligned timestamps, and all 168 hourly Last Price and Mark Price bars exactly
+matched aggregation of their 15-minute source bars. This closes the real-data
+bundle check only for that supplied seven-day sample; it does not establish a
+verified 90-day dataset or independently authenticate the archive's origin.
+
+
+## Stage 8.5 — main integration status
+
+Stage 8.5 was merged into `main` on 2026-12-05. Merge commit:
+`fb742a8105dc93f56b33ad02b032a48792af4313`. The PR-head Python CI workflows
+both passed with 515 tests. The tests were run in GitHub Actions; no local
+pytest run is claimed. Stage 8.6 (unified lifecycle integration) is the next
+planned engineering gate and has not yet been implemented.
