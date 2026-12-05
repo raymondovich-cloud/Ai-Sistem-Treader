@@ -1,0 +1,75 @@
+name: Market data share service smoke test
+
+on:
+  push:
+    paths:
+      - "docs/market-data-downloader/index.html"
+      - "cloudflare/market-data-share/worker.js"
+      - ".github/workflows/market-data-share-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify share API and temporary storage
+        run: |
+          node --input-type=module <<'NODE'
+          const base = "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev";
+          const healthResponse = await fetch(base + "/health");
+          if (!healthResponse.ok) throw new Error("Health check failed: HTTP " + healthResponse.status);
+          const health = await healthResponse.json();
+          if (!health.ok || health.service !== "market-data-share") throw new Error("Unexpected health response");
+
+          const symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+          const intervals = ["15m", "1h"];
+          const datasets = [];
+          for (const symbol of symbols) {
+            for (const interval of intervals) {
+              datasets.push({
+                symbol,
+                interval,
+                expected: 1,
+                received: 1,
+                missing: 0,
+                duplicates: 0,
+                valid_count: 1,
+                invalid_count: 0,
+                page_count: 1,
+                start: "2026-01-01T00:00:00Z",
+                end: "2026-01-01T00:15:00Z",
+                csv: "timestamp,timestamp_ms,symbol,interval,open,high,low,close,base_volume,quote_volume,ohlc_valid,quality_status\\n2026-01-01T00:00:00Z,1767225600000," + symbol + "," + interval + ",1,1,1,1,1,1,true,valid",
+                quarantine_csv: ""
+              });
+            }
+          }
+          const uploadResponse = await fetch(base + "/api/share", {
+            method: "POST",
+            headers: {
+              "Origin": "https://raymondovich-cloud.github.io",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              schema_version: 1,
+              source: "Bybit V5 public linear market API",
+              days: 1,
+              generated_at: new Date().toISOString(),
+              datasets
+            })
+          });
+          const upload = await uploadResponse.json();
+          if (!uploadResponse.ok || !upload.ok || !upload.url) {
+            throw new Error("Share upload failed: HTTP " + uploadResponse.status + " " + JSON.stringify(upload));
+          }
+          const sharedResponse = await fetch(upload.url);
+          if (!sharedResponse.ok) throw new Error("Shared link read failed: HTTP " + sharedResponse.status);
+          const shared = await sharedResponse.json();
+          if (!Array.isArray(shared.datasets) || shared.datasets.length !== 6) {
+            throw new Error("Shared package does not contain six datasets");
+          }
+          console.log("Share API smoke test passed; six datasets stored and retrieved.");
+          console.log("Test share expires at: " + upload.expires_at);
+          NODE
