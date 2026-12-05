@@ -123,17 +123,18 @@ def test_margin_calculation_uses_each_of_35_tiers(all_35_tiers, index):
     mark_notional = (lower + tier.risk_limit_value) / D("2")
     mark_price = D("50000")
     quantity = mark_notional / mark_price
-    entry_price = D("50000")
-    leverage = min(D("1"), tier.max_leverage)
+    entry_price = D("49000")
+    entry_notional = quantity * entry_price
+    leverage = min(D("10"), tier.max_leverage)
     result = calculate_isolated_margin(
         side="LONG", quantity=quantity, entry_price=entry_price,
         mark_price=mark_price, leverage=leverage, tiers=all_35_tiers,
         taker_fee_rate=D("0.001"),
     )
-    close_fee = mark_notional * (D("1") - D("1") / leverage) * D("0.001")
+    close_fee = entry_notional * (D("1") - D("1") / leverage) * D("0.001")
     expected_mm_base = mark_notional * tier.maintenance_margin_rate - tier.maintenance_margin_deduction
     assert result.risk_tier_id == tier.risk_id
-    assert result.initial_margin == mark_notional / leverage + close_fee
+    assert result.initial_margin == entry_notional / leverage + close_fee
     assert result.maintenance_margin_base == expected_mm_base
     assert result.maintenance_margin == expected_mm_base + close_fee
 
