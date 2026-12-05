@@ -20,6 +20,7 @@ from src.backtesting.liquidation_execution import (
     LiquidationExecutionConfig,
     simulate_liquidation_execution,
 )
+from src.backtesting.lifecycle_simulation import run_unified_lifecycle_simulation
 from src.backtesting.partial_fills import (
     ExecutionMarketBar,
     LastPriceExecutionBar,
@@ -284,3 +285,95 @@ def test_real_history_long_mark_price_liquidation_reaches_bankruptcy_settlement(
     assert liquidation.ledger.final.equity == (
         liquidation.ledger.final.balance + liquidation.ledger.final.unrealized_pnl
     )
+
+
+def test_real_history_short_full_lifecycle_uses_single_runner():
+    bars = _market_bars()
+    ledger_config = _ledger_config("10")
+    bars_by_timestamp = {row.last_price.timestamp_ms: row for row in bars}
+    funding_events = tuple(
+        FundingSettlementEvent(
+            f"unified-real-funding-{timestamp}",
+            timestamp,
+            D(rate),
+            bars_by_timestamp[timestamp].mark_price.open,
+        )
+        for timestamp, rate in FIXTURE["funding_events"]
+    )
+
+    result = run_unified_lifecycle_simulation(
+        intent=EntryIntent(
+            bars[0].last_price.timestamp_ms - INTERVAL_MS, "SHORT", D("0.010")
+        ),
+        market_bars=bars,
+        interval_ms=INTERVAL_MS,
+        ledger_config=ledger_config,
+        partial_fill=_partial_fill_config(),
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("41000"), take_profit_source="mark_price"
+        ),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+        funding_events=funding_events,
+    )
+
+    assert result.status == "closed"
+    assert result.entry_fills[0].execution_price == D("48125.5")
+    assert [fill.timestamp_ms for fill in result.protective_fills] == [
+        1796475600000, 1796476500000
+    ]
+    assert [fill.quantity for fill in result.protective_fills] == [
+        D("0.006"), D("0.004")
+    ]
+    assert result.funding_event_ids == (
+        "unified-real-funding-1796428800000",
+        "unified-real-funding-1796457600000",
+    )
+    assert result.final_position_quantity == D("0")
+    assert result.ledger.final.funding_cashflow == (
+        D("0.010") * D("45468.6") * D("0.0000364")
+        + D("0.010") * D("44829.4") * D("-0.00002943")
+    )
+    assert result.ledger.final.equity == result.ledger.final.balance
+    assert len(result.ledger.event_ids) == len(set(result.ledger.event_ids))
+
+
+def test_real_history_long_full_lifecycle_uses_single_runner_for_liquidation():
+    bars = _market_bars()[:3]
+    ledger_config = _ledger_config("12")
+
+    result = run_unified_lifecycle_simulation(
+        intent=EntryIntent(
+            bars[0].last_price.timestamp_ms - INTERVAL_MS, "LONG", D("0.010")
+        ),
+        market_bars=bars,
+        interval_ms=INTERVAL_MS,
+        ledger_config=ledger_config,
+        partial_fill=_entry_config(ledger_config).partial_fill,
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("1900000"), take_profit_source="last_price"
+        ),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+    )
+
+    assert result.status == "liquidated"
+    assert len(result.entry_fills) == 1
+    assert result.entry_fills[0].order_side == "BUY"
+    assert len(result.liquidation_results) == 1
+    liquidation = result.liquidation_results[0]
+    assert liquidation.status == "liquidated"
+    assert liquidation.ioc_requested_quantity == D("0")
+    assert liquidation.fills == ()
+    assert liquidation.bankruptcy_price is not None
+    assert result.ledger.final.signed_position_quantity == D("0")
+    assert result.ledger.final.liquidated_quantity == D("0.010")
+    assert result.ledger.final.liquidation_bankruptcy_price == liquidation.bankruptcy_price
+    assert result.ledger.final.isolated_position_margin == D("0")
+    assert result.ledger.final.equity == result.ledger.final.balance
