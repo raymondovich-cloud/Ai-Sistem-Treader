@@ -6,6 +6,7 @@ on:
       share_url:
         description: "Cloudflare shared market-data URL (/share/<uuid>)"
         required: true
+        default: "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/share/b653e0bb-681d-4274-99cf-c5a6fe0d06d1"
         type: string
       initial_equity:
         description: "Starting equity in USDT (applied independently to each dataset)"
