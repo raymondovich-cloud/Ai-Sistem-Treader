@@ -385,3 +385,56 @@ Stage 5 focused and full Python CI passed on commit
 `b9f67ac7a3a7cc355f9835dfd9c2f8136900bd8a`: 408 tests in each workflow.
 Stage 4 remains closed and unchanged. The detector is tested as a separate
 primitive; it is not integrated into the baseline backtester.
+
+
+## Stage 6 — standalone partial-fill simulation (2026-12-05)
+
+Implemented a pure Decimal execution primitive in
+`src/backtesting/partial_fills.py` with offline tests in
+`tests/test_partial_fills.py`.
+
+Confirmed behavior and assumptions:
+- Signal candle N executes no earlier than the open of N+1; the simulator
+  rejects same-candle execution and gaps in the paired execution series.
+- Inputs require Last Price OHLCV and Mark Price OHLC with matching
+  candle-open timestamps. Mark Price is mandatory for the paired market-data
+  contract but is never used as the execution price or volume source.
+- For Bybit V5 linear BTCUSDT, Last Price Kline `volume` is BTC base volume;
+  `turnover` is USDT quote turnover. Participation uses only base volume.
+- `carry` explicitly models multi-candle sliced/TWAP-like execution up to
+  `max_candles`; `cancel` models immediate IOC-like cancellation of the
+  remainder. No real market order is claimed to leave a resting remainder.
+- Entry and stop-exit participation caps are independently configurable.
+- Each candle slice is rounded down to `qtyStep`, limited by
+  `maxMktOrderQty`, and checked against `minOrderQty` and min notional.
+  Residuals below the instrument minimums are cancelled.
+- Each fill uses that candle's Last Price open plus adverse slippage. The
+  configured v1 slippage curve is fixed spread bps plus a linear impact
+  coefficient multiplied by that fill's `filled_qty / candle_volume`.
+  These coefficients are model inputs, not verified market measurements.
+- BUY prices round up and SELL prices round down to `tickSize`.
+  Fees are charged per fill using the actual simulated fill quantity/price.
+- Result quantity and volume-weighted average fill price are based only on
+  executed fills. The requested quantity is not passed to liquidation as
+  if it had all filled.
+
+Official Bybit V5 Kline documentation was checked 2026-12-05:
+https://bybit-exchange.github.io/docs/v5/market/kline. It specifies base-coin
+volume for USDT contracts and quote-coin turnover; these units must not be
+mixed. Mark Price Kline documentation separately provides OHLC without
+volume: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
+
+**Important limitations:** this stage adds a standalone simulator only.
+It is not integrated into `engine.py`, does not calculate portfolio
+position state, does not arbitrate stop/liquidation events, and does not
+write a ledger. Carry is a research execution policy, not exchange market
+order behavior. The linear slippage curve is not calibrated to order-book
+or trade data. No private API, real order placement, or real cancellation
+was added. For 5m backtests, both Last Price and Mark Price 5m histories
+must be acquired and quality-checked first; existing verified Mark Price
+persistence evidence covers 15m and 1h, not 5m.
+
+**Stage 6 status:** standalone primitive and deterministic tests are
+implemented; CI verification is pending. Stage 7 (ledger) remains blocked
+until Stage 6 tests pass and is reviewed. Stage 5 remains unchanged and is
+still not integrated into the baseline backtester.

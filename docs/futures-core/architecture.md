@@ -419,3 +419,89 @@ execution simulator.
 The pure detector and tests are separate from and do not modify the Stage 4
 formula. Backtester integration and combined stop/target event resolution
 remain explicitly unimplemented.
+
+
+## 22. Stage 6 — partial-fill simulation (2026-12-05)
+
+A separate deterministic simulator is implemented in
+`src/backtesting/partial_fills.py`. It is not integrated into the baseline
+backtester and does not alter the Stage 4 liquidation formula or Stage 5
+Mark Price trigger detector.
+
+### Input contract and timing
+
+Each execution interval is a paired record:
+- Last Price OHLCV candle, including base-coin volume in BTC and optional
+  quote turnover in USDT;
+- Mark Price OHLC candle with the exact same candle-open timestamp.
+
+A signal derived from the close of candle N may execute no earlier than the
+open of candle N+1. The simulator rejects a first execution candle that is
+not the immediate next interval and rejects gaps in the supplied paired
+series. It uses only the Last Price open as the execution reference. Mark
+Price is required in the paired input for downstream risk/liquidation work,
+but is never substituted for Last Price and never used to calculate fills.
+
+Bybit V5 `GET /v5/market/kline` documents that for USDT linear contracts
+`volume` is in base coin (BTC for BTCUSDT), while `turnover` is in quote
+coin (USDT). The two fields are not interchangeable. Mark Price Klines
+contain OHLC only; no volume is synthesized for them.
+
+### Order and fill policy
+
+- Order quantity is expressed in BTC and rounded down to the instrument
+  `qtyStep`. `quantity_from_usdt_notional` converts a requested USDT
+  notional to BTC using an explicit reference price and quantity step.
+- Each candle's maximum simulated slice is
+  `floor_to_qtyStep(candle_base_volume × participation_limit)`, capped by
+  the instrument's current `maxMktOrderQty`.
+- `carry` models sliced/TWAP-like execution, not a resting remainder of a
+  real market order. The remainder is retried at each subsequent candle open
+  for at most `max_candles`.
+- `cancel` is IOC-like: the unfilled remainder is cancelled after the first
+  execution candle.
+- Entry and stop-exit participation limits are independent configuration
+  values. A stop exit can therefore use a higher participation limit; no
+  universal stop-exit multiplier is assumed.
+- A remainder below `minOrderQty`, `qtyStep`, or the instrument minimum
+  notional at the current reference open is cancelled. A slice below the
+  exchange minimum quantity/notional is not filled.
+- Each fill has its own timestamp, reference open, execution price,
+  participation ratio, slippage, and fee. The result exposes cumulative
+  filled quantity and volume-weighted average fill price. For an opening
+  order, these are the quantity and average entry price that a later
+  liquidation calculation must consume; it must not use the requested
+  quantity.
+
+### Slippage and rounding
+
+For each fill:
+`slippage_bps = fixed_spread_bps + impact_bps_at_full_participation × (filled_qty / candle_base_volume)`.
+
+The fixed spread and impact coefficient are explicit configuration inputs,
+not calibrated Bybit market facts. This linear participation-impact curve is
+a transparent v1 approximation; it does not reconstruct the order book,
+queue position, latency, or actual market impact. Sensitivity analysis and
+calibration against trade/order-book data remain necessary.
+
+BUY execution prices are rounded up to `tickSize`; SELL execution prices
+are rounded down to `tickSize`, preserving adverse rounding. Fees are
+calculated separately on each actual simulated fill:
+`fee = fill_qty × fill_price × fee_rate`.
+
+The simulator converts float inputs through `Decimal(str(value))` at its
+boundary, then performs quantity, price, slippage, notional, and fee
+arithmetic using `Decimal`.
+
+Official Bybit V5 Kline contract checked 2026-12-05:
+https://bybit-exchange.github.io/docs/v5/market/kline
+
+**Scope limitation:** this is a standalone fill primitive, not a complete
+broker or order lifecycle. It does not integrate with strategy signals,
+existing position state, the baseline backtester, liquidation detection,
+stop/target arbitration, or the financial ledger. It does not place or
+cancel real exchange orders. The Mark Price series is required as a paired
+input contract, but the Stage 1 persistence CLI currently documents 15m/1h;
+a 5m experiment must first acquire and validate both Last Price and Mark
+Price 5m datasets. The public Mark Price adapter accepts the Bybit 5m
+interval, but adapter support alone is not proof of a persisted 5m dataset.
