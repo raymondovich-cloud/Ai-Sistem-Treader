@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-import time
 from typing import Any
 
 import httpx
@@ -188,7 +187,7 @@ def fetch_instrument_metadata(
 def fetch_risk_limit_tiers(
     symbol: str = "BTCUSDT", *, client: httpx.Client | None = None
 ) -> tuple[RiskLimitTier, ...]:
-    """Fetch every Bybit risk-limit tier; missing or duplicate tiers fail closed."""
+    """Fetch all tiers; Bybit returns IM/MM rates as percentages, normalized to fractions."""
     if symbol != "BTCUSDT":
         raise ValueError("this research adapter currently permits BTCUSDT only")
     own_client = client is None
@@ -211,8 +210,8 @@ def fetch_risk_limit_tiers(
                 tier = RiskLimitTier(
                     risk_id=int(item["id"]),
                     risk_limit_value=_decimal(item["riskLimitValue"], "riskLimitValue"),
-                    maintenance_margin_rate=_decimal(item["maintenanceMargin"], "maintenanceMargin"),
-                    initial_margin_rate=_decimal(item["initialMargin"], "initialMargin"),
+                    maintenance_margin_rate=_decimal(item["maintenanceMargin"], "maintenanceMargin") / Decimal("100"),
+                    initial_margin_rate=_decimal(item["initialMargin"], "initialMargin") / Decimal("100"),
                     maintenance_margin_deduction=_decimal(item["mmDeduction"], "mmDeduction"),
                     max_leverage=_decimal(item["maxLeverage"], "maxLeverage"),
                 )
