@@ -246,6 +246,12 @@ Workflow не использует API-ключи, приватные endpoints 
 
 
 
+### BTCUSDT Risk Limit tiers (2026-12-05)
+
+Проверен успешный ответ Bybit V5 `GET /v5/market/risk-limit?category=linear&symbol=BTCUSDT`: 35 ступеней, лимиты позиции от 300 000 до 1 200 000 000 USDT. Ставки `maintenanceMargin` и `initialMargin` в API уже заданы долями: например, `0.005` = 0,5%; делить их ещё на 100 нельзя. Пустой `mmDeduction` допустим только у первой ступени и нормализуется в ноль. Все 34 последующие deduction проверяются по рекуррентной формуле Bybit.
+
+В исходном парсере обнаружена и исправлена ошибка масштаба ставок (в 100 раз) и обработка пустого deduction первой ступени. Тест использует полный 35-ступенчатый снимок и точные Decimal-значения. Это пока проверка/нормализация входных параметров, а не законченный расчёт маржи или ликвидации. Официальные материалы: https://bybit-exchange.github.io/docs/v5/market/risk-limit и https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract.
+
 ### BTCUSDT instrument metadata snapshot (2026-12-05)
 
 Проверен реальный ответ Bybit V5 `GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT` (`retCode=0`, серверное время `2026-12-05T14:13:19.453Z`). Парсер сохраняет в типизированной модели:
