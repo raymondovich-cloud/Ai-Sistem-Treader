@@ -473,7 +473,10 @@ def write_history_bundle(
 
 def parse_utc_ms(value: str) -> int:
     normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
-    parsed = datetime.fromisoformat(normalized)
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid ISO-8601 timestamp: {value}") from exc
     if parsed.tzinfo is None:
         raise argparse.ArgumentTypeError("timestamp must include a timezone")
     return int(parsed.astimezone(timezone.utc).timestamp() * 1000)
@@ -521,10 +524,17 @@ def run(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
         instrument = _request(client, "/v5/market/instruments-info", {
             "category": CATEGORY, "symbol": SYMBOL,
         })
+        if instrument.get("category") != CATEGORY:
+            raise ValueError("instrument metadata category mismatch")
         items = instrument.get("list")
-        if not isinstance(items, list) or len(items) != 1:
+        if (
+            not isinstance(items, list) or len(items) != 1
+            or not isinstance(items[0], dict) or items[0].get("symbol") != SYMBOL
+        ):
             raise ValueError("could not retrieve exactly one BTCUSDT instrument")
         funding_interval = int(items[0]["fundingInterval"])
+        if funding_interval <= 0:
+            raise ValueError("instrument funding interval must be positive")
         manifest_path, manifest = write_history_bundle(
             last, mark, funding, args.output_dir,
             start_time_ms=args.start, end_time_ms_exclusive=args.end,
