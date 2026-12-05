@@ -16,7 +16,7 @@ from src.backtesting.partial_fills import Fill
 
 NumericInput = Decimal | str | int | float
 FillSide = Literal["BUY", "SELL"]
-FillReason = Literal["entry", "exit", "stop", "liquidation", "other"]
+FillReason = Literal["entry", "exit", "stop", "liquidation", "liquidation_ioc", "other"]
 CashFlowCategory = Literal["deposit", "withdrawal", "liquidation_fee", "other"]
 
 _ZERO = Decimal("0")
@@ -102,6 +102,15 @@ class FundingSettlementEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class LiquidationSettlementEvent:
+    """Close the entire remaining isolated position at Bankruptcy Price."""
+
+    event_id: str
+    timestamp_ms: int
+    bankruptcy_price: NumericInput
+
+
+@dataclass(frozen=True, slots=True)
 class ExternalCashFlowEvent:
     event_id: str
     timestamp_ms: int
@@ -110,7 +119,8 @@ class ExternalCashFlowEvent:
 
 
 LedgerEvent = (
-    MarkPriceEvent | FillEvent | FundingSettlementEvent | ExternalCashFlowEvent
+    MarkPriceEvent | FillEvent | FundingSettlementEvent
+    | LiquidationSettlementEvent | ExternalCashFlowEvent
 )
 
 
@@ -132,6 +142,9 @@ class LedgerSnapshot:
     maintenance_margin: Decimal
     available_balance: Decimal
     risk_tier_id: int | None
+    isolated_position_margin: Decimal
+    liquidation_bankruptcy_price: Decimal | None
+    liquidated_quantity: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +166,9 @@ def _snapshot(
     signed_quantity: Decimal,
     average_entry_price: Decimal | None,
     mark_price: Decimal | None,
+    isolated_position_margin: Decimal,
+    liquidation_bankruptcy_price: Decimal | None,
+    liquidated_quantity: Decimal,
 ) -> LedgerSnapshot:
     balance = (
         config.initial_balance + realized_pnl - fees_paid
@@ -200,8 +216,11 @@ def _snapshot(
         mark_price=mark_price,
         initial_margin=initial_margin,
         maintenance_margin=maintenance_margin,
-        available_balance=balance - initial_margin,
+        available_balance=balance - max(initial_margin, isolated_position_margin),
         risk_tier_id=risk_tier_id,
+        isolated_position_margin=isolated_position_margin,
+        liquidation_bankruptcy_price=liquidation_bankruptcy_price,
+        liquidated_quantity=liquidated_quantity,
     )
 
 
@@ -239,6 +258,7 @@ def replay_ledger(
     previous_timestamp = -1
     fill_timestamps: set[int] = set()
     funding_timestamps: set[int] = set()
+    liquidation_timestamps: set[int] = set()
 
     for event in rows:
         if not event.event_id or event.event_id in event_ids:
@@ -253,11 +273,24 @@ def replay_ledger(
             fill_timestamps.add(event.timestamp_ms)
         elif isinstance(event, FundingSettlementEvent):
             funding_timestamps.add(event.timestamp_ms)
+        elif isinstance(event, LiquidationSettlementEvent):
+            liquidation_timestamps.add(event.timestamp_ms)
 
     if fill_timestamps & funding_timestamps:
         raise ValueError(
             "fill and funding settlement share a timestamp; event order is ambiguous"
         )
+    if liquidation_timestamps & funding_timestamps:
+        raise ValueError(
+            "liquidation settlement and funding share a timestamp; event order is ambiguous"
+        )
+    for timestamp in liquidation_timestamps & fill_timestamps:
+        if any(
+            event.reason != "liquidation_ioc"
+            for event in rows
+            if isinstance(event, FillEvent) and event.timestamp_ms == timestamp
+        ):
+            raise ValueError("only liquidation IOC fills may precede settlement at the same timestamp")
 
     realized_pnl = _ZERO
     fees_paid = _ZERO
@@ -267,6 +300,9 @@ def replay_ledger(
     average_entry_price: Decimal | None = None
     mark_price: Decimal | None = None
     mark_timestamp_ms: int | None = None
+    isolated_position_margin = _ZERO
+    liquidation_bankruptcy_price: Decimal | None = None
+    liquidated_quantity = _ZERO
     snapshots: list[LedgerSnapshot] = []
 
     for event in rows:
@@ -281,7 +317,9 @@ def replay_ledger(
         elif isinstance(event, FillEvent):
             if event.side not in ("BUY", "SELL"):
                 raise ValueError("fill side must be BUY or SELL")
-            if event.reason not in ("entry", "exit", "stop", "liquidation", "other"):
+            if event.reason not in (
+                "entry", "exit", "stop", "liquidation", "liquidation_ioc", "other"
+            ):
                 raise ValueError("unsupported fill reason")
             if mark_price is None or mark_timestamp_ms != event.timestamp_ms:
                 raise ValueError("fill requires a Mark Price update at the same timestamp")
@@ -310,6 +348,7 @@ def replay_ledger(
             if signed_quantity == _ZERO:
                 signed_quantity = delta
                 average_entry_price = price
+                isolated_position_margin = quantity * price / config.leverage
             elif (signed_quantity > _ZERO) == (delta > _ZERO):
                 assert average_entry_price is not None
                 total = abs(signed_quantity) + quantity
@@ -317,22 +356,35 @@ def replay_ledger(
                     abs(signed_quantity) * average_entry_price + quantity * price
                 ) / total
                 signed_quantity += delta
+                isolated_position_margin += quantity * price / config.leverage
             else:
                 assert average_entry_price is not None
-                closed_quantity = min(abs(signed_quantity), quantity)
+                old_qty = abs(signed_quantity)
+                closed_quantity = min(old_qty, quantity)
                 direction = _ONE if signed_quantity > _ZERO else -_ONE
                 realized_pnl += closed_quantity * (price - average_entry_price) * direction
+                isolated_position_margin *= (old_qty - closed_quantity) / old_qty
                 new_quantity = signed_quantity + delta
                 if new_quantity == _ZERO:
                     signed_quantity = _ZERO
                     average_entry_price = None
+                    isolated_position_margin = _ZERO
                 elif (new_quantity > _ZERO) == (signed_quantity > _ZERO):
                     signed_quantity = new_quantity
                 else:
                     signed_quantity = new_quantity
                     average_entry_price = price
+                    isolated_position_margin = abs(new_quantity) * price / config.leverage
 
             fees_paid += fee
+            wallet_after_fill = (
+                config.initial_balance + realized_pnl - fees_paid
+                + funding_cashflow + external_cashflows
+            )
+            if wallet_after_fill < _ZERO:
+                raise ValueError("ledger wallet balance became negative")
+            if isolated_position_margin > wallet_after_fill:
+                isolated_position_margin = wallet_after_fill
 
         elif isinstance(event, FundingSettlementEvent):
             rate = _decimal(event.funding_rate, "funding_rate")
@@ -341,9 +393,51 @@ def replay_ledger(
             if not config.instrument.min_price <= price <= config.instrument.max_price:
                 raise ValueError("funding Mark Price is outside instrument price filters")
             # Positive funding: longs pay, shorts receive. Negative funding reverses it.
-            funding_cashflow += -signed_quantity * price * rate
+            cashflow = -signed_quantity * price * rate
+            balance_before = (
+                config.initial_balance + realized_pnl - fees_paid
+                + funding_cashflow + external_cashflows
+            )
+            if cashflow < _ZERO and signed_quantity != _ZERO:
+                required_im = _ZERO
+                if average_entry_price is not None:
+                    side = "LONG" if signed_quantity > _ZERO else "SHORT"
+                    required_im = calculate_isolated_margin(
+                        side=side, quantity=abs(signed_quantity),
+                        entry_price=average_entry_price, mark_price=price,
+                        leverage=config.leverage, tiers=config.risk_tiers,
+                        taker_fee_rate=config.taker_fee_rate,
+                    ).initial_margin
+                free_available = max(
+                    _ZERO, balance_before - max(required_im, isolated_position_margin)
+                )
+                margin_debit = max(_ZERO, -cashflow - free_available)
+                if margin_debit > isolated_position_margin:
+                    raise ValueError("funding payment exceeds free balance and isolated position margin")
+                isolated_position_margin -= margin_debit
+            funding_cashflow += cashflow
             mark_price = price
             mark_timestamp_ms = event.timestamp_ms
+
+        elif isinstance(event, LiquidationSettlementEvent):
+            if mark_price is None or mark_timestamp_ms != event.timestamp_ms:
+                raise ValueError("liquidation settlement requires a Mark Price update at the same timestamp")
+            if signed_quantity == _ZERO or average_entry_price is None:
+                raise ValueError("liquidation settlement requires an open position")
+            price = _decimal(event.bankruptcy_price, "bankruptcy_price")
+            _positive(price, "bankruptcy_price")
+            if not config.instrument.min_price <= price <= config.instrument.max_price:
+                raise ValueError("bankruptcy price is outside instrument price filters")
+            if not _is_step_multiple(price, config.instrument.tick_size):
+                raise ValueError("bankruptcy price is not aligned to tickSize")
+            qty = abs(signed_quantity)
+            direction = _ONE if signed_quantity > _ZERO else -_ONE
+            realized_pnl += qty * (price - average_entry_price) * direction
+            liquidated_quantity += qty
+            liquidation_bankruptcy_price = price
+            signed_quantity = _ZERO
+            average_entry_price = None
+            isolated_position_margin = _ZERO
 
         elif isinstance(event, ExternalCashFlowEvent):
             amount = _decimal(event.amount, "cashflow amount")
@@ -354,6 +448,14 @@ def replay_ledger(
             if event.category in ("withdrawal", "liquidation_fee") and amount > _ZERO:
                 raise ValueError(f"{event.category} amount must be non-positive")
             external_cashflows += amount
+            wallet_after_cashflow = (
+                config.initial_balance + realized_pnl - fees_paid
+                + funding_cashflow + external_cashflows
+            )
+            if wallet_after_cashflow < _ZERO:
+                raise ValueError("ledger wallet balance became negative")
+            if amount < _ZERO and wallet_after_cashflow < isolated_position_margin:
+                raise ValueError("withdrawal would consume isolated position margin")
 
         snapshots.append(_snapshot(
             config=config,
@@ -365,6 +467,9 @@ def replay_ledger(
             signed_quantity=signed_quantity,
             average_entry_price=average_entry_price,
             mark_price=mark_price,
+            isolated_position_margin=isolated_position_margin,
+            liquidation_bankruptcy_price=liquidation_bankruptcy_price,
+            liquidated_quantity=liquidated_quantity,
         ))
 
     final = snapshots[-1] if snapshots else _snapshot(
@@ -377,6 +482,9 @@ def replay_ledger(
         signed_quantity=signed_quantity,
         average_entry_price=average_entry_price,
         mark_price=mark_price,
+        isolated_position_margin=isolated_position_margin,
+        liquidation_bankruptcy_price=liquidation_bankruptcy_price,
+        liquidated_quantity=liquidated_quantity,
     )
     return LedgerResult(
         initial_balance=config.initial_balance,
