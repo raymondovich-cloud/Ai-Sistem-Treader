@@ -305,6 +305,14 @@ def replay_ledger(
             for index, event in same_timestamp_fills
         ):
             raise ValueError("entry fills cannot follow liquidation IOC fills at the same timestamp")
+        settlement_index = next(
+            (index for index, event in enumerate(rows)
+             if isinstance(event, LiquidationSettlementEvent)
+             and event.timestamp_ms == timestamp),
+            len(rows),
+        )
+        if any(index > settlement_index for index, _ in same_timestamp_fills):
+            raise ValueError("fills cannot follow liquidation settlement at the same timestamp")
 
     realized_pnl = _ZERO
     fees_paid = _ZERO
