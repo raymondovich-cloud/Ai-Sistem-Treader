@@ -2,7 +2,7 @@ import csv
 
 import pytest
 
-from src.backtesting.engine import BacktestConfig, Bar, FundingEvent, load_csv, run_backtest
+from src.backtesting.engine import (\n    BacktestConfig, Bar, FundingEvent, _estimate_stop_risk_per_unit,\n    _mark_position_equity, _resolve_intrabar_exit, load_csv, run_backtest,\n)
 
 
 def make_bars(closes):
@@ -107,3 +107,75 @@ def test_funding_events_must_be_ordered_and_valid():
         ))
     with pytest.raises(ValueError, match="positive mark price"):
         BacktestConfig(funding_events=(FundingEvent(1000, 0.001, 0.0),))
+
+
+
+@pytest.mark.parametrize(
+    ("side", "open_price", "high", "low", "stop", "target", "expected"),
+    [
+        (1, 95, 98, 94, 97, 110, (95, "stop_gap")),
+        (1, 112, 114, 111, 97, 110, (112, "target_gap")),
+        (1, 100, 111, 96, 97, 110, (97, "stop")),
+        (1, 100, 111, 96, 97, 110, (97, "stop")),
+        (-1, 105, 106, 102, 103, 90, (105, "stop_gap")),
+        (-1, 88, 90, 86, 103, 90, (88, "target_gap")),
+        (-1, 100, 104, 89, 103, 90, (103, "stop")),
+    ],
+)
+def test_intrabar_exit_resolution_is_conservative(
+    side, open_price, high, low, stop, target, expected
+):
+    assert _resolve_intrabar_exit(
+        side, open_price, high, low, stop, target
+    ) == expected
+
+
+def test_intrabar_exit_returns_none_when_no_barrier_is_touched():
+    assert _resolve_intrabar_exit(1, 100, 105, 98, 95, 110) is None
+    assert _resolve_intrabar_exit(-1, 100, 102, 96, 105, 90) is None
+
+
+def test_stop_risk_sizing_does_not_double_count_slippage():
+    stop_fill, risk_per_unit = _estimate_stop_risk_per_unit(
+        entry_price=100.0,
+        stop_price=90.0,
+        side=1,
+        fee_rate=0.001,
+        slippage_rate=0.01,
+    )
+    assert stop_fill == pytest.approx(89.1)
+    assert risk_per_unit == pytest.approx(10.0 + 0.9 + 0.1 + 0.0891)
+
+
+def test_drawdown_marking_uses_favorable_peak_and_adverse_extreme():
+    cfg = BacktestConfig(
+        fast_ema=3, slow_ema=5, atr_period=3,
+        fee_rate=0.001, slippage_rate=0.0,
+    )
+    position = {
+        "side": 1,
+        "quantity": 1.0,
+        "entry_price": 100.0,
+        "entry_time_ms": 0,
+        "entry_fee": 0.1,
+    }
+    bar = Bar(
+        timestamp_ms=900_000, symbol="BTCUSDT",
+        open=100.0, high=110.0, low=95.0, close=105.0,
+    )
+    favorable = _mark_position_equity(1_000.0, position, bar, cfg, favorable=True)
+    adverse = _mark_position_equity(1_000.0, position, bar, cfg, favorable=False)
+    assert favorable == pytest.approx(1_000.0 + 10.0 - 0.1 - 0.11)
+    assert adverse == pytest.approx(1_000.0 - 5.0 - 0.1 - 0.095)
+
+
+def test_short_stop_risk_uses_adverse_buy_fill():
+    stop_fill, risk_per_unit = _estimate_stop_risk_per_unit(
+        entry_price=100.0,
+        stop_price=110.0,
+        side=-1,
+        fee_rate=0.001,
+        slippage_rate=0.01,
+    )
+    assert stop_fill == pytest.approx(111.1)
+    assert risk_per_unit == pytest.approx(11.1 + 0.1 + 0.1111)
