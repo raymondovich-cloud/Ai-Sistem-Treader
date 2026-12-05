@@ -1,0 +1,88 @@
+name: Bybit BTCUSDT historical data bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: Inclusive UTC start (ISO-8601, aligned to 15m and 1h)
+        required: true
+        default: "2026-09-06T14:00:00Z"
+        type: string
+      end:
+        description: Exclusive UTC end (ISO-8601, aligned to 15m and 1h; closed candles only)
+        required: true
+        default: "2026-12-05T14:00:00Z"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Download and validate Bybit V5 history
+        env:
+          HISTORY_START: ${{ inputs.start }}
+          HISTORY_END: ${{ inputs.end }}
+        run: |
+          set -euo pipefail
+          python -m src.market_data.bybit_history_bundle \
+            --start "$HISTORY_START" \
+            --end "$HISTORY_END" \
+            --output-dir data/bybit_history
+
+      - name: Write verification summary
+        if: always()
+        env:
+          HISTORY_START: ${{ inputs.start }}
+          HISTORY_END: ${{ inputs.end }}
+        run: |
+          {
+            echo "## Bybit BTCUSDT historical bundle"
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Range: [$HISTORY_START, $HISTORY_END)"
+            echo "- Sources: Bybit V5 public endpoints only"
+            echo "- Last Price: 15m + 1h OHLCV"
+            echo "- Mark Price: 15m + 1h OHLC"
+            echo "- Funding Rate: settlement events"
+            echo "- No API keys, private endpoints, or order placement."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f data/bybit_history/BTCUSDT_history_bundle.manifest.json ]; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("data/bybit_history/BTCUSDT_history_bundle.manifest.json").read_text())
+          print("| Series | Rows |")
+          print("|---|---:|")
+          for interval, item in manifest["price_series"].items():
+              print(f"| Last Price {interval} | {item['last_price_rows']} |")
+              print(f"| Mark Price {interval} | {item['mark_price_rows']} |")
+          print(f"| Funding events | {manifest['funding']['rows']} |")
+          PY
+          fi
+
+      - name: Upload complete bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bybit-btcusdt-last-mark-funding-bundle
+          path: data/bybit_history/
+          if-no-files-found: warn
+          retention-days: 14
