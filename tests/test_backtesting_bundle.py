@@ -49,14 +49,22 @@ def test_bundle_runner_processes_exact_six_datasets(monkeypatch, tmp_path):
             return bundle
 
     monkeypatch.setattr(bundle_cli.httpx, "get", lambda *args, **kwargs: FakeResponse())
+    funding_calls = []
+    monkeypatch.setattr(
+        bundle_cli,
+        "fetch_historical_funding_events",
+        lambda symbol, start, end: funding_calls.append((symbol, start, end)) or (),
+    )
     args = type("Args", (), {
         "share_url": "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/share/00000000-0000-4000-8000-000000000000",
         "equity": 10_000.0, "risk": 0.005, "leverage": 3.0,
-        "fee": 0.00055, "slippage": 0.0002, "funding_8h": 0.0,
+        "fee": 0.00055, "slippage": 0.0002,
     })()
     report = bundle_cli.run_bundle(args)
     assert len(report["results"]) == 6
     assert set(report["results"]) == {f"{symbol}_{interval}" for symbol, interval in pairs}
+    assert len(funding_calls) == 6
+    assert {symbol for symbol, _, _ in funding_calls} == {"BTCUSDT", "ETHUSDT", "SOLUSDT"}
 
 
 def test_bundle_rejects_nonzero_quality_counters(monkeypatch):
