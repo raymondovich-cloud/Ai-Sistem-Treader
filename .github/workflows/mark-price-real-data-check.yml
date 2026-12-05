@@ -1,0 +1,77 @@
+name: Real Bybit Mark Price history check
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: Inclusive UTC start (ISO-8601, aligned to 15m and 1h)
+        required: true
+        default: "2026-11-01T00:00:00Z"
+        type: string
+      end:
+        description: Exclusive UTC end (ISO-8601, aligned to 15m and 1h; closed candles only)
+        required: true
+        default: "2026-12-01T00:00:00Z"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download-mark-price:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Download real Bybit Mark Price history
+        env:
+          MARK_PRICE_START: ${{ inputs.start }}
+          MARK_PRICE_END: ${{ inputs.end }}
+        run: |
+          set -euo pipefail
+          python -m src.market_data.mark_price_cli \
+            --start "$MARK_PRICE_START" \
+            --end "$MARK_PRICE_END" \
+            --interval 15m \
+            --output-dir data/mark_price/15m
+          python -m src.market_data.mark_price_cli \
+            --start "$MARK_PRICE_START" \
+            --end "$MARK_PRICE_END" \
+            --interval 1h \
+            --output-dir data/mark_price/1h
+
+      - name: Write verification summary
+        if: always()
+        run: |
+          {
+            echo "## Bybit Mark Price real-data check"
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Requested range: ${{ inputs.start }} to ${{ inputs.end }} (end exclusive)"
+            echo "- Source: public Bybit V5 /v5/market/mark-price-kline"
+            echo "- Symbols: BTCUSDT"
+            echo "- Intervals: 15m and 1h"
+            echo "- No API keys or private endpoints are used."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Mark Price datasets and manifests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bybit-btcusdt-mark-price-history
+          path: data/mark_price/
+          if-no-files-found: warn
+          retention-days: 14
