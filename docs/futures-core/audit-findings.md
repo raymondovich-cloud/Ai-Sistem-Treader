@@ -509,3 +509,13 @@ A liquidation touch is a halt/observation, not a closing fill. The open
 position remains in the returned ledger snapshot. Stage 8 remains in progress
 until protective exits, full event-ordering regression, real-data bundle
 validation, and the complete CI suite are addressed.
+
+
+**Initial Stage 8 CI findings:** the first full workflow reported 459 passed
+and two failures in new test fixtures. One funding test supplied a Mark Price
+close above its declared high (invalid OHLC); the other placed its funding
+event in the preceding, non-liquidation candle. Both were fixture defects:
+the valid high/close relationship and funding timestamp were corrected. No
+production formula or execution rule was changed in response. The corrected
+fixtures must pass both Python workflows before this integration slice is
+accepted.

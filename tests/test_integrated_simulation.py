@@ -174,7 +174,7 @@ def test_explicit_funding_event_is_posted_to_integrated_ledger():
     )
     result = run_integrated_entry_simulation(
         intent=intent(),
-        market_bars=(market_bar(INTERVAL, mark_close="50200"),),
+        market_bars=(market_bar(INTERVAL, mark_high="50300", mark_close="50200"),),
         config=config(),
         funding_events=(event,),
     )
@@ -187,7 +187,7 @@ def test_explicit_funding_event_is_posted_to_integrated_ledger():
 
 def test_fails_closed_when_funding_and_liquidation_share_one_candle():
     event = FundingSettlementEvent(
-        "funding-1", INTERVAL + 120_000, D("0.001"), D("50100")
+        "funding-1", 2 * INTERVAL + 120_000, D("0.001"), D("50100")
     )
     with pytest.raises(ValueError, match="event order is ambiguous"):
         run_integrated_entry_simulation(
