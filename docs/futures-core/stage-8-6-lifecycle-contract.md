@@ -1,6 +1,6 @@
 # Stage 8.6 — Unified Simulation Lifecycle Contract
 
-**Status:** Contract baseline for implementation; no unified runner exists yet.  
+**Status:** Contract baseline established; shared adjusted liquidation-price helper implemented and CI-tested; unified runner not yet implemented.  
 **Date:** 2026-12-05  
 **Scope:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way mode.  
 **Parent baseline:** `main` after documentation reconciliation PR #2.
@@ -36,10 +36,11 @@ These runners each own a separate loop and replay boundary. Simply calling the e
 
 There is a material integration seam to close before orchestration:
 
-- The liquidation execution primitive calculates its adjusted liquidation threshold from actual allocated isolated position margin, including any funding-driven reduction to that margin.
-- The entry/protective contours calculate a theoretical isolated liquidation estimate through a different function.
+- The liquidation execution primitive originally calculated its adjusted liquidation threshold from actual allocated isolated position margin, while the entry/protective contours used a different theoretical isolated liquidation estimate.
+- Stage 8.6 increment 1 now exposes `calculate_adjusted_isolated_liquidation_price` in `src/backtesting/liquidation_execution.py`. Liquidation execution and protective-exit arbitration both use this helper, so funding-driven reductions to allocated margin are reflected consistently in those paths.
+- The entry-only `run_integrated_entry_simulation` still returns the distinct Stage 4 theoretical estimate; it is not the new unified runner and must not be used as the arbitration threshold in Stage 8.6.
 
-Stage 8.6 must expose/reuse one pure adjusted-liquidation-price calculation for both arbitration and liquidation execution. It must use the current ledger position quantity, average entry price, allocated isolated margin, adverse Mark Price extreme, and verified Risk Limit tiers. Do not copy the private `_adjusted_lp` formula into another module. Add hand-calculated LONG/SHORT and tier-boundary tests for the shared helper. The existing Stage 4 theoretical estimate remains a distinct documented calculation; do not silently redefine it.
+The shared helper has hand-calculated LONG/SHORT, Risk Limit tier selection, funding-margin and invalid-input tests. Both Python GitHub Actions workflows passed with 522 tests each on PR code head `d4117db3d0ae7efb29cb39803b0fdc430051311d`. The unified runner must use this helper and must not duplicate its formula. The Stage 4 theoretical estimate remains a distinct documented calculation; do not silently redefine it.
 
 ## 3. Proposed public runner contract
 
@@ -161,7 +162,7 @@ The real-history fixture is a 61-candle sample from the user-provided seven-day 
 
 Implement in small reviewable increments:
 
-1. Extract and test the shared adjusted isolated liquidation-price helper; route arbitration and liquidation execution through the same calculation.
+1. **Complete in this PR:** extract and test the shared adjusted isolated liquidation-price helper; route protective-exit arbitration and liquidation execution through the same calculation. Both Python workflows passed with 522 tests each.
 2. Implement the unified lifecycle state/result contract and event loop using existing primitives; do not duplicate calculations.
 3. Add synthetic LONG/SHORT lifecycle tests and failure/ambiguity tests.
 4. Extend Stage 8.5 real-history scenarios to the unified runner.
