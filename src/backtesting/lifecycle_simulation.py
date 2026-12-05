@@ -1,0 +1,543 @@
+"""Unified Decimal lifecycle simulation for BTCUSDT linear perpetuals.
+
+The runner composes existing entry, protective-exit, liquidation and ledger
+primitives under one candle loop. It is an offline OHLC model, not an exchange
+matching-engine replica.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal, Mapping, Sequence
+
+from src.backtesting.integrated_simulation import EntryIntent
+from src.backtesting.intrabar_arbitration import (
+    IntrabarArbitrationPolicy,
+    IntrabarArbitrationResult,
+    arbitrate_intrabar_events,
+)
+from src.backtesting.ledger import (
+    FundingSettlementEvent,
+    LedgerConfig,
+    LedgerEvent,
+    LedgerResult,
+    LiquidationSettlementEvent,
+    MarkPriceEvent,
+    fill_event_from_partial_fill,
+    replay_ledger,
+)
+from src.backtesting.liquidation_execution import (
+    LiquidationExecutionConfig,
+    LiquidationExecutionResult,
+    calculate_adjusted_isolated_liquidation_price,
+    simulate_liquidation_execution,
+)
+from src.backtesting.partial_fills import (
+    ExecutionMarketBar,
+    Fill,
+    PartialFillConfig,
+    simulate_partial_fills,
+)
+from src.backtesting.protective_exits import (
+    ExitReason,
+    ProtectiveExitConfig,
+    ProtectiveExitState,
+    TriggerSource,
+    simulate_protective_exit_candle,
+)
+
+PositionSide = Literal["LONG", "SHORT"]
+LifecycleStatus = Literal["unfilled", "expired", "open_at_end", "closed", "liquidated"]
+EntryOrderStatus = Literal["pending", "filled", "cancelled", "expired"]
+LifecycleState = Literal[
+    "ENTRY_PENDING", "POSITION_OPEN", "PROTECTIVE_EXIT_PENDING",
+    "LIQUIDATION_REDUCTION", "OPEN_AT_END", "UNFILLED", "EXPIRED",
+    "CLOSED", "LIQUIDATED",
+]
+Resolution = Literal["coarse_ohlc", "one_minute"]
+_ZERO = Decimal("0")
+
+
+@dataclass(frozen=True, slots=True)
+class LifecycleTransition:
+    timestamp_ms: int
+    from_state: LifecycleState
+    to_state: LifecycleState
+    cause: str
+
+
+@dataclass(frozen=True, slots=True)
+class UnifiedLifecycleResult:
+    status: LifecycleStatus
+    entry_order_status: EntryOrderStatus
+    side: PositionSide
+    requested_entry_quantity: Decimal
+    normalized_entry_quantity: Decimal
+    filled_entry_quantity: Decimal
+    unfilled_entry_quantity: Decimal
+    entry_fills: tuple[Fill, ...]
+    protective_reason: ExitReason | None
+    protective_fills: tuple[Fill, ...]
+    protective_state: ProtectiveExitState
+    liquidation_results: tuple[LiquidationExecutionResult, ...]
+    funding_event_ids: tuple[str, ...]
+    arbitration_results: tuple[IntrabarArbitrationResult, ...]
+    resolution: Resolution
+    final_position_quantity: Decimal
+    ledger: LedgerResult
+    transitions: tuple[LifecycleTransition, ...]
+
+
+def _validate_market_series(
+    intent: EntryIntent,
+    market_bars: Sequence[ExecutionMarketBar],
+    interval_ms: int,
+) -> tuple[ExecutionMarketBar, ...]:
+    if not isinstance(interval_ms, int) or interval_ms <= 0:
+        raise ValueError("interval_ms must be a positive integer")
+    rows = tuple(market_bars)
+    if not rows:
+        raise ValueError("at least one paired execution/Mark Price candle is required")
+    if intent.signal_candle_open_ms % interval_ms:
+        raise ValueError("signal candle timestamp is not interval-aligned")
+    expected = intent.signal_candle_open_ms + interval_ms
+    for row in rows:
+        if not isinstance(row, ExecutionMarketBar):
+            raise ValueError("market_bars must contain ExecutionMarketBar values")
+        if row.last_price.timestamp_ms != expected:
+            raise ValueError("market candles must be continuous from the next candle")
+        if expected % interval_ms:
+            raise ValueError("market candle timestamp is not interval-aligned")
+        expected += interval_ms
+    return rows
+
+
+def _validate_funding(
+    funding_events: Sequence[FundingSettlementEvent],
+    *,
+    first_open_ms: int,
+    final_close_ms: int,
+) -> tuple[FundingSettlementEvent, ...]:
+    rows = tuple(funding_events)
+    previous = -1
+    identifiers: set[str] = set()
+    for event in rows:
+        if not isinstance(event, FundingSettlementEvent):
+            raise ValueError("funding_events must contain FundingSettlementEvent values")
+        if not event.event_id or event.event_id in identifiers:
+            raise ValueError("funding event IDs must be non-empty and unique")
+        if not isinstance(event.timestamp_ms, int) or event.timestamp_ms <= previous:
+            raise ValueError("funding events must be strictly ordered by timestamp")
+        if not first_open_ms < event.timestamp_ms <= final_close_ms:
+            raise ValueError("funding settlement timestamp is outside the market range")
+        identifiers.add(event.event_id)
+        previous = event.timestamp_ms
+    return rows
+
+
+def _assert_ledger_invariants(ledger: LedgerResult) -> None:
+    if len(ledger.event_ids) != len(set(ledger.event_ids)):
+        raise ValueError("ledger event IDs are not unique")
+    for snapshot in ledger.snapshots:
+        if snapshot.equity != snapshot.balance + snapshot.unrealized_pnl:
+            raise ValueError("ledger invariant failed: equity != balance + unrealized PnL")
+        expected_balance = (
+            ledger.initial_balance + snapshot.realized_pnl - snapshot.fees_paid
+            + snapshot.funding_cashflow + snapshot.external_cashflows
+        )
+        if snapshot.balance != expected_balance:
+            raise ValueError("ledger invariant failed: balance postings do not reconcile")
+        if snapshot.isolated_position_margin < _ZERO:
+            raise ValueError("ledger invariant failed: isolated margin is negative")
+        if snapshot.signed_position_quantity == _ZERO:
+            if snapshot.average_entry_price is not None or snapshot.position_side is not None:
+                raise ValueError("ledger invariant failed: flat position retains entry state")
+        elif (
+            snapshot.average_entry_price is None
+            or snapshot.average_entry_price <= _ZERO
+            or snapshot.position_side
+            != ("LONG" if snapshot.signed_position_quantity > _ZERO else "SHORT")
+        ):
+            raise ValueError("ledger invariant failed: position side/entry state mismatch")
+
+
+def _funding_in_bucket(
+    funding: Sequence[FundingSettlementEvent],
+    start_ms: int,
+    end_ms: int,
+) -> tuple[FundingSettlementEvent, ...]:
+    return tuple(item for item in funding if start_ms < item.timestamp_ms <= end_ms)
+
+
+def _selected_protective_config(
+    protective: ProtectiveExitConfig,
+    reason: ExitReason,
+) -> ProtectiveExitConfig:
+    if reason == "stop_loss":
+        return ProtectiveExitConfig(
+            stop_loss_price=protective.stop_loss_price,
+            stop_loss_source=protective.stop_loss_source,
+        )
+    return ProtectiveExitConfig(
+        take_profit_price=protective.take_profit_price,
+        take_profit_source=protective.take_profit_source,
+    )
+
+
+def run_unified_lifecycle_simulation(
+    *,
+    intent: EntryIntent,
+    market_bars: Sequence[ExecutionMarketBar],
+    interval_ms: int,
+    ledger_config: LedgerConfig,
+    partial_fill: PartialFillConfig,
+    protective: ProtectiveExitConfig,
+    liquidation: LiquidationExecutionConfig,
+    arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
+    funding_events: Sequence[FundingSettlementEvent] = (),
+    one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
+) -> UnifiedLifecycleResult:
+    """Run one entry-to-terminal-state lifecycle with a single ordered ledger.
+
+    Signal candle N may only fill from N+1. Mark Price drives risk checks;
+    Last Price drives simulated fills and volume. If supplied, complete 1m
+    refinements are validated against every parent candle before being used.
+    """
+    parents = _validate_market_series(intent, market_bars, interval_ms)
+    if partial_fill.fee_rate != ledger_config.taker_fee_rate:
+        raise ValueError("entry/protective fee_rate must match ledger taker_fee_rate")
+
+    if one_minute_bars_by_timestamp is not None:
+        expected_keys = {row.last_price.timestamp_ms for row in parents}
+        if set(one_minute_bars_by_timestamp) != expected_keys:
+            raise ValueError("1m mapping must cover every parent candle exactly")
+        flattened: list[ExecutionMarketBar] = []
+        for parent in parents:
+            # The arbitrator owns the exact OHLCV aggregation validation.
+            arbitrate_intrabar_events(
+                side=intent.side,
+                market_bar=parent,
+                protective=None,
+                liquidation_price=None,
+                interval_ms=interval_ms,
+                policy=arbitration_policy,
+                one_minute_bars=one_minute_bars_by_timestamp[parent.last_price.timestamp_ms],
+            )
+            flattened.extend(one_minute_bars_by_timestamp[parent.last_price.timestamp_ms])
+        rows = tuple(flattened)
+        candle_interval_ms = 60_000
+        resolution: Resolution = "one_minute"
+    else:
+        rows = parents
+        candle_interval_ms = interval_ms
+        resolution = "one_minute" if interval_ms == 60_000 else "coarse_ohlc"
+
+    first_open = parents[0].last_price.timestamp_ms
+    final_close = parents[-1].last_price.timestamp_ms + interval_ms
+    funding = _validate_funding(
+        funding_events, first_open_ms=first_open, final_close_ms=final_close
+    )
+
+    events: list[LedgerEvent] = []
+    ledger = replay_ledger(ledger_config, events)
+    entry_fills: list[Fill] = []
+    protective_fills: list[Fill] = []
+    liquidation_results: list[LiquidationExecutionResult] = []
+    arbitration_results: list[IntrabarArbitrationResult] = []
+    processed_funding: list[str] = []
+    processed_funding_ids: set[str] = set()
+    transitions: list[LifecycleTransition] = []
+    lifecycle_state: LifecycleState = "ENTRY_PENDING"
+    protective_state = ProtectiveExitState()
+    protective_reason: ExitReason | None = None
+    protective_disabled = False
+    entry_remaining = intent.quantity
+    normalized_quantity: Decimal | None = None
+    entry_candles_used = 0
+    entry_cancelled = False
+    entry_expired = False
+    terminal_status: LifecycleStatus | None = None
+
+    def transition(timestamp_ms: int, new_state: LifecycleState, cause: str) -> None:
+        nonlocal lifecycle_state
+        if new_state == lifecycle_state:
+            return
+        transitions.append(LifecycleTransition(
+            timestamp_ms, lifecycle_state, new_state, cause
+        ))
+        lifecycle_state = new_state
+
+    def refresh_ledger() -> LedgerResult:
+        result = replay_ledger(ledger_config, events)
+        _assert_ledger_invariants(result)
+        return result
+
+    for row in rows:
+        timestamp = row.last_price.timestamp_ms
+        candle_end = timestamp + candle_interval_ms
+        events.append(MarkPriceEvent(
+            event_id=f"lifecycle-mark-open-{timestamp}",
+            timestamp_ms=timestamp,
+            mark_price=row.mark_price.open,
+        ))
+
+        # Entry slices are attempted only while the entry order remains active.
+        if (
+            entry_remaining > _ZERO
+            and not entry_cancelled
+            and not entry_expired
+            and not protective_state.active
+            and terminal_status is None
+        ):
+            max_attempts = partial_fill.max_candles if partial_fill.policy == "carry" else 1
+            if entry_candles_used >= max_attempts:
+                entry_expired = True
+            else:
+                instrument = ledger_config.instrument
+                if (
+                    entry_remaining < instrument.min_order_qty
+                    or entry_remaining * row.last_price.open < instrument.min_notional_value
+                ):
+                    entry_cancelled = True
+                else:
+                    fill_result = simulate_partial_fills(
+                        order_quantity=entry_remaining,
+                        order_side="BUY" if intent.side == "LONG" else "SELL",
+                        order_kind="entry",
+                        signal_candle_open_ms=timestamp - candle_interval_ms,
+                        interval_ms=candle_interval_ms,
+                        market_bars=(row,),
+                        instrument=instrument,
+                        config=partial_fill,
+                    )
+                    entry_candles_used += 1
+                    if normalized_quantity is None:
+                        normalized_quantity = fill_result.normalized_quantity
+                    entry_remaining = fill_result.remaining_quantity
+                    for index, fill in enumerate(fill_result.fills, start=1):
+                        entry_fills.append(fill)
+                        events.append(fill_event_from_partial_fill(
+                            fill,
+                            event_id=f"lifecycle-entry-{timestamp}-{entry_candles_used}-{index}",
+                            reason="entry",
+                        ))
+                    if entry_remaining == _ZERO:
+                        entry_cancelled = False
+                    elif partial_fill.policy == "cancel" or fill_result.status == "cancelled":
+                        entry_cancelled = True
+                    elif entry_candles_used >= max_attempts:
+                        entry_expired = True
+
+        ledger = refresh_ledger()
+        snapshot = ledger.final
+        if snapshot.signed_position_quantity != _ZERO and lifecycle_state == "ENTRY_PENDING":
+            transition(timestamp, "POSITION_OPEN", "first_entry_fill")
+
+        if snapshot.signed_position_quantity != _ZERO:
+            if snapshot.position_side != intent.side:
+                raise ValueError("lifecycle invariant failed: position side changed")
+            quantity = abs(snapshot.signed_position_quantity)
+            if snapshot.average_entry_price is None:
+                raise ValueError("open position is missing average entry price")
+            adverse_mark = (
+                row.mark_price.low if intent.side == "LONG" else row.mark_price.high
+            )
+            adjusted = calculate_adjusted_isolated_liquidation_price(
+                side=intent.side,
+                quantity=quantity,
+                entry_price=snapshot.average_entry_price,
+                allocated_margin=snapshot.isolated_position_margin,
+                mark_price=adverse_mark,
+                tiers=ledger_config.risk_tiers,
+            )
+            arbitration = arbitrate_intrabar_events(
+                side=intent.side,
+                market_bar=row,
+                protective=(
+                    None if protective_disabled or protective_state.active else protective
+                ),
+                liquidation_price=adjusted.liquidation_price,
+                interval_ms=candle_interval_ms,
+                policy=arbitration_policy,
+            )
+            arbitration_results.append(arbitration)
+
+            if arbitration.winner == "liquidation":
+                if _funding_in_bucket(funding, timestamp, candle_end):
+                    raise ValueError(
+                        "funding settlement and intrabar liquidation share a candle; event order is ambiguous"
+                    )
+                entry_cancelled = entry_remaining > _ZERO
+                transition(timestamp, "LIQUIDATION_REDUCTION", "mark_price_liquidation_trigger")
+                liquidation_result = simulate_liquidation_execution(
+                    side=intent.side,
+                    market_bar=row,
+                    ledger_config=ledger_config,
+                    prior_events=events,
+                    execution_config=liquidation,
+                )
+                liquidation_results.append(liquidation_result)
+                events.append(MarkPriceEvent(
+                    event_id=f"liquidation-mark-{timestamp}",
+                    timestamp_ms=timestamp,
+                    mark_price=adverse_mark,
+                ))
+                for fill in liquidation_result.fills:
+                    events.append(fill_event_from_partial_fill(
+                        fill,
+                        event_id=f"liquidation-ioc-{timestamp}",
+                        reason="liquidation_ioc",
+                    ))
+                if liquidation_result.status == "liquidated":
+                    if liquidation_result.bankruptcy_price is None:
+                        raise ValueError("liquidation takeover is missing Bankruptcy Price")
+                    events.append(LiquidationSettlementEvent(
+                        event_id=f"liquidation-takeover-{timestamp}",
+                        timestamp_ms=timestamp,
+                        bankruptcy_price=liquidation_result.bankruptcy_price,
+                    ))
+                    terminal_status = "liquidated"
+                    transition(timestamp, "LIQUIDATED", "bankruptcy_price_takeover")
+                elif liquidation_result.remaining_quantity == _ZERO:
+                    terminal_status = "closed"
+                    transition(timestamp, "CLOSED", "liquidation_ioc_closed_position")
+                else:
+                    transition(timestamp, "POSITION_OPEN", "liquidation_ioc_restored_threshold")
+                events.append(MarkPriceEvent(
+                    event_id=f"lifecycle-mark-close-{candle_end}",
+                    timestamp_ms=candle_end,
+                    mark_price=row.mark_price.close,
+                ))
+                ledger = refresh_ledger()
+                if terminal_status is not None:
+                    break
+                # A liquidation-winning candle cannot also execute SL/TP or funding.
+                continue
+
+            protective_triggered = arbitration.winner in ("stop_loss", "take_profit")
+            if protective_triggered:
+                entry_cancelled = entry_remaining > _ZERO
+                protective_reason = arbitration.winner
+                transition(timestamp, "PROTECTIVE_EXIT_PENDING", arbitration.winner)
+
+            if protective_state.active or protective_triggered:
+                if protective_triggered and _funding_in_bucket(funding, timestamp, candle_end):
+                    raise ValueError(
+                        "funding settlement and intrabar protective exit share a candle; event order is ambiguous"
+                    )
+                selected = (
+                    _selected_protective_config(protective, protective_reason)
+                    if protective_triggered and protective_reason is not None
+                    else protective
+                )
+                exit_result = simulate_protective_exit_candle(
+                    side=intent.side,
+                    open_position_quantity=quantity,
+                    market_bar=row,
+                    protective=selected,
+                    partial_fill=partial_fill,
+                    instrument=ledger_config.instrument,
+                    state=protective_state,
+                )
+                if exit_result.fills and _funding_in_bucket(funding, timestamp, candle_end):
+                    raise ValueError(
+                        "funding settlement and protective fill share a candle; event order is ambiguous"
+                    )
+                for index, fill in enumerate(exit_result.fills, start=1):
+                    protective_fills.append(fill)
+                    events.append(fill_event_from_partial_fill(
+                        fill,
+                        event_id=f"lifecycle-protective-{timestamp}-{index}",
+                        reason="stop" if exit_result.reason == "stop_loss" else "exit",
+                    ))
+                protective_state = exit_result.state
+                if exit_result.status in ("cancelled", "expired"):
+                    protective_disabled = True
+                events.append(MarkPriceEvent(
+                    event_id=f"lifecycle-mark-close-{candle_end}",
+                    timestamp_ms=candle_end,
+                    mark_price=row.mark_price.close,
+                ))
+                ledger = refresh_ledger()
+                if ledger.final.signed_position_quantity == _ZERO:
+                    terminal_status = "closed"
+                    transition(timestamp, "CLOSED", "protective_exit_filled")
+                    break
+                if protective_disabled:
+                    # The protective order has ended; continue risk monitoring only.
+                    transition(candle_end, "POSITION_OPEN", "protective_order_ended_with_residual_position")
+                continue
+
+        # No unresolved trigger: apply settlements in their candle bucket once.
+        if ledger.final.signed_position_quantity != _ZERO:
+            for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
+                if funding_event.event_id in processed_funding_ids:
+                    raise ValueError("funding event would be processed more than once")
+                if any(
+                    isinstance(existing, (MarkPriceEvent,))
+                    and existing.timestamp_ms == funding_event.timestamp_ms
+                    for existing in events
+                ):
+                    # A candle boundary is already represented by the prior close;
+                    # a same-timestamp fill/funding ambiguity is checked by replay.
+                    pass
+                events.append(funding_event)
+                processed_funding.append(funding_event.event_id)
+                processed_funding_ids.add(funding_event.event_id)
+
+        events.append(MarkPriceEvent(
+            event_id=f"lifecycle-mark-close-{candle_end}",
+            timestamp_ms=candle_end,
+            mark_price=row.mark_price.close,
+        ))
+        ledger = refresh_ledger()
+
+    if terminal_status is None:
+        if ledger.final.signed_position_quantity != _ZERO:
+            terminal_status = "open_at_end"
+            transition(final_close, "OPEN_AT_END", "market_data_exhausted_with_open_position")
+        elif sum((fill.quantity for fill in entry_fills), _ZERO) == _ZERO:
+            if entry_cancelled:
+                terminal_status = "unfilled"
+                transition(final_close, "UNFILLED", "entry_order_cancelled_without_fill")
+            else:
+                terminal_status = "expired"
+                transition(final_close, "EXPIRED", "market_data_exhausted_without_entry_fill")
+        else:
+            terminal_status = "closed"
+            transition(final_close, "CLOSED", "position_flat_at_end")
+
+    if entry_remaining == _ZERO:
+        entry_order_status: EntryOrderStatus = "filled"
+    elif entry_cancelled:
+        entry_order_status = "cancelled"
+    elif entry_expired or terminal_status in ("open_at_end", "expired"):
+        entry_order_status = "expired"
+    else:
+        entry_order_status = "pending"
+
+    normalized = normalized_quantity or _ZERO
+    filled_entry = sum((fill.quantity for fill in entry_fills), _ZERO)
+    if filled_entry + entry_remaining != normalized and normalized > _ZERO:
+        raise ValueError("entry quantity invariant failed: filled + unfilled != normalized")
+    ledger = refresh_ledger()
+    return UnifiedLifecycleResult(
+        status=terminal_status,
+        entry_order_status=entry_order_status,
+        side=intent.side,
+        requested_entry_quantity=intent.quantity,
+        normalized_entry_quantity=normalized,
+        filled_entry_quantity=filled_entry,
+        unfilled_entry_quantity=entry_remaining,
+        entry_fills=tuple(entry_fills),
+        protective_reason=protective_reason,
+        protective_fills=tuple(protective_fills),
+        protective_state=protective_state,
+        liquidation_results=tuple(liquidation_results),
+        funding_event_ids=tuple(processed_funding),
+        arbitration_results=tuple(arbitration_results),
+        resolution=resolution,
+        final_position_quantity=ledger.final.signed_position_quantity,
+        ledger=ledger,
+        transitions=tuple(transitions),
+    )
