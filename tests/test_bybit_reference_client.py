@@ -88,3 +88,16 @@ async def test_download_bybit_validates_interval_boundaries():
             "BTCUSDT", "15m", 1, 900000,
             client=FakeAsyncClient([]),
         )
+
+@pytest.mark.asyncio
+async def test_download_bybit_uses_hourly_interval_code_60():
+    fake = FakeAsyncClient([response([row(3_600_000)])])
+    candles = await download_bybit_history(
+        "ETHUSDT", "1h", 3_600_000, 7_200_000,
+        client=fake, request_interval_seconds=0,
+    )
+    assert [c.open_time_ms for c in candles] == [3_600_000]
+    assert fake.calls[0][1] == {
+        "category": "linear", "symbol": "ETHUSDT", "interval": "60",
+        "start": 3_600_000, "end": 7_199_999, "limit": 1000,
+    }
