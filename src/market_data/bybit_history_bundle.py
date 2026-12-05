@@ -87,7 +87,7 @@ class FundingQuality:
         return not any((
             self.duplicate_times_ms, self.conflicting_duplicate_times_ms,
             self.out_of_range_times_ms, self.invalid_times_ms,
-            self.missing_expected_events,
+            self.missing_expected_events, self.irregular_intervals,
         ))
 
 
@@ -166,8 +166,10 @@ def fetch_last_price_klines(
                 base_volume=base_volume, quote_volume=quote_volume,
             )
             previous = rows.get(timestamp)
-            if previous is not None and previous != candle:
-                raise ValueError(f"conflicting duplicate Last Price candle at {timestamp}")
+            if previous is not None:
+                if previous != candle:
+                    raise ValueError(f"conflicting duplicate Last Price candle at {timestamp}")
+                raise ValueError(f"duplicate Last Price candle at {timestamp}")
             rows[timestamp] = candle
             page_times.append(timestamp)
 
@@ -239,8 +241,10 @@ def fetch_funding_history(
     by_time: dict[int, FundingRateEvent] = {}
     for event in events:
         previous = by_time.get(event.timestamp_ms)
-        if previous is not None and previous != event:
-            raise ValueError(f"conflicting duplicate funding event at {event.timestamp_ms}")
+        if previous is not None:
+            if previous != event:
+                raise ValueError(f"conflicting duplicate funding event at {event.timestamp_ms}")
+            raise ValueError(f"duplicate funding event at {event.timestamp_ms}")
         by_time[event.timestamp_ms] = event
     return tuple(by_time[key] for key in sorted(by_time))
 
@@ -284,7 +288,8 @@ def audit_paired_series(
     expected = set(range(start_time_ms, end_time_ms_exclusive, step))
     last_times, mark_times = set(last_seen), set(mark_seen)
     invalid_last = tuple(sorted(
-        row.open_time_ms for row in last_rows if not row.ohlc_valid
+        row.open_time_ms for row in last_rows if row.symbol != SYMBOL
+        or row.interval != interval or not row.ohlc_valid
         or min(row.open, row.high, row.low, row.close) <= 0
         or min(row.base_volume, row.quote_volume) < 0
     ))
@@ -328,7 +333,8 @@ def audit_funding_history(
     ))
     invalid = tuple(sorted(
         row.timestamp_ms for row in rows
-        if not row.funding_rate.is_finite() or row.timestamp_ms < 0
+        if row.symbol != SYMBOL or not row.funding_rate.is_finite()
+        or row.timestamp_ms < 0
     ))
     ordered_times = sorted(seen)
     interval_ms = funding_interval_minutes * 60_000
