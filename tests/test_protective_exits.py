@@ -317,3 +317,40 @@ def test_trigger_levels_must_align_to_tick_and_respect_position_direction():
             ),
             partial_fill=fill_config(), instrument=instrument(),
         )
+
+
+
+def test_integrated_arbitration_liquidation_wins_and_does_not_create_a_fill():
+    ledger_config = LedgerConfig(
+        initial_balance=D("10000"), leverage=D("10"),
+        taker_fee_rate=D("0.001"), instrument=instrument(), risk_tiers=tiers(),
+    )
+    prior = (
+        MarkPriceEvent("entry-mark", TS, D("50000")),
+        FillEvent("entry-fill", TS, "BUY", D("0.010"), D("50000"), D("0.5"), "entry"),
+    )
+    market = bar(
+        TS, last_open="50000", last_high="51000", last_low="45000",
+        last_close="50000", mark_open="50000", mark_high="51000",
+        mark_low="44000", mark_close="50000",
+    )
+    result = run_protective_exit_simulation(
+        side="LONG",
+        open_position_quantity=D("0.010"),
+        market_bars=(market,),
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("46000"), stop_loss_source="last_price"
+        ),
+        partial_fill=fill_config(),
+        instrument=instrument(),
+        ledger_config=ledger_config,
+        prior_events=prior,
+        interval_ms=TS,
+    )
+    assert result.status == "liquidation_triggered"
+    assert result.arbitration is not None
+    assert result.arbitration.winner == "liquidation"
+    assert result.fills == ()
+    assert result.ledger.final.signed_position_quantity == D("0.010")
+    assert result.ledger.final.fees_paid == D("0.5")
+    assert result.remaining_quantity == D("0.010")

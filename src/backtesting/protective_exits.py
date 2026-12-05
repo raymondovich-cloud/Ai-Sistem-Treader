@@ -2,15 +2,21 @@
 
 Triggers use the explicitly selected Last Price or Mark Price OHLC series.
 Execution always uses Last Price, in the trigger candle, with adverse slippage.
-This module does not arbitrate protective exits against liquidation.
+The multi-candle runner arbitrates protective triggers against Mark Price
+liquidation observations; it does not execute liquidation.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
-from typing import Literal, Sequence
+from typing import Literal, Mapping, Sequence
 
 from src.backtesting.bybit_market_data import InstrumentMetadata
+from src.backtesting.isolated_liquidation import calculate_isolated_liquidation_price
+from src.backtesting.intrabar_arbitration import (
+    IntrabarArbitrationPolicy, IntrabarArbitrationResult,
+    arbitrate_intrabar_events,
+)
 from src.backtesting.ledger import (
     FundingSettlementEvent, LedgerConfig, LedgerEvent, LedgerResult, MarkPriceEvent,
     fill_event_from_partial_fill, replay_ledger,
@@ -277,13 +283,18 @@ def apply_protective_exit_fills_to_ledger(
 
 @dataclass(frozen=True, slots=True)
 class ProtectiveExitSimulationResult:
-    status: Literal["not_triggered", "filled", "partially_filled", "cancelled", "expired"]
+    status: Literal[
+        "not_triggered", "filled", "partially_filled", "cancelled",
+        "expired", "liquidation_triggered",
+    ]
     reason: ExitReason | None
     fills: tuple[Fill, ...]
     remaining_quantity: Decimal
     state: ProtectiveExitState
     ledger: LedgerResult
     funding_event_ids: tuple[str, ...]
+    arbitration: IntrabarArbitrationResult | None = None
+    liquidation_price: Decimal | None = None
 
 
 def run_protective_exit_simulation(
@@ -298,18 +309,25 @@ def run_protective_exit_simulation(
     prior_events: Sequence[LedgerEvent],
     funding_events: Sequence[FundingSettlementEvent] = (),
     interval_ms: int,
+    arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
+    one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
 ) -> ProtectiveExitSimulationResult:
-    """Run protective trigger/fill slices over paired candles and replay the ledger.
+    """Replay protective exits with conservative same-candle event arbitration.
 
-    The initial ledger must already contain the open position. This routine
-    does not create entry fills and deliberately does not arbitrate against
-    liquidation; that is the next Stage 8 increment.
+    The initial ledger must already contain the open position. Optional 1m
+    series are keyed by each parent candle's open timestamp and must exactly
+    cover every supplied parent candle. A liquidation winner halts the run
+    without creating a liquidation fill or liquidation-fee posting.
     """
     if interval_ms <= 0:
         raise ValueError("interval_ms must be positive")
     if side not in ("LONG", "SHORT"):
         raise ValueError("side must be LONG or SHORT")
-    if not isinstance(open_position_quantity, Decimal) or not open_position_quantity.is_finite() or open_position_quantity <= _ZERO:
+    if (
+        not isinstance(open_position_quantity, Decimal)
+        or not open_position_quantity.is_finite()
+        or open_position_quantity <= _ZERO
+    ):
         raise ValueError("open_position_quantity must be a finite positive Decimal")
     if not market_bars:
         raise ValueError("at least one paired market candle is required")
@@ -331,6 +349,14 @@ def run_protective_exit_simulation(
         if row.last_price.timestamp_ms != expected_timestamp:
             raise ValueError("protective-exit market candles must be continuous")
         expected_timestamp += interval_ms
+
+    minute_map: Mapping[int, Sequence[ExecutionMarketBar]] | None = one_minute_bars_by_timestamp
+    if minute_map is not None:
+        expected_keys = {row.last_price.timestamp_ms for row in rows}
+        if set(minute_map) != expected_keys:
+            raise ValueError(
+                "1m mapping must provide exactly one complete series for every parent candle"
+            )
 
     funding = tuple(funding_events)
     funding_ids: set[str] = set()
@@ -354,8 +380,13 @@ def run_protective_exit_simulation(
     remaining = open_position_quantity
     state = ProtectiveExitState()
     reason: ExitReason | None = None
-    status: Literal["not_triggered", "filled", "partially_filled", "cancelled", "expired"] = "not_triggered"
+    status: Literal[
+        "not_triggered", "filled", "partially_filled", "cancelled",
+        "expired", "liquidation_triggered",
+    ] = "not_triggered"
     processed_funding: list[str] = []
+    last_arbitration: IntrabarArbitrationResult | None = None
+    last_liquidation_price: Decimal | None = None
 
     for row in rows:
         timestamp = row.last_price.timestamp_ms
@@ -364,26 +395,94 @@ def run_protective_exit_simulation(
             status = "filled"
             break
 
-        result = simulate_protective_exit_candle(
-            side=side,
-            open_position_quantity=remaining,
-            market_bar=row,
-            protective=protective,
-            partial_fill=partial_fill,
-            instrument=instrument,
-            state=state,
+        snapshot = ledger.final
+        if (
+            snapshot.signed_position_quantity == _ZERO
+            or snapshot.average_entry_price is None
+        ):
+            raise ValueError("protective-exit ledger lost the expected open position")
+        adverse_mark = (
+            row.mark_price.low if side == "LONG" else row.mark_price.high
         )
+        liquidation_estimate = calculate_isolated_liquidation_price(
+            side=side,
+            quantity=abs(snapshot.signed_position_quantity),
+            entry_price=snapshot.average_entry_price,
+            mark_price=adverse_mark,
+            leverage=ledger_config.leverage,
+            tiers=ledger_config.risk_tiers,
+        )
+        last_liquidation_price = liquidation_estimate.liquidation_price
+
+        # A carried protective order was triggered in an earlier candle.
+        # It is already active; only a new liquidation conflict is arbitrated.
+        arbitration = arbitrate_intrabar_events(
+            side=side,
+            market_bar=row,
+            protective=None if state.active else protective,
+            liquidation_price=last_liquidation_price,
+            interval_ms=interval_ms,
+            policy=arbitration_policy,
+            one_minute_bars=(
+                minute_map[timestamp] if minute_map is not None else None
+            ),
+        )
+        last_arbitration = arbitration
+
         events.append(MarkPriceEvent(
             event_id=f"protective-open-{timestamp}",
             timestamp_ms=timestamp,
             mark_price=row.mark_price.open,
         ))
 
-        if result.fills:
+        if arbitration.winner == "liquidation":
+            if any(timestamp <= item.timestamp_ms <= bar_end for item in funding):
+                raise ValueError(
+                    "funding settlement and intrabar liquidation share a candle; event order is ambiguous"
+                )
+            ledger = replay_ledger(ledger_config, events)
+            return ProtectiveExitSimulationResult(
+                status="liquidation_triggered",
+                reason=reason or state.reason,
+                fills=tuple(fills),
+                remaining_quantity=abs(ledger.final.signed_position_quantity),
+                state=state,
+                ledger=ledger,
+                funding_event_ids=tuple(processed_funding),
+                arbitration=arbitration,
+                liquidation_price=last_liquidation_price,
+            )
+
+        selected_protective = protective
+        if not state.active and arbitration.winner in ("stop_loss", "take_profit"):
+            if arbitration.winner == "stop_loss":
+                selected_protective = ProtectiveExitConfig(
+                    stop_loss_price=protective.stop_loss_price,
+                    stop_loss_source=protective.stop_loss_source,
+                )
+            else:
+                selected_protective = ProtectiveExitConfig(
+                    take_profit_price=protective.take_profit_price,
+                    take_profit_source=protective.take_profit_source,
+                )
+
+        result = simulate_protective_exit_candle(
+            side=side,
+            open_position_quantity=remaining,
+            market_bar=row,
+            protective=selected_protective,
+            partial_fill=partial_fill,
+            instrument=instrument,
+            state=state,
+        )
+
+        if result.fills or arbitration.winner in ("stop_loss", "take_profit"):
             if any(timestamp <= item.timestamp_ms <= bar_end for item in funding):
                 raise ValueError(
                     "funding settlement and intrabar protective exit share a candle; event order is ambiguous"
                 )
+
+        if result.fills:
             reason = result.reason
             for index, fill in enumerate(result.fills, start=1):
                 fills.append(fill)
@@ -430,4 +529,6 @@ def run_protective_exit_simulation(
         state=state,
         ledger=ledger,
         funding_event_ids=tuple(processed_funding),
+        arbitration=last_arbitration,
+        liquidation_price=last_liquidation_price,
     )
