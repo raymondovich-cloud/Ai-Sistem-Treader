@@ -1,6 +1,6 @@
 # Stage 8.6 — Unified Simulation Lifecycle Contract
 
-**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3. Both Python GitHub Actions workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`. Subsequent changes preserve parent-candle fill cadence under 1m event-order refinement and update its regression test; latest-head CI and final diff review are pending. PR #3 remains open and unmerged.  
+**Status:** Complete and merged into `main` through PR #3. Merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`. Post-merge GitHub Actions on that exact `main` commit passed: `build`, `test`, and `unit-tests`; the Pages `deploy` and build-status report also succeeded.  
 **Date:** 2026-12-05  
 **Scope:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way mode.  
 **Parent baseline:** `main` after documentation reconciliation PR #2.
@@ -167,9 +167,9 @@ Implement in small reviewable increments:
 3. **Implemented:** synthetic LONG/SHORT, partial-entry, protective-carry, IOC-survival/takeover, arbitration, funding-boundary and end-of-data tests.
 4. **Implemented:** Stage 8.5 real-history SHORT and LONG scenarios now execute through the unified runner.
 5. **Implemented:** optional validated 1m event-order refinement (parent-candle fill cadence preserved), funding settlement during an unfilled carried protective order, and ledger ordering checks for same-bucket entry/liquidation events.
-6. **Pending:** run both Python workflows on the latest branch head after the parent-interval 1m-arbitration correction; complete final PR diff review and reconcile final CI evidence in README, architecture and audit findings. No local pytest run is claimed.
+6. **Complete:** latest-head CI, final PR review, merge, and post-merge verification on `main`. Both Python workflows passed with 548 tests each on the PR implementation history; the post-merge runs on `10ddbcff685a972d64f4e323af9b94807d37678d` also completed successfully.
 
-Stage 8.6 is complete only when one runner passes the full synthetic and real-history matrix and every ledger invariant is checked. Until then, Stage 9 strategy research must not start.
+**Acceptance: passed.** The unified runner passed the documented synthetic and real-history test matrix; the merge was integrated into `main`, and post-merge `build`, `test`, and `unit-tests` all succeeded. Stage 8.6 is closed for the declared model scope. Stage 9 strategy research may now begin, subject to the research controls in the architecture specification.
 
 ## 9. Explicit model assumptions and exclusions
 
