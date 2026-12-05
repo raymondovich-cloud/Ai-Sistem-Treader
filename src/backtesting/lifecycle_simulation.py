@@ -364,7 +364,7 @@ def run_unified_lifecycle_simulation(
                     raise ValueError(
                         "funding settlement and intrabar liquidation share a candle; event order is ambiguous"
                     )
-                entry_cancelled = entry_remaining > _ZERO
+                entry_cancelled = entry_remaining > _ZERO and not entry_expired
                 transition(timestamp, "LIQUIDATION_REDUCTION", "mark_price_liquidation_trigger")
                 liquidation_result = simulate_liquidation_execution(
                     side=intent.side,
@@ -413,7 +413,7 @@ def run_unified_lifecycle_simulation(
 
             protective_triggered = arbitration.winner in ("stop_loss", "take_profit")
             if protective_triggered:
-                entry_cancelled = entry_remaining > _ZERO
+                entry_cancelled = entry_remaining > _ZERO and not entry_expired
                 protective_reason = arbitration.winner
                 transition(timestamp, "PROTECTIVE_EXIT_PENDING", arbitration.winner)
 
