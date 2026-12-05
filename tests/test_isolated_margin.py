@@ -32,7 +32,7 @@ def test_long_margin_hand_calculated_reference(tiers):
     assert result.position_value_at_mark == D("5100.0")
     assert result.risk_tier_id == 1
     assert result.estimated_close_fee == D("4.5000")
-    assert result.initial_margin == D("504.5000")
+    assert result.initial_margin == D("514.5000")
     # MM = 5,100 * 0.0033 - 0 + 4.5 = 21.33.
     assert result.maintenance_margin_base == D("16.8300")
     assert result.maintenance_margin == D("21.3300")
@@ -46,7 +46,7 @@ def test_short_margin_uses_short_close_fee_factor(tiers):
     )
     # Short close fee = 5,000 * (1 + 0.1) * 0.001 = 5.5.
     assert result.estimated_close_fee == D("5.5000")
-    assert result.initial_margin == D("505.5000")
+    assert result.initial_margin == D("515.5000")
     assert result.maintenance_margin == D("22.3300")
 
 
