@@ -18,6 +18,7 @@ build/
 
 # Downloaded market history is local data, never commit generated datasets.
 data/market_history/
+data/bitunix_history/
 
 # Diagnostic downloads and raw live WebSocket captures are local-only.
 data/quality_audit/
