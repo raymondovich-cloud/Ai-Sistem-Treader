@@ -594,3 +594,54 @@ passed on GitHub Actions / Python 3.12:
 - GitHub Pages build, deploy, and build-status report: success.
 
 Tests were executed by GitHub Actions; no local test run is claimed.
+
+
+## Stage 8 — same-candle event arbitration (2026-12-05)
+
+Added:
+- `src/backtesting/intrabar_arbitration.py`: pure event ordering for
+  Stop Loss, Take Profit, and Mark Price liquidation.
+- Integration into `run_protective_exit_simulation`: liquidation price is
+  recalculated from the actual current ledger position and adverse Mark Price
+  extreme on each processed candle.
+- Optional validated 1m refinement keyed by parent candle timestamp. When
+  supplied, the runner processes minute candles individually, so protective
+  fills and carried partial slices use the correct minute's Last Price open,
+  OHLC range, volume cap, and timestamp.
+- Configurable SL/TP tie-break: default `stop_loss_first`, optional
+  `take_profit_first`. Liquidation remains the winner for unresolved
+  same-bucket conflicts.
+- Opening-gap ordering: an event already crossed at a candle open precedes a
+  different event only observed later inside that candle. Simultaneous opening
+  conflicts still use liquidation-first, then configured SL/TP policy.
+
+1m input is accepted only with complete continuous coverage for every
+supplied parent candle and exact aggregation to parent Last Price OHLCV and
+Mark Price OHLC. Quote turnover is checked when available on the parent.
+Malformed, missing, or conflicting 1m refinement fails closed. OHLC within a
+1m candle still does not disclose event order.
+
+A liquidation winner returns a trigger observation and the ledger state
+marked at that bucket's open. It does not generate a liquidation fill,
+bankruptcy price, liquidation fee, or post-liquidation account balance.
+Funding settlements in the same unresolved event bucket are rejected.
+Cross Margin, Hedge Mode, and live execution remain out of scope.
+
+### Verification history
+
+The first CI run on `e42968d1a4c3e1799b29fc81bb54387f001fad62`
+reported 490 passed and one failed assertion: the result object exposed the
+last no-trigger minute rather than retaining the minute that had resolved the
+protective event. The runner was corrected to retain the first/latest actual
+winning arbitration result; fill calculations were not changed.
+
+Final code commit `88a412c97fef84835281365edfd220c4ea9b3e92` passed on
+GitHub Actions / Python 3.12:
+- Full Python workflow: **491 passed in 1.28s**.
+- Offline Python unit workflow: **491 passed in 0.77s**.
+- GitHub Pages build/deploy: success.
+
+Tests were executed by GitHub Actions. No local test run is claimed.
+Stage 8 remains open for the agreed liquidation-execution policy, complete
+historical Last Price + Mark Price + Funding data validation, and real-data
+end-to-end regression scenarios.

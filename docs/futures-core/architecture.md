@@ -682,10 +682,65 @@ Because OHLC cannot establish intrabar event time, fill timestamps are
 bucketed at the candle-open epoch for deterministic ledger ordering. This is
 not a claim that the fill occurred exactly at candle open.
 
-**Not yet implemented in this increment:** SL/TP collision arbitration,
-liquidation-vs-protective-exit arbitration, 1m path reconstruction, actual
-liquidation execution, and automatic integration into
-`run_integrated_entry_simulation`. If both SL and TP are touched in one
-candle, the primitive fails closed rather than choosing an order. Liquidation
-must be arbitrated in the next increment before this contour is used as a
-complete position lifecycle.
+Arbitration was deliberately outside this v1 implementation and is added in
+Section 26 below. Actual liquidation execution and automatic integration into
+`run_integrated_entry_simulation` remain out of scope.
+
+
+## 26. Stage 8 — intrabar arbitration of SL / TP / liquidation
+
+Added `src/backtesting/intrabar_arbitration.py` and connected it to
+`run_protective_exit_simulation`.
+
+### Event ordering policy
+
+- Trigger sources remain independent for SL and TP: Last Price or Mark Price.
+- Liquidation is evaluated only from Mark Price and a liquidation-price
+  estimate recalculated from the current ledger position and the adverse
+  Mark Price extreme (LONG low, SHORT high).
+- When an opening gap has already crossed an event level, that open event is
+  ordered before a different event that is only touched later in the candle.
+- When multiple events are touched in the same unresolved OHLC bucket,
+  liquidation wins over any protective event.
+- When SL and TP are the only simultaneous protective events, the default is
+  `stop_loss_first`. The caller may explicitly choose
+  `take_profit_first` using `IntrabarArbitrationPolicy`. This setting does
+  not override liquidation priority.
+- Without 1m refinement, the parent candle is one unresolved OHLC bucket.
+  A tie-break is a conservative modeling policy, not recovered price path.
+
+### Optional 1m refinement and execution
+
+`run_protective_exit_simulation` accepts optional
+`one_minute_bars_by_timestamp`, keyed by each parent candle's open epoch
+milliseconds. If supplied:
+- Every parent candle must have exactly one complete 1m segment.
+- Segment timestamps must be continuous and minute-aligned.
+- Last Price OHLCV and Mark Price OHLC must aggregate exactly to the parent.
+  Quote turnover is also checked when the parent carries that field.
+- Missing minutes, conflicting aggregates, or incomplete mappings fail closed.
+- The runner flattens validated 1m segments and processes each minute in
+  chronological order. The first protective slice uses the trigger minute's
+  Last Price range/volume; carried slices use each following minute's Last
+  Price open and that minute's volume participation cap.
+- If SL and TP both trigger in the same 1m candle, the configured protective
+  tie-break applies. If liquidation also triggers in that same minute,
+  liquidation wins. No order is inferred inside a 1m candle.
+- A fill or liquidation event in the same unresolved minute as a funding
+  settlement is rejected. Events in distinct minute buckets are ordered by
+  their bucket timestamps.
+
+The arbitration result records the winning event, trigger source/level,
+minute or parent bucket timestamp, whether the event was at open, and the
+resolution granularity. Intrabar timestamps remain bucket labels, not exact
+trigger timestamps.
+
+### Liquidation boundary
+
+A liquidation winner returns `status="liquidation_triggered"`, the
+liquidation-price estimate, arbitration details, and the ledger state marked
+at the event bucket's open. It does **not** create a liquidation fill,
+bankruptcy price, liquidation fee, or final post-liquidation balance. Those
+belong to Stage 8 point 3 and require a separately agreed execution model.
+The protective-exit contour still starts from an already-open position; it
+does not yet combine the entry and exit lifecycle in one integrated run.
