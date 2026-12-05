@@ -414,6 +414,8 @@ protective orders, event timestamps, liquidation fees, bankruptcy price, or
 execution/fill price. It is a trigger-observation primitive, not a liquidation
 execution simulator.
 
-**Stage 5 scope:** the pure detector and offline tests are separate from and
-must not modify the Stage 4 formula. Backtester integration and combined
-stop/target event resolution remain explicitly unimplemented.
+**Stage 5 verification:** focused and full Python CI on commit
+`b9f67ac7a3a7cc355f9835dfd9c2f8136900bd8a` both passed (408 tests each).
+The pure detector and tests are separate from and do not modify the Stage 4
+formula. Backtester integration and combined stop/target event resolution
+remain explicitly unimplemented.
