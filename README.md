@@ -8,7 +8,7 @@
 
 В Stage 8.5 используются явные допущения Isolated / One-Way, тестовые instrument filters и Risk Limit tiers, taker fee 0.001, нулевые spread/impact для этих тестовых векторов и Mark Price 15m open как proxy цены funding settlement. Исторический fixture содержит 61 парную 15m свечу Last/Mark и два funding-события; это не исторический снимок параметров аккаунта и не доказательство доходности.
 
-**Stage 8.6 в работе — единый runner реализован в `src/backtesting/lifecycle_simulation.py`.** Он объединяет next-candle entry, частичные fills, общий adjusted liquidation threshold, SL/TP arbitration, liquidation IOC/takeover, funding и Decimal ledger в одном event loop. Добавлены синтетические LONG/SHORT сценарии, same-candle arbitration, funding-boundary проверки, 1m event-order refinement с сохранением parent-candle fill cadence и real-history регрессии через тот же runner. Последние подтверждённые CI на code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** в каждом workflow. После этого внесены корректировки 1m arbitration и теста; итоговая проверка актуального head ещё выполняется. Изменения находятся в PR #3 и не интегрированы в `main`. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
+**Stage 8.6: реализация и тестовый acceptance gate пройдены в PR #3.** Единый runner в `src/backtesting/lifecycle_simulation.py` объединяет next-candle entry, частичные fills, общий adjusted liquidation threshold, SL/TP arbitration, liquidation IOC/takeover, funding и Decimal ledger в одном event loop. Добавлены синтетические LONG/SHORT сценарии, same-candle arbitration, funding-boundary проверки, 1m event-order refinement с сохранением parent-candle fill cadence и real-history регрессии через тот же runner. Оба Python GitHub Actions workflow прошли: **548 passed** каждый на code head `4c7cf900193723b4786eb91cd10ad03c948b7690`. После этого был изменён только README. PR #3 остаётся открытым и не объединённым; изменения не интегрированы в `main`. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -28,7 +28,7 @@
 
 ## Актуальная последовательность разработки
 
-1. **Stage 8.6 — интеграция полного симуляционного цикла.** Единый runner и synthetic/real-history сквозные тесты добавлены. CI актуального head пройден (541 тест в каждом workflow), diff проверен. Следующее действие — отдельное решение о слиянии PR #3; до слияния Stage 8.6 не считается интегрированным в `main`.
+1. **Stage 8.6 — интеграция полного симуляционного цикла.** Единый runner и synthetic/real-history сквозные тесты реализованы; оба Python workflow прошли с 548 тестами каждый. Acceptance gate пройден в PR #3. Следующее действие — отдельное решение о слиянии; до слияния Stage 8.6 не считается интегрированным в `main`.
 2. **Stage 9 — Strategy Research.** Только после закрытия Stage 8.6: формализовать рыночные режимы и проверяемые гипотезы, сравнить LONG / SHORT / NO-TRADE, обеспечить train / validation / test и walk-forward оценку.
 3. **Stage 10 — Paper Trading.** Только после подтверждения качества модели на out-of-sample данных; исполнение остаётся симулированным.
 
