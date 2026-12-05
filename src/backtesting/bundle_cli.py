@@ -6,6 +6,7 @@ import csv
 import io
 import json
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 
@@ -47,10 +48,28 @@ def parse_dataset(item: dict) -> list[Bar]:
         raise ValueError(f"{item['symbol']} {item['interval']}: bundle quality counters are not clean")
     if len(bars) != int(item.get("expected", len(bars))):
         raise ValueError(f"{item['symbol']} {item['interval']}: received rows do not match expected")
+    expected_step = {"15m": 900_000, "1h": 3_600_000}.get(item["interval"])
+    if expected_step is None:
+        raise ValueError(f"unsupported interval: {item['interval']}")
+    if any(bar.symbol != item["symbol"] for bar in bars):
+        raise ValueError(f"{item['symbol']} {item['interval']}: CSV symbol mismatch")
+    if len(bars) > 1 and any(
+        right.timestamp_ms - left.timestamp_ms != expected_step
+        for left, right in zip(sorted(bars, key=lambda row: row.timestamp_ms), sorted(bars, key=lambda row: row.timestamp_ms)[1:])
+    ):
+        raise ValueError(f"{item['symbol']} {item['interval']}: timestamp interval mismatch")
     return bars
 
 
 def run_bundle(args: argparse.Namespace) -> dict:
+    parsed_url = urlparse(args.share_url)
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname != "ai-sistem-treader-share.shkeltinsh-b-r.workers.dev"
+        or not parsed_url.path.startswith("/share/")
+        or len(parsed_url.path.split("/")) != 3
+    ):
+        raise ValueError("share_url must be an HTTPS Cloudflare market-data share URL")
     response = httpx.get(args.share_url, timeout=60.0, follow_redirects=True)
     response.raise_for_status()
     bundle = response.json()
