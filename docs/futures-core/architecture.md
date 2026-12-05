@@ -184,3 +184,32 @@ BTCUSDT snapshot and exact values are recorded in
 This metadata contract does not define Risk Limit tier selection or IM/MM
 calculations. Those belong to the next gate and must use separately verified
 risk-limit data and formula tests.
+
+## 17. BTCUSDT Risk Limit input contract (verified 2026-12-05)
+
+The current Bybit V5 endpoint is
+`GET /v5/market/risk-limit?category=linear&symbol=BTCUSDT`.
+The supplied successful response contains 35 tiers, from a 300,000 USDT
+position limit to 1,200,000,000 USDT.
+
+The API's `maintenanceMargin` and `initialMargin` values are fractional
+rates, not percentage-point values requiring division by 100. For example,
+the first tier's `0.0033` means 0.33%, and the second tier's `0.005`
+means 0.5%. The adapter must preserve these exact Decimal values.
+
+The lowest tier has an empty `mmDeduction`; it is the base tier and its
+deduction is zero. Empty deductions on any higher tier are invalid. For each
+subsequent tier, Bybit's published recurrence is:
+
+`deduction[n] = limit[n-1] * (MMR[n] - MMR[n-1]) + deduction[n-1]`.
+
+The complete 35-tier snapshot was checked against this recurrence. The API
+response timestamp is `1796480749323` (2026-12-05T14:25:49.323Z).
+The normalized snapshot is covered by an offline fixture and exact Decimal
+assertions. These inputs are time-sensitive and must be refreshed and stored
+with each reproducible experiment.
+
+This contract only validates and normalizes exchange inputs. It does not by
+itself implement position-tier selection, Initial Margin, Maintenance Margin,
+fee reserves, or liquidation. The formula stage must explicitly declare
+margin mode, position mode, leverage, and fee treatment before calculation.
