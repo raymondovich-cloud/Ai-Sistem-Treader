@@ -155,3 +155,32 @@ The manual workflow was run once (`47523530010`). The GitHub-hosted AWS `us-west
 The user-provided 90-day BTCUSDT Mark Price bundle (Bybit V5 Mark Price Kline, linear) has been independently audited from its stored Workers KV record. The 15m series contains 8,640/8,640 candles and the 1h series 2,160/2,160. Both are ascending, aligned, in-range, structurally valid, and gap/duplicate-free. Recomputed CSV SHA-256 hashes match the manifests. All 2,160 1h OHLC bars exactly match aggregation of the four corresponding 15m bars.
 
 This completes the historical Mark Price data acquisition/quality gate for the supplied sample. It does not integrate Mark Price into the backtester or liquidation logic. Source attribution remains based on the uploader-provided manifest and share service; hashes verify stored-byte integrity, not the original exchange response cryptographically. The share is retained in Workers KV for 30 days, not as a permanent archive. See [audit-findings.md](audit-findings.md) for hashes and detailed counts.
+
+
+
+## Instrument metadata input contract (verified 2026-12-05)
+
+The current Bybit V5 BTCUSDT linear perpetual specification is obtained from
+`GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT`.
+The adapter must preserve the response's exchange `time` in milliseconds and
+parse financial filters/rates directly from strings into `Decimal`.
+
+The minimum normalized contract includes:
+
+- Contract identity: symbol, contract type, status, base, quote, and settlement coin.
+- Price filter: minimum/maximum price and tick size.
+- Quantity filter: minimum quantity, quantity step, maximum limit quantity,
+  maximum market quantity, and minimum notional.
+- Leverage filter: minimum/maximum leverage and leverage step.
+- Funding metadata: interval in minutes and upper/lower instrument funding bounds.
+- Unified-margin support flag and exchange response timestamp.
+
+Instrument filters are mutable exchange inputs. In particular, maximum order
+quantities must not be treated as permanent constants. Every experiment that
+uses them must record the exact timestamped metadata snapshot. The 2026-12-05
+BTCUSDT snapshot and exact values are recorded in
+`docs/futures-core/audit-findings.md`.
+
+This metadata contract does not define Risk Limit tier selection or IM/MM
+calculations. Those belong to the next gate and must use separately verified
+risk-limit data and formula tests.
