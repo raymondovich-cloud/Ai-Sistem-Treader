@@ -29,14 +29,27 @@ class MarkPriceBar:
 @dataclass(frozen=True, slots=True)
 class InstrumentMetadata:
     symbol: str
+    contract_type: str
     status: str
+    base_coin: str
+    quote_coin: str
+    settle_coin: str
+    min_price: Decimal
+    max_price: Decimal
     tick_size: Decimal
-    qty_step: Decimal
     min_order_qty: Decimal
+    max_order_qty: Decimal
+    max_market_order_qty: Decimal
+    qty_step: Decimal
     min_notional_value: Decimal
+    min_leverage: Decimal
     max_leverage: Decimal
     leverage_step: Decimal
     funding_interval_minutes: int
+    upper_funding_rate: Decimal
+    lower_funding_rate: Decimal
+    unified_margin_trade: bool
+    exchange_time_ms: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +72,9 @@ def _decimal(value: Any, field: str) -> Decimal:
     return result
 
 
-def _request(client: httpx.Client, path: str, params: dict[str, Any]) -> dict[str, Any]:
+def _request_envelope(
+    client: httpx.Client, path: str, params: dict[str, Any]
+) -> dict[str, Any]:
     response = client.get(f"{BYBIT_BASE_URL}{path}", params=params)
     response.raise_for_status()
     payload = response.json()
@@ -67,10 +82,13 @@ def _request(client: httpx.Client, path: str, params: dict[str, Any]) -> dict[st
         code = payload.get("retCode") if isinstance(payload, dict) else "invalid"
         message = payload.get("retMsg") if isinstance(payload, dict) else "invalid JSON"
         raise RuntimeError(f"Bybit {path} failed ({code}): {message}")
-    result = payload.get("result")
-    if not isinstance(result, dict):
+    if not isinstance(payload.get("result"), dict):
         raise ValueError(f"Bybit {path} response has no result object")
-    return result
+    return payload
+
+
+def _request(client: httpx.Client, path: str, params: dict[str, Any]) -> dict[str, Any]:
+    return _request_envelope(client, path, params)["result"]
 
 
 def fetch_mark_price_klines(
@@ -180,34 +198,85 @@ def fetch_mark_price_klines(
 def fetch_instrument_metadata(
     symbol: str = "BTCUSDT", *, client: httpx.Client | None = None
 ) -> InstrumentMetadata:
+    """Fetch and validate the current Bybit V5 linear instrument specification."""
     if symbol != "BTCUSDT":
         raise ValueError("this research adapter currently permits BTCUSDT only")
     own_client = client is None
     session = client or httpx.Client(timeout=30.0)
     try:
-        result = _request(session, "/v5/market/instruments-info", {
+        payload = _request_envelope(session, "/v5/market/instruments-info", {
             "category": "linear", "symbol": symbol,
         })
+        result = payload["result"]
+        if result.get("category") != "linear":
+            raise ValueError("Bybit instrument response category mismatch")
         items = result.get("list")
-        if not isinstance(items, list) or len(items) != 1 or items[0].get("symbol") != symbol:
+        if (
+            not isinstance(items, list)
+            or len(items) != 1
+            or not isinstance(items[0], dict)
+            or items[0].get("symbol") != symbol
+        ):
             raise ValueError(f"Bybit did not return exactly one {symbol} instrument")
         item = items[0]
         if item.get("status") != "Trading" or item.get("contractType") != "LinearPerpetual":
             raise ValueError(f"{symbol} is not an active linear perpetual")
-        price, lot, leverage = item["priceFilter"], item["lotSizeFilter"], item["leverageFilter"]
-        funding_interval = int(item["fundingInterval"])
-        if funding_interval <= 0:
-            raise ValueError("invalid instrument funding interval")
-        return InstrumentMetadata(
-            symbol=symbol, status=item["status"],
+        if (item.get("baseCoin"), item.get("quoteCoin"), item.get("settleCoin")) != (
+            "BTC", "USDT", "USDT"
+        ):
+            raise ValueError(f"{symbol} does not match the BTC/USDT linear settlement contract")
+
+        price = item["priceFilter"]
+        lot = item["lotSizeFilter"]
+        leverage = item["leverageFilter"]
+        metadata = InstrumentMetadata(
+            symbol=symbol,
+            contract_type=item["contractType"],
+            status=item["status"],
+            base_coin=item["baseCoin"],
+            quote_coin=item["quoteCoin"],
+            settle_coin=item["settleCoin"],
+            min_price=_decimal(price["minPrice"], "minPrice"),
+            max_price=_decimal(price["maxPrice"], "maxPrice"),
             tick_size=_decimal(price["tickSize"], "tickSize"),
-            qty_step=_decimal(lot["qtyStep"], "qtyStep"),
             min_order_qty=_decimal(lot["minOrderQty"], "minOrderQty"),
+            max_order_qty=_decimal(lot["maxOrderQty"], "maxOrderQty"),
+            max_market_order_qty=_decimal(lot["maxMktOrderQty"], "maxMktOrderQty"),
+            qty_step=_decimal(lot["qtyStep"], "qtyStep"),
             min_notional_value=_decimal(lot["minNotionalValue"], "minNotionalValue"),
+            min_leverage=_decimal(leverage["minLeverage"], "minLeverage"),
             max_leverage=_decimal(leverage["maxLeverage"], "maxLeverage"),
             leverage_step=_decimal(leverage["leverageStep"], "leverageStep"),
-            funding_interval_minutes=funding_interval,
+            funding_interval_minutes=int(item["fundingInterval"]),
+            upper_funding_rate=_decimal(item["upperFundingRate"], "upperFundingRate"),
+            lower_funding_rate=_decimal(item["lowerFundingRate"], "lowerFundingRate"),
+            unified_margin_trade=item["unifiedMarginTrade"],
+            exchange_time_ms=int(payload["time"]),
         )
+        positive_values = (
+            metadata.min_price, metadata.max_price, metadata.tick_size,
+            metadata.min_order_qty, metadata.max_order_qty,
+            metadata.max_market_order_qty, metadata.qty_step,
+            metadata.min_notional_value, metadata.min_leverage,
+            metadata.max_leverage, metadata.leverage_step,
+        )
+        if any(value <= 0 for value in positive_values):
+            raise ValueError("Bybit instrument filters and limits must be positive")
+        if metadata.min_price > metadata.max_price:
+            raise ValueError("Bybit instrument price bounds are inconsistent")
+        if metadata.min_order_qty > metadata.max_order_qty:
+            raise ValueError("Bybit instrument quantity bounds are inconsistent")
+        if metadata.min_leverage > metadata.max_leverage:
+            raise ValueError("Bybit instrument leverage bounds are inconsistent")
+        if metadata.funding_interval_minutes <= 0:
+            raise ValueError("invalid instrument funding interval")
+        if not isinstance(metadata.unified_margin_trade, bool):
+            raise ValueError("invalid unifiedMarginTrade flag")
+        return metadata
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, ValueError) and str(exc).startswith("Bybit"):
+            raise
+        raise ValueError(f"malformed Bybit {symbol} instrument metadata: {exc}") from exc
     finally:
         if own_client:
             session.close()
