@@ -281,36 +281,8 @@ The user-provided 35-tier BTCUSDT Risk Limit snapshot timestamped
 2026-12-05T14:25:49.323Z is used by regression fixtures; it is not a permanent
 exchange constant and must be refreshed for future experiments.
 
+### Correction of the isolated IM basis note (2026-12-05)
 
-### IM basis correction after current official-document review (2026-12-05)
+The appended note below this section previously claimed that isolated position IM uses Mark Price. That interpretation was incorrect because it applied the generic Initial Margin article without the margin-mode-specific rule. The current Bybit article “The New Margin Calculation: Adjustments and Implications” explicitly states that in USDT/USDC Isolated Margin, Position IM remains entry-price based while Position MM uses Mark Price. The formula contract in Section 18 above is authoritative for this repository's Isolated + One-Way scope. The code and regression tests now use `V_entry / L + estimated_close_fee` for IM.
 
-A review against the current Bybit Help Center article "Initial Margin (USDT
-Perpetual and Expiry Contracts)" (last updated 2026-04-30) found that position
-IM uses Mark Price notional, not entry-price notional:
-
-`Position IM = (quantity × Mark Price) / leverage + estimated fee to close`.
-
-The closing-fee estimate remains based on average entry price and direction:
-LONG `Q × Entry × (1 − 1/L) × taker_fee`; SHORT
-`Q × Entry × (1 + 1/L) × taker_fee`.
-
-The implementation and hand-calculated LONG/SHORT vectors were corrected
-accordingly. This is a material correction: position IM changes as Mark Price
-changes, even while quantity, entry price, and leverage remain constant.
-Official source checked 2026-12-05:
-https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
-
-
-## 19. Full BTCUSDT Risk Limit regression fixture (2026-12-05)
-
-`tests/test_risk_limit_35_tiers.py` now carries all 35 rows from the
-user-provided Bybit V5 `/v5/market/risk-limit?category=linear&symbol=BTCUSDT`
-snapshot. This fixture is timestamped evidence, not a permanent exchange
-constant. The regression suite checks every inclusive tier cap, all 34
-transitions immediately above a cap, the `mmDeduction` recurrence, MM
-continuity at the preceding tier cap, IM/MM calculation through each tier,
-each tier's leverage ceiling, and rejection above the highest tier.
-
-The tests are offline and deterministic. They do not prove that the snapshot
-remains current; refresh it from the public Bybit endpoint before a new
-experiment or when instrument risk parameters change.
+Official source checked 2026-12-05; article last updated 2026-06-18: https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation.
