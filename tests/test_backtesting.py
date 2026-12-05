@@ -4,7 +4,8 @@ import pytest
 
 from src.backtesting.engine import (
     BacktestConfig, Bar, FundingEvent, _estimate_stop_risk_per_unit,
-    _mark_position_equity, _resolve_intrabar_exit, load_csv, run_backtest,
+    _funding_cashflow, _mark_position_equity, _resolve_intrabar_exit,
+    load_csv, run_backtest,
 )
 
 
@@ -166,8 +167,8 @@ def test_drawdown_marking_uses_favorable_peak_and_adverse_extreme():
         timestamp_ms=900_000, symbol="BTCUSDT",
         open=100.0, high=110.0, low=95.0, close=105.0,
     )
-    favorable = _mark_position_equity(1_000.0, position, bar, cfg, favorable=True)
-    adverse = _mark_position_equity(1_000.0, position, bar, cfg, favorable=False)
+    favorable = _mark_position_equity(1_000.0, position, bar, cfg, 900_000, favorable=True)
+    adverse = _mark_position_equity(1_000.0, position, bar, cfg, 900_000, favorable=False)
     assert favorable == pytest.approx(1_000.0 + 10.0 - 0.1 - 0.11)
     assert adverse == pytest.approx(1_000.0 - 5.0 - 0.1 - 0.095)
 
@@ -182,3 +183,87 @@ def test_short_stop_risk_uses_adverse_buy_fill():
     )
     assert stop_fill == pytest.approx(111.1)
     assert risk_per_unit == pytest.approx(11.1 + 0.1 + 0.1111)
+
+
+
+def test_funding_settlement_inside_candle_is_counted_for_open_position():
+    cfg = BacktestConfig(
+        fast_ema=3, slow_ema=5, atr_period=3,
+        funding_events=(FundingEvent(1_350_000, 0.001, 50_000.0),),
+    )
+    position = {
+        "side": 1, "quantity": 0.01, "entry_price": 49_000.0,
+        "entry_time_ms": 0, "entry_fee": 0.0,
+    }
+    bar = Bar(
+        timestamp_ms=900_000, symbol="BTCUSDT",
+        open=50_000.0, high=50_100.0, low=49_900.0, close=50_000.0,
+    )
+    assert _funding_cashflow(position, bar, cfg, 900_000) == pytest.approx(0.5)
+    adverse_mark = _mark_position_equity(
+        1_000.0, position, bar, cfg, 900_000, favorable=False
+    )
+    assert adverse_mark == pytest.approx(
+        1_000.0 - 1.0 - 0.499 - 0.5
+    )
+
+
+@pytest.mark.parametrize(
+    ("side", "rate", "expected"),
+    [
+        (1, 0.001, 0.5),    # Long pays: retain the adverse cashflow.
+        (-1, 0.001, 0.0),   # Short receives: suppress uncertain credit.
+        (1, -0.001, 0.0),   # Long receives: suppress uncertain credit.
+        (-1, -0.001, 0.5),  # Short pays: retain the adverse cashflow.
+    ],
+)
+def test_intrabar_exit_funding_is_conservative_for_ambiguous_settlement(
+    side, rate, expected
+):
+    cfg = BacktestConfig(
+        fast_ema=3, slow_ema=5, atr_period=3,
+        funding_events=(FundingEvent(1_350_000, rate, 50_000.0),),
+    )
+    position = {
+        "side": side, "quantity": 0.01, "entry_price": 50_000.0,
+        "entry_time_ms": 0, "entry_fee": 0.0,
+    }
+    bar = Bar(
+        timestamp_ms=900_000, symbol="BTCUSDT",
+        open=50_000.0, high=50_100.0, low=49_900.0, close=50_000.0,
+    )
+    assert _funding_cashflow(
+        position, bar, cfg, 900_000, intrabar_exit=True
+    ) == pytest.approx(expected)
+
+
+def test_funding_credit_before_exit_candle_is_not_suppressed():
+    cfg = BacktestConfig(
+        fast_ema=3, slow_ema=5, atr_period=3,
+        funding_events=(FundingEvent(800_000, 0.001, 50_000.0),),
+    )
+    position = {
+        "side": -1, "quantity": 0.01, "entry_price": 50_000.0,
+        "entry_time_ms": 0, "entry_fee": 0.0,
+    }
+    bar = Bar(
+        timestamp_ms=900_000, symbol="BTCUSDT",
+        open=50_000.0, high=50_100.0, low=49_900.0, close=50_000.0,
+    )
+    assert _funding_cashflow(
+        position, bar, cfg, 900_000, intrabar_exit=True
+    ) == pytest.approx(-0.5)
+
+
+def test_funding_interval_must_be_positive():
+    cfg = BacktestConfig(fast_ema=3, slow_ema=5, atr_period=3)
+    position = {
+        "side": 1, "quantity": 0.01, "entry_price": 50_000.0,
+        "entry_time_ms": 0, "entry_fee": 0.0,
+    }
+    bar = Bar(
+        timestamp_ms=900_000, symbol="BTCUSDT",
+        open=50_000.0, high=50_100.0, low=49_900.0, close=50_000.0,
+    )
+    with pytest.raises(ValueError, match="interval_ms must be positive"):
+        _funding_cashflow(position, bar, cfg, 0)
