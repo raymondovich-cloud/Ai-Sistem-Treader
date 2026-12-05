@@ -1,0 +1,303 @@
+"""Conservative candle-based backtesting engine for linear USDT perpetuals.
+
+Signals are evaluated after candle close and filled at the next candle open.
+If stop-loss and take-profit are both touched within one candle, stop-loss wins.
+This is a research simulator, not a live execution system.
+"""
+from __future__ import annotations
+
+import csv
+import math
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from typing import Iterable, Literal
+
+Side = Literal[1, -1]
+
+
+@dataclass(frozen=True, slots=True)
+class Bar:
+    timestamp_ms: int
+    symbol: str
+    open: float
+    high: float
+    low: float
+    close: float
+    quality_status: str = "valid"
+
+
+@dataclass(frozen=True, slots=True)
+class BacktestConfig:
+    initial_equity: float = 10_000.0
+    risk_per_trade: float = 0.005
+    max_leverage: float = 3.0
+    fee_rate: float = 0.00055
+    slippage_rate: float = 0.0002
+    atr_period: int = 14
+    stop_atr_multiple: float = 2.0
+    reward_risk: float = 2.0
+    fast_ema: int = 20
+    slow_ema: int = 50
+    funding_rate_per_8h: float = 0.0
+    funding_interval_ms: int = 8 * 60 * 60 * 1000
+
+    def __post_init__(self) -> None:
+        if self.initial_equity <= 0:
+            raise ValueError("initial_equity must be positive")
+        if not 0 < self.risk_per_trade <= 0.02:
+            raise ValueError("risk_per_trade must be in (0, 0.02]")
+        if self.max_leverage <= 0 or self.max_leverage > 3:
+            raise ValueError("max_leverage must be in (0, 3]")
+        if not 0 <= self.fee_rate < 0.01 or not 0 <= self.slippage_rate < 0.01:
+            raise ValueError("fee_rate and slippage_rate must be in [0, 0.01)")
+        if self.atr_period < 2 or self.fast_ema < 2 or self.slow_ema <= self.fast_ema:
+            raise ValueError("invalid indicator periods")
+        if self.stop_atr_multiple <= 0 or self.reward_risk <= 0:
+            raise ValueError("stop and reward-risk multiples must be positive")
+
+
+@dataclass(frozen=True, slots=True)
+class Trade:
+    symbol: str
+    side: str
+    entry_time_ms: int
+    exit_time_ms: int
+    entry_price: float
+    exit_price: float
+    quantity: float
+    gross_pnl: float
+    fees: float
+    slippage_cost_estimate: float
+    funding: float
+    net_pnl: float
+    exit_reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class BacktestResult:
+    symbol: str
+    initial_equity: float
+    final_equity: float
+    net_return_pct: float
+    max_drawdown_pct: float
+    trades: tuple[Trade, ...]
+    win_rate_pct: float
+    profit_factor: float
+    expectancy: float
+
+
+def load_csv(path: str | Path, *, require_verified: bool = True) -> list[Bar]:
+    """Load a single-symbol CSV and reject unverified, malformed or duplicate rows."""
+    bars: list[Bar] = []
+    with Path(path).open("r", newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        required = {"timestamp_ms", "symbol", "open", "high", "low", "close", "quality_status"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError(f"CSV must contain columns: {', '.join(sorted(required))}")
+        for row in reader:
+            status = (row.get("quality_status") or "").strip().lower()
+            if require_verified and status != "valid":
+                raise ValueError(f"non-verified row encountered: {status or 'missing status'}")
+            try:
+                bar = Bar(
+                    timestamp_ms=int(row["timestamp_ms"]), symbol=row["symbol"].strip(),
+                    open=float(row["open"]), high=float(row["high"]),
+                    low=float(row["low"]), close=float(row["close"]), quality_status=status,
+                )
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ValueError(f"invalid candle row: {row}") from exc
+            values = (bar.open, bar.high, bar.low, bar.close)
+            if not all(math.isfinite(value) and value > 0 for value in values):
+                raise ValueError(f"non-finite or non-positive OHLC at {bar.timestamp_ms}")
+            if bar.high < max(bar.open, bar.close) or bar.low > min(bar.open, bar.close) or bar.high < bar.low:
+                raise ValueError(f"invalid OHLC at {bar.timestamp_ms}")
+            bars.append(bar)
+    if not bars:
+        raise ValueError("CSV contains no candles")
+    symbols = {bar.symbol for bar in bars}
+    if len(symbols) != 1:
+        raise ValueError("one CSV must contain exactly one symbol")
+    bars.sort(key=lambda bar: bar.timestamp_ms)
+    timestamps = [bar.timestamp_ms for bar in bars]
+    if len(timestamps) != len(set(timestamps)):
+        raise ValueError("duplicate candle timestamps")
+    return bars
+
+
+def _ema(values: list[float], period: int) -> list[float | None]:
+    result: list[float | None] = [None] * len(values)
+    if len(values) < period:
+        return result
+    alpha = 2.0 / (period + 1)
+    current = sum(values[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(values)):
+        current = alpha * values[index] + (1 - alpha) * current
+        result[index] = current
+    return result
+
+
+def _atr(bars: list[Bar], period: int) -> list[float | None]:
+    true_ranges: list[float] = []
+    for index, bar in enumerate(bars):
+        if index == 0:
+            true_ranges.append(bar.high - bar.low)
+        else:
+            previous_close = bars[index - 1].close
+            true_ranges.append(max(bar.high - bar.low, abs(bar.high - previous_close), abs(bar.low - previous_close)))
+    result: list[float | None] = [None] * len(bars)
+    if len(bars) < period:
+        return result
+    current = sum(true_ranges[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(bars)):
+        current = ((period - 1) * current + true_ranges[index]) / period
+        result[index] = current
+    return result
+
+
+def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> BacktestResult:
+    """Run one-symbol EMA crossover baseline with ATR stop and fixed-R target."""
+    cfg = config or BacktestConfig()
+    rows = sorted(list(bars), key=lambda bar: bar.timestamp_ms)
+    if len(rows) < max(cfg.slow_ema, cfg.atr_period) + 2:
+        raise ValueError("not enough candles for configured indicators")
+    symbol_set = {bar.symbol for bar in rows}
+    if len(symbol_set) != 1:
+        raise ValueError("run_backtest accepts exactly one symbol")
+    for bar in rows:
+        if bar.quality_status != "valid":
+            raise ValueError("backtest accepts only quality_status=valid candles")
+        if bar.high < max(bar.open, bar.close) or bar.low > min(bar.open, bar.close) or bar.high < bar.low:
+            raise ValueError(f"invalid OHLC at {bar.timestamp_ms}")
+
+    closes = [bar.close for bar in rows]
+    fast = _ema(closes, cfg.fast_ema)
+    slow = _ema(closes, cfg.slow_ema)
+    atr = _atr(rows, cfg.atr_period)
+    equity = cfg.initial_equity
+    peak = equity
+    max_drawdown = 0.0
+    trades: list[Trade] = []
+    position: dict | None = None
+    pending: tuple[Side, float] | None = None
+
+    def close_position(bar: Bar, raw_price: float, reason: str) -> None:
+        nonlocal equity, position
+        assert position is not None
+        side: Side = position["side"]
+        exit_price = raw_price * (1 - cfg.slippage_rate if side == 1 else 1 + cfg.slippage_rate)
+        gross = position["quantity"] * (exit_price - position["entry_price"]) * side
+        exit_fee = position["quantity"] * exit_price * cfg.fee_rate
+        funding = 0.0
+        elapsed = max(0, bar.timestamp_ms - position["entry_time_ms"])
+        funding_events = elapsed // cfg.funding_interval_ms
+        if funding_events:
+            funding = position["quantity"] * position["entry_price"] * cfg.funding_rate_per_8h * funding_events * side
+        fees = position["entry_fee"] + exit_fee
+        net = gross - fees - funding
+        equity += net
+        trades.append(Trade(
+            symbol=bar.symbol, side="LONG" if side == 1 else "SHORT",
+            entry_time_ms=position["entry_time_ms"], exit_time_ms=bar.timestamp_ms,
+            entry_price=position["entry_price"], exit_price=exit_price,
+            quantity=position["quantity"], gross_pnl=gross, fees=fees,
+            slippage_cost_estimate=position["slippage_cost"] + position["quantity"] * raw_price * cfg.slippage_rate,
+            funding=funding, net_pnl=net, exit_reason=reason,
+        ))
+        position = None
+
+    for index, bar in enumerate(rows):
+        # Execute a signal generated on the previous candle at this candle's open.
+        if pending is not None and position is None:
+            side, stop_distance = pending
+            pending = None
+            entry = bar.open * (1 + cfg.slippage_rate if side == 1 else 1 - cfg.slippage_rate)
+            stop = entry - stop_distance * side
+            target = entry + stop_distance * cfg.reward_risk * side
+            risk_budget = max(0.0, equity) * cfg.risk_per_trade
+            quantity_by_risk = risk_budget / stop_distance
+            quantity_by_leverage = max(0.0, equity) * cfg.max_leverage / entry
+            quantity = min(quantity_by_risk, quantity_by_leverage)
+            if quantity > 0:
+                entry_fee = quantity * entry * cfg.fee_rate
+                entry_slippage = quantity * abs(entry - bar.open)
+                equity -= entry_fee
+                position = {
+                    "side": side, "entry_price": entry, "entry_time_ms": bar.timestamp_ms,
+                    "stop": stop, "target": target, "quantity": quantity,
+                    "entry_fee": entry_fee, "slippage_cost": entry_slippage,
+                }
+
+        # Conservative intrabar fill: gap at open first, then stop before target.
+        if position is not None:
+            side = position["side"]
+            stop = position["stop"]
+            target = position["target"]
+            if side == 1:
+                if bar.open <= stop:
+                    close_position(bar, bar.open, "stop_gap")
+                elif bar.open >= target:
+                    close_position(bar, bar.open, "target_gap")
+                elif bar.low <= stop:
+                    close_position(bar, stop, "stop")
+                elif bar.high >= target:
+                    close_position(bar, target, "target")
+            else:
+                if bar.open >= stop:
+                    close_position(bar, bar.open, "stop_gap")
+                elif bar.open <= target:
+                    close_position(bar, bar.open, "target_gap")
+                elif bar.high >= stop:
+                    close_position(bar, stop, "stop")
+                elif bar.low <= target:
+                    close_position(bar, target, "target")
+
+        peak = max(peak, equity)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - equity) / peak)
+
+        # Signal is known only after this candle has closed; never fill on same bar.
+        if position is None and index + 1 < len(rows) and fast[index] is not None and slow[index] is not None and fast[index - 1] is not None and slow[index - 1] is not None and atr[index] is not None:
+            previous_diff = fast[index - 1] - slow[index - 1]
+            current_diff = fast[index] - slow[index]
+            if previous_diff <= 0 < current_diff:
+                pending = (1, atr[index] * cfg.stop_atr_multiple)
+            elif previous_diff >= 0 > current_diff:
+                pending = (-1, atr[index] * cfg.stop_atr_multiple)
+
+    if position is not None:
+        close_position(rows[-1], rows[-1].close, "end_of_data")
+        peak = max(peak, equity)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - equity) / peak)
+
+    wins = [trade.net_pnl for trade in trades if trade.net_pnl > 0]
+    losses = [-trade.net_pnl for trade in trades if trade.net_pnl < 0]
+    gross_losses = sum(losses)
+    gross_wins = sum(wins)
+    profit_factor = gross_wins / gross_losses if gross_losses else (math.inf if gross_wins else 0.0)
+    return BacktestResult(
+        symbol=rows[0].symbol, initial_equity=cfg.initial_equity, final_equity=equity,
+        net_return_pct=(equity / cfg.initial_equity - 1) * 100,
+        max_drawdown_pct=max_drawdown * 100, trades=tuple(trades),
+        win_rate_pct=(len(wins) / len(trades) * 100) if trades else 0.0,
+        profit_factor=profit_factor,
+        expectancy=(sum(trade.net_pnl for trade in trades) / len(trades)) if trades else 0.0,
+    )
+
+
+def result_to_dict(result: BacktestResult) -> dict:
+    """Return a JSON-serializable summary (trade details are included)."""
+    return {
+        "symbol": result.symbol, "initial_equity": result.initial_equity,
+        "final_equity": result.final_equity, "net_return_pct": result.net_return_pct,
+        "max_drawdown_pct": result.max_drawdown_pct, "trade_count": len(result.trades),
+        "win_rate_pct": result.win_rate_pct,
+        "profit_factor": result.profit_factor if math.isfinite(result.profit_factor) else None,
+        "expectancy": result.expectancy,
+        "trades": [trade.__dict__ if hasattr(trade, "__dict__") else {
+            field: getattr(trade, field) for field in trade.__dataclass_fields__
+        } for trade in result.trades],
+    }
