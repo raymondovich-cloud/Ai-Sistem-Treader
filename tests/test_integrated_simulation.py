@@ -233,3 +233,22 @@ def test_rejects_funding_outside_supplied_market_range():
 def test_rejects_non_decimal_entry_quantity():
     with pytest.raises(ValueError, match="Decimal"):
         EntryIntent(0, "LONG", 0.01)
+
+
+def test_intrabar_adverse_mark_extreme_selects_its_own_risk_tier():
+    result = run_integrated_entry_simulation(
+        intent=intent(quantity="6.100"),
+        market_bars=(
+            market_bar(
+                INTERVAL, volume="100", mark_open="50000",
+                mark_high="51000", mark_low="49000", mark_close="50000",
+            ),
+        ),
+        config=config(entry_rate="1", max_candles=1),
+    )
+    assert result.status == "filled"
+    # The open/close notional is 305,000 USDT (tier 2); the LONG adverse
+    # low is 298,900 USDT (tier 1). The LP resolver sees the adverse tier.
+    assert result.ledger.final.risk_tier_id == 2
+    assert result.liquidation_price is not None
+    assert result.liquidation_price.current_risk_tier_id == 1

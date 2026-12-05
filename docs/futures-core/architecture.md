@@ -634,3 +634,11 @@ stop/target execution and strategy signal generation are not yet integrated.
 A liquidation touch and funding settlement in the same candle is rejected
 because OHLC cannot establish their order. This first slice is not a complete
 Stage 8 closure and does not replace the legacy float-based baseline engine.
+
+
+For the intrabar LP estimate, the integration contour selects the current
+Risk Limit tier using the adverse Mark Price extreme in that candle
+(LONG: Mark Price low; SHORT: Mark Price high). The ledger's balance and
+unrealized PnL remain marked only at the candle open/close values; the OHLC
+extreme is used for conservative risk-tier validation and the Stage 5 trigger
+check, not treated as an exact-time ledger event.

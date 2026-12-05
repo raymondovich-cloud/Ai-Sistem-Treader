@@ -213,7 +213,14 @@ def run_integrated_entry_simulation(
                 side=position_side,
                 quantity=abs(snapshot.signed_position_quantity),
                 entry_price=snapshot.average_entry_price,
-                mark_price=snapshot.mark_price,
+                # Use the adverse Mark Price extreme to resolve the current
+                # Risk Limit tier for this candle (LONG -> low, SHORT -> high).
+                # The ledger itself remains marked at observable open/close prices.
+                mark_price=(
+                    row.mark_price.low
+                    if position_side == "LONG"
+                    else row.mark_price.high
+                ),
                 leverage=config.ledger.leverage,
                 tiers=config.ledger.risk_tiers,
             )

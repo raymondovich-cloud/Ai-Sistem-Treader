@@ -519,3 +519,12 @@ the valid high/close relationship and funding timestamp were corrected. No
 production formula or execution rule was changed in response. The corrected
 fixtures must pass both Python workflows before this integration slice is
 accepted.
+
+
+**Risk-tier intrabar review:** the first contour revision calculated the
+liquidation estimate from Mark Price open. Review identified that the
+Risk Limit tier can change at the adverse intrabar extreme. The contour now
+resolves the current tier using Mark Price low for LONG and Mark Price high
+for SHORT, while keeping ledger valuation at observed open/close prices.
+A regression test crosses the 300,000 USDT threshold between candle open and
+the LONG adverse low. This does not claim tick-level tier transition timing.
