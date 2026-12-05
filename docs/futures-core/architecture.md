@@ -744,3 +744,104 @@ bankruptcy price, liquidation fee, or final post-liquidation balance. Those
 belong to Stage 8 point 3 and require a separately agreed execution model.
 The protective-exit contour still starts from an already-open position; it
 does not yet combine the entry and exit lifecycle in one integrated run.
+
+
+## 27. Stage 8 — isolated liquidation ladder and bankruptcy settlement
+
+Implemented:
+- `src/backtesting/liquidation_execution.py`;
+- `LiquidationSettlementEvent` and allocated isolated position margin in
+  `src/backtesting/ledger.py`;
+- `tests/test_liquidation_execution.py`.
+
+### Assumptions and account model
+
+Scope remains Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin,
+One-Way, fixed leverage, Auto Add Margin disabled, no active orders, no
+extra margin, and no live execution.
+
+The ledger's `balance` remains total wallet cash after realized PnL, fees,
+funding and external cashflows. `isolated_position_margin` is the allocated
+subset of that balance, not an additional asset and not an extra equity
+component. It is initialized from entry notional / leverage (without adding
+the estimated close-fee reserve), increased by same-direction entries, and
+released pro rata on position reductions. IM reported by Stage 3 continues to
+include the estimated close-fee reserve; this is kept distinct from allocated
+collateral used by the Bankruptcy Price derivation.
+
+For a funding payment:
+1. Compute free balance above the greater of current required IM and
+   allocated position margin.
+2. Consume that free amount first.
+3. Deduct any remainder from allocated isolated position margin.
+4. Fail closed if the payment exceeds both sources.
+
+Funding credits increase wallet balance and are not automatically added to
+allocated position margin. Realized PnL on partial IOC fills is posted to
+wallet balance; it is not automatically reallocated to remaining position
+margin. This is a declared model assumption. Bybit documents that when
+Available Balance is insufficient, funding may be deducted from position
+Initial Margin, but the exact account-internal waterfall is not publicly
+specified in the cited formula.
+
+### Risk-tier reduction IOC
+
+The liquidation tier is selected from current position value
+`Q × adverse Mark Price`. If it is above the lowest tier, the modeled IOC
+quantity is:
+
+`floor_to_qtyStep(max(0, (Q × Mark Price − lower_tier.riskLimitValue) / Mark Price))`.
+
+At the lowest tier, the partial-reduction IOC is skipped. The IOC is capped
+by an explicit `ioc_participation_rate` against Last Price candle base volume
+and Bybit `maxMktOrderQty`. The unfilled IOC remainder is cancelled; it is
+never carried into a later candle.
+
+OHLC cannot identify the exact time at which Mark Price crossed the
+liquidation threshold or the contemporaneous Last Price. Therefore this
+model uses the adverse Last Price boundary as the IOC execution reference
+(LONG liquidation: Last low / SELL; SHORT liquidation: Last high / BUY),
+then applies explicit spread/impact slippage and the configured taker fee.
+This is a conservative bucket-level approximation, not an exchange IOC
+execution reconstruction.
+
+### Recheck and liquidation-engine takeover
+
+After IOC replay, the remaining quantity, Mark Price tier and liquidation
+threshold are recalculated using the remaining allocated position margin.
+The adjusted LP generalizes the existing isolated formula by replacing
+`Q × Entry Price / leverage` with the actual allocated margin `A`:
+
+- LONG: `LP = (Q × E − A − mmDeduction) / (Q × (1 − MMR))`.
+- SHORT: `LP = (Q × E + A + mmDeduction) / (Q × (1 + MMR))`.
+
+This is a mathematical extension for the model's funding-adjusted isolated
+margin balance; it is not a separately published Bybit formula. With
+`A = Q × E / leverage`, it reduces to the Stage 4 Bybit equation.
+
+If Mark Price still reaches the adjusted LP, a distinct
+`LiquidationSettlementEvent` closes the remaining quantity at Bankruptcy
+Price. The model uses:
+
+- LONG: `BP = E − A / Q`, rounded up to tickSize.
+- SHORT: `BP = E + A / Q`, rounded down to tickSize.
+
+The ledger records the settlement as realized PnL, releases the remaining
+allocated position margin, and charges no additional liquidation fee. The
+event is not an ordinary Last Price market fill. The insurance fund's
+surplus/deficit handling, actual market execution and ADL are not modeled.
+
+### Official Bybit sources checked 2026-12-05
+
+- UTA Trading Rules: Liquidation Process (article last updated 2026-10-15):
+  https://www.bybit.com/en/help-center/article/UTA-Trading-Rules-Liquidation-Process
+- Bankruptcy Price (article last updated 2026-08-11):
+  https://www.bybit.com/en/help-center/article/Bankruptcy-Price-Perpetual-and-Expiry-Contracts
+- Bybit Fees That You Need to Know (confirms no liquidation fee for
+  Perpetual and Futures trading):
+  https://www.bybit.com/en/help-center/article/Bybit-Fees-You-Need-to-Know
+
+These are Help Center rules, not a guarantee that every private UTA account
+path is reproduced. Cross Margin, Hedge Mode, open-order cancellation,
+liquidation-engine market matching, insurance-fund accounting and ADL remain
+outside this model.
