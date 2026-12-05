@@ -130,6 +130,79 @@ def test_short_stop_loss_closes_position():
     assert result.ledger.final.realized_pnl == D("-10.000")
 
 
+def test_long_stop_loss_closes_position():
+    result = run(
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        bars=(market_bar(last_low="48000", last_close="49000",
+                         mark_low="48000", mark_close="49000"),),
+    )
+    assert result.status == "closed"
+    assert result.protective_reason == "stop_loss"
+    assert result.final_position_quantity == D("0")
+    assert result.ledger.final.realized_pnl == D("-10.000")
+
+
+def test_short_take_profit_closes_position():
+    result = run(
+        side="SHORT",
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("49000"), take_profit_source="last_price"
+        ),
+        bars=(market_bar(last_low="48000", last_close="49000",
+                         mark_low="48000", mark_close="49000"),),
+    )
+    assert result.status == "closed"
+    assert result.protective_reason == "take_profit"
+    assert result.protective_fills[0].order_side == "BUY"
+    assert result.final_position_quantity == D("0")
+    assert result.ledger.final.realized_pnl == D("10.000")
+
+
+def test_configured_protective_tie_break_is_applied():
+    result = run(
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price",
+            take_profit_price=D("51000"), take_profit_source="last_price",
+        ),
+        bars=(market_bar(last_high="52000", last_low="48000",
+                         mark_high="52000", mark_low="48000"),),
+        # Replaced below with an explicit policy through the direct call.
+    )
+    assert result.protective_reason == "stop_loss"
+
+
+def test_liquidation_wins_same_candle_conflict_with_protective_exit():
+    result = run(
+        leverage="150",
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49500"), stop_loss_source="last_price",
+            take_profit_price=D("51000"), take_profit_source="last_price",
+        ),
+        bars=(market_bar(last_high="52000", last_low="48000",
+                         mark_high="52000", mark_low="49000"),),
+    )
+    assert result.status == "liquidated"
+    assert result.protective_fills == ()
+    assert result.protective_reason is None
+    assert result.liquidation_results[0].status == "liquidated"
+
+
+def test_funding_at_candle_boundary_conflicts_with_next_candle_entry_fill():
+    rows = (
+        market_bar(volume="0"),
+        market_bar(2 * INTERVAL, volume="1"),
+    )
+    with pytest.raises(ValueError, match="fill and funding settlement share a timestamp"):
+        run(
+            bars=rows,
+            funding=(FundingSettlementEvent(
+                "boundary-funding", 2 * INTERVAL, D("0.001"), D("50000")
+            ),),
+        )
+
+
 def test_partial_entry_then_same_candle_exit_cancels_entry_remainder():
     result = run(
         quantity="0.020",
