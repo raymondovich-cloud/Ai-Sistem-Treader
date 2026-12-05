@@ -73,6 +73,21 @@ class PairedSeriesQuality:
 
 
 @dataclass(frozen=True, slots=True)
+class TimeframeConsistencyQuality:
+    missing_15m_groups_ms: tuple[int, ...]
+    mismatched_last_1h_ms: tuple[int, ...]
+    mismatched_mark_1h_ms: tuple[int, ...]
+
+    @property
+    def is_complete_and_valid(self) -> bool:
+        return not any((
+            self.missing_15m_groups_ms,
+            self.mismatched_last_1h_ms,
+            self.mismatched_mark_1h_ms,
+        ))
+
+
+@dataclass(frozen=True, slots=True)
 class FundingQuality:
     total_rows: int
     duplicate_times_ms: tuple[int, ...]
@@ -361,6 +376,62 @@ def audit_funding_history(
     )
 
 
+def audit_timeframe_consistency(
+    last_15m: Iterable[Candle],
+    last_1h: Iterable[Candle],
+    mark_15m: Iterable[MarkPriceBar],
+    mark_1h: Iterable[MarkPriceBar],
+) -> TimeframeConsistencyQuality:
+    """Require each 1h bar to equal aggregation of its four 15m source bars."""
+    last_15m_by_time = {row.open_time_ms: row for row in last_15m}
+    last_1h_rows = list(last_1h)
+    mark_15m_by_time = {row.timestamp_ms: row for row in mark_15m}
+    mark_1h_rows = list(mark_1h)
+    missing_groups: set[int] = set()
+    last_mismatches: set[int] = set()
+    mark_mismatches: set[int] = set()
+    step = interval_milliseconds("15m")
+
+    for hour in last_1h_rows:
+        children = [last_15m_by_time.get(hour.open_time_ms + index * step) for index in range(4)]
+        if any(row is None for row in children):
+            missing_groups.add(hour.open_time_ms)
+            continue
+        first, second, third, fourth = children
+        expected = (
+            first.open, max(row.high for row in children),
+            min(row.low for row in children), fourth.close,
+            sum((row.base_volume for row in children), Decimal("0")),
+            sum((row.quote_volume for row in children), Decimal("0")),
+        )
+        actual = (
+            hour.open, hour.high, hour.low, hour.close,
+            hour.base_volume, hour.quote_volume,
+        )
+        if actual != expected:
+            last_mismatches.add(hour.open_time_ms)
+
+    for hour in mark_1h_rows:
+        children = [mark_15m_by_time.get(hour.timestamp_ms + index * step) for index in range(4)]
+        if any(row is None for row in children):
+            missing_groups.add(hour.timestamp_ms)
+            continue
+        first, second, third, fourth = children
+        expected = (
+            first.open, max(row.high for row in children),
+            min(row.low for row in children), fourth.close,
+        )
+        actual = (hour.open, hour.high, hour.low, hour.close)
+        if actual != expected:
+            mark_mismatches.add(hour.timestamp_ms)
+
+    return TimeframeConsistencyQuality(
+        missing_15m_groups_ms=tuple(sorted(missing_groups)),
+        mismatched_last_1h_ms=tuple(sorted(last_mismatches)),
+        mismatched_mark_1h_ms=tuple(sorted(mark_mismatches)),
+    )
+
+
 def _write_csv(path: Path, columns: tuple[str, ...], rows: Iterable[dict[str, str]]) -> str:
     tmp = path.with_name(path.name + ".tmp")
     with tmp.open("w", newline="", encoding="utf-8") as file:
@@ -393,11 +464,17 @@ def write_history_bundle(
         )
         for interval in BYBIT_INTERVALS
     }
+    timeframe_quality = audit_timeframe_consistency(
+        last_by_interval["15m"], last_by_interval["1h"],
+        mark_by_interval["15m"], mark_by_interval["1h"],
+    )
     funding_quality = audit_funding_history(
         funding_events, start_time_ms, end_time_ms_exclusive, funding_interval_minutes,
     )
     if not all(report.is_complete_and_valid for report in quality.values()):
         raise ValueError("refusing to persist incomplete or invalid paired candle history")
+    if not timeframe_quality.is_complete_and_valid:
+        raise ValueError("refusing to persist inconsistent 15m/1h OHLCV aggregation")
     if not funding_quality.is_complete_and_valid:
         raise ValueError("refusing to persist incomplete or invalid funding history")
 
@@ -454,6 +531,7 @@ def write_history_bundle(
                 "quality": asdict(report),
             } for interval, report in quality.items()
         },
+        "timeframe_consistency": asdict(timeframe_quality),
         "funding": {
             "endpoint": "/v5/market/funding/history",
             "rows": funding_quality.total_rows,
