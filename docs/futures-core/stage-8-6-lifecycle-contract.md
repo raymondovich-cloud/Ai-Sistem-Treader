@@ -19,7 +19,7 @@ This stage does **not**:
 - add private Bybit endpoints, real order placement/cancellation, testnet execution, or live trading;
 - replace the legacy float-based `engine.py` unless a separately justified migration is approved.
 
-## 2. Existing components and integration gaps
+## 2. Components reused by the unified runner
 
 The implementation must inspect and reuse these current interfaces:
 
@@ -34,7 +34,7 @@ The unified runner in `src/backtesting/lifecycle_simulation.py` owns the event l
 
 ### Required risk-price consistency
 
-There is a material integration seam to close before orchestration:
+A material integration seam was identified and closed in Stage 8.6 increment 1:
 
 - The liquidation execution primitive originally calculated its adjusted liquidation threshold from actual allocated isolated position margin, while the entry/protective contours used a different theoretical isolated liquidation estimate.
 - Stage 8.6 increment 1 now exposes `calculate_adjusted_isolated_liquidation_price` in `src/backtesting/liquidation_execution.py`. Liquidation execution and protective-exit arbitration both use this helper, so funding-driven reductions to allocated margin are reflected consistently in those paths.
@@ -42,7 +42,7 @@ There is a material integration seam to close before orchestration:
 
 The shared helper has hand-calculated LONG/SHORT, Risk Limit tier selection, funding-margin and invalid-input tests. Both Python GitHub Actions workflows passed with 522 tests each on PR code head `d4117db3d0ae7efb29cb39803b0fdc430051311d`. The unified runner must use this helper and must not duplicate its formula. The Stage 4 theoretical estimate remains a distinct documented calculation; do not silently redefine it.
 
-## 3. Proposed public runner contract
+## 3. Public runner contract
 
 Implemented module: `src/backtesting/lifecycle_simulation.py`.  
 Public entry point: `run_unified_lifecycle_simulation(...)`.
