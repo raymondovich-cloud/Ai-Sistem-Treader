@@ -177,13 +177,42 @@ Stage 9 closes only when the chosen research process and its tests are reproduci
 
 ## 11. Current data evidence and limitations
 
-As of 2026-12-05:
-- A user-supplied paired Last/Mark/Funding bundle was verified for only seven days (61 paired 15m candles used in the Stage 8.5 fixture).
-- A separate 90-day Mark Price-only bundle passed structural, hash and 15m-to-1h consistency checks.
-- These are not a 90-day paired Last + Mark + Funding dataset.
-- A full 12-month aligned research dataset has not yet been acquired or audited.
-- A 24-month dataset has not been established.
-- The previous GitHub-hosted Bybit request returned HTTP 403 from its runner environment; a later user-mediated/browser share workflow succeeded for the 90-day Mark-only bundle. Do not infer the cause or bypass regional restrictions.
+As of 2026-12-05, the user-supplied Bybit V5 BTCUSDT 365-day historical
+bundle was audited over the half-open UTC range
+`[2025-12-05T20:00:00Z, 2026-12-05T20:00:00Z)`:
+
+- Last Price 15m: 35,040 rows; Last Price 1h: 8,760 rows.
+- Mark Price 15m: 35,040 rows; Mark Price 1h: 8,760 rows.
+- Funding Rate: 1,095 events.
+- All five CSV SHA-256 values match their per-dataset manifests.
+- The four candle series are strictly ascending, complete on their expected
+  grids, and duplicate-free. Last/Mark timestamps align at both intervals.
+- Last and Mark 1h OHLC match aggregation of four 15m bars; Last Price volume
+  also matches aggregation, using Decimal comparisons.
+- Funding timestamps are strictly ascending and every observed adjacent
+  interval is eight hours in this sample.
+- The original bundle has been augmented with current Instrument Info and
+  Risk Limit JSON snapshots; the top-level bundle manifest references their
+  hashes and timestamps. See the metadata snapshot evidence recorded in
+  `audit-findings.md` and the snapshot manifest under
+  `docs/futures-core/bybit-snapshots/2026-12-05/`.
+
+The metadata snapshots are point-in-time captures at
+`2026-12-05T20:47:23.959Z` (Instrument Info) and
+`2026-12-05T20:47:44.672Z` (Risk Limit). They do not prove historical
+instrument filters, funding interval, or Risk Limit tier changes over the
+365-day sample. The observed 8-hour Funding spacing is a property of the
+retrieved event series, not proof that the instrument's funding interval was
+unchanged throughout the year.
+
+The 24-month dataset has not been established. Stage 9.0 remains open while
+the 24-month extension is attempted and audited; do not begin strategy
+experiments before the data gate and research protocol approvals are complete.
+
+The previous GitHub-hosted Bybit request returned HTTP 403 from its runner
+environment; a later user-mediated/browser share workflow succeeded for the
+90-day Mark-only bundle and the subsequent 365-day bundle. Do not infer the
+cause or bypass regional restrictions.
 
 ## 12. Safety boundary
 
