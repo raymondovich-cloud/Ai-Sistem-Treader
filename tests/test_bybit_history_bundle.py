@@ -10,6 +10,7 @@ from src.market_data.bybit_history_bundle import (
     audit_paired_series,
     fetch_funding_history,
     fetch_last_price_klines,
+    audit_timeframe_consistency,
     write_history_bundle,
 )
 from src.market_data.models import Candle
@@ -146,6 +147,21 @@ def test_paired_series_audit_requires_identical_complete_timestamps():
     assert broken.mismatched_timestamps_ms == (900_000,)
 
 
+def test_timeframe_audit_detects_1h_ohlcv_not_matching_four_15m_bars():
+    last_15m = tuple(last_bar(index * 900_000) for index in range(4))
+    mark_15m = tuple(mark_bar(index * 900_000) for index in range(4))
+    last_1h = (Candle(
+        symbol="BTCUSDT", interval="1h", open_time_ms=0,
+        open=Decimal("100"), high=Decimal("102"), low=Decimal("99"),
+        close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("501"),
+    ),)
+    mark_1h = (mark_bar(0),)
+    report = audit_timeframe_consistency(last_15m, last_1h, mark_15m, mark_1h)
+    assert not report.is_complete_and_valid
+    assert report.mismatched_last_1h_ms == (0,)
+    assert report.mismatched_mark_1h_ms == ()
+
+
 def test_funding_quality_checks_missing_settlement_timestamps():
     step = 8 * 60 * 60 * 1000
     complete = audit_funding_history(
@@ -169,7 +185,7 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
         "1h": (Candle(
             symbol="BTCUSDT", interval="1h", open_time_ms=0,
             open=Decimal("100"), high=Decimal("102"), low=Decimal("99"),
-            close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("500"),
+            close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("502"),
         ),),
     }
     mark = {
@@ -186,6 +202,7 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
     assert manifest["price_series"]["15m"]["last_price_rows"] == 4
     assert manifest["price_series"]["1h"]["mark_price_rows"] == 1
     assert manifest["funding"]["rows"] == 1
+    assert manifest["timeframe_consistency"]["mismatched_last_1h_ms"] == []
     assert set(manifest["sha256"]) == {
         "BTCUSDT_15m_last_price.csv", "BTCUSDT_15m_mark_price.csv",
         "BTCUSDT_1h_last_price.csv", "BTCUSDT_1h_mark_price.csv",
