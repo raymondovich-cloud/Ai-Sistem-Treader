@@ -24,7 +24,7 @@ def test_backtest_is_deterministic_and_does_not_use_future_close():
     assert first == second
     assert first.final_equity > 0
     assert first.max_drawdown_pct >= 0
-    assert all(t.entry_time_ms > t.exit_time_ms - 10**12 for t in first.trades)
+    assert all(t.exit_time_ms >= t.entry_time_ms for t in first.trades)
 
 
 def test_rejects_unverified_candles():
@@ -67,6 +67,9 @@ def test_entry_fee_is_charged_once():
 
 def test_rejects_gaps_in_candle_series():
     rows = make_bars([100 + i for i in range(60)])
-    rows[20] = Bar(**{**{k: getattr(rows[20], k) for k in rows[20].__dataclass_fields__}, "timestamp_ms": 25 * 900_000})
+    rows[20:] = [
+        Bar(**{**{k: getattr(bar, k) for k in bar.__dataclass_fields__}, "timestamp_ms": bar.timestamp_ms + 900_000})
+        for bar in rows[20:]
+    ]
     with pytest.raises(ValueError, match="continuous"):
         run_backtest(rows, BacktestConfig(fast_ema=5, slow_ema=12, atr_period=5))
