@@ -107,7 +107,7 @@ As of 2026-12-05, the Stage 8.5 real-history regression changes are integrated i
 
 **Important integration boundary:** Stage 8.5 exercises real-history scenarios across these components, but it does not prove that every event path is orchestrated by one unified production runner. The legacy float-based `engine.py` has not been replaced. No private order execution exists.
 
-**Stage 8.6 implementation is in progress.** The unified runner now lives in `src/backtesting/lifecycle_simulation.py` as `run_unified_lifecycle_simulation(...)`. It owns one event loop and ordered ledger history while composing the existing entry-fill, adjusted liquidation-price, arbitration, protective-exit, liquidation-execution and ledger primitives. Synthetic tests cover LONG/SHORT exits, partial entry cancellation, carried protective fills, liquidation takeover and IOC survival, same-candle arbitration, funding ambiguity, and end-of-data behavior. The Stage 8.5 61-candle fixture now also exercises SHORT protective-exit and LONG liquidation scenarios through this runner. Optional complete 1m refinements are validated and flattened into the same lifecycle. The ledger now permits a candle-open entry fill to precede a same-bucket liquidation settlement, but rejects any fill after that settlement. Both Python GitHub Actions workflows passed on code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** in each workflow. This includes final 1m-refinement, carried-protective funding, and ledger event-ordering changes. The PR diff has been reviewed. The work remains on PR #3 and is not yet integrated into `main`; do not start Stage 9 before the PR is explicitly merged and the post-merge state is checked. Strategy research (Gate B onward) must wait until then.
+**Stage 8.6 implementation is in progress.** The unified runner now lives in `src/backtesting/lifecycle_simulation.py` as `run_unified_lifecycle_simulation(...)`. It owns one event loop and ordered ledger history while composing the existing entry-fill, adjusted liquidation-price, arbitration, protective-exit, liquidation-execution and ledger primitives. Synthetic tests cover LONG/SHORT exits, partial entry cancellation, carried protective fills, liquidation takeover and IOC survival, same-candle arbitration, funding ambiguity, and end-of-data behavior. The Stage 8.5 61-candle fixture now also exercises SHORT protective-exit and LONG liquidation scenarios through this runner. Optional complete 1m refinements are validated and used only to refine event arbitration; entry/protective/liquidation fill cadence, volume and `max_candles` remain on the declared parent interval. The ledger permits a candle-open entry fill to precede a same-bucket liquidation settlement, but rejects any fill after that settlement. The last completed CI on code head `7b70e57afc16c716a67467ee922780408901161e` passed **541 tests** in each Python workflow. Subsequent changes preserve parent-candle fill cadence when using 1m arbitration and update its regression test; latest-head CI and final diff review are pending. The work remains on PR #3 and is not integrated into `main`; do not start Stage 9 before the PR is explicitly merged and the post-merge state is checked. Strategy research (Gate B onward) must wait until then.
 
 ## 11. Non-negotiable safety rule
 
@@ -717,10 +717,11 @@ milliseconds. If supplied:
 - Last Price OHLCV and Mark Price OHLC must aggregate exactly to the parent.
   Quote turnover is also checked when the parent carries that field.
 - Missing minutes, conflicting aggregates, or incomplete mappings fail closed.
-- The runner flattens validated 1m segments and processes each minute in
-  chronological order. The first protective slice uses the trigger minute's
-  Last Price range/volume; carried slices use each following minute's Last
-  Price open and that minute's volume participation cap.
+- This behavior belongs to the separate `run_protective_exit_simulation`
+  contour. The unified lifecycle runner does not flatten minute bars for fills:
+  it uses validated 1m data only to refine event arbitration, while entry,
+  protective and liquidation fills plus `max_candles` remain parent-interval
+  based. This avoids silently changing order carry cadence in the unified run.
 - If SL and TP both trigger in the same 1m candle, the configured protective
   tie-break applies. If liquidation also triggers in that same minute,
   liquidation wins. No order is inferred inside a 1m candle.
