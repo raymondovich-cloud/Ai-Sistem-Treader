@@ -40,7 +40,7 @@ The project must progress in this order; an adapter being present does not close
 
 1. **Historical Mark Price:** acquisition and structural quality gate is closed for the supplied 90-day 15m/1h sample; see the real-data audit below. Backtest integration remains a later model task.
 2. **BTCUSDT instrument metadata:** current V5 response snapshot captured and parser expanded to all core price, quantity, leverage, funding, contract-identity, and server-time fields. Offline regression fixture and validation tests cover the snapshot. Ongoing metadata refresh/versioning is required before each reproducible experiment.
-3. **Initial and Maintenance Margin:** risk-tier parser and percentage normalization tests exist. Remaining: independently verify current API units/field semantics and implement tier selection, IM/MM, and deduction behavior with hand-calculated vectors.
+3. **Initial and Maintenance Margin:** a real 35-tier BTCUSDT snapshot has now been supplied and checked. The previous parser was wrong: it divided API rates by 100 and could not parse the lowest tier's empty `mmDeduction`. The parser has been corrected to preserve fractional rates, normalize only the lowest-tier empty deduction to zero, and validate the deduction recurrence. Remaining: implement tier selection and IM/MM calculations with hand-calculated vectors after margin-mode and fee assumptions are explicitly fixed.
 4. **Liquidation Price:** not implemented as an exchange-validated model. Requires explicit margin mode, position mode, wallet/position margin, fee assumptions, tier behavior, and authoritative formula verification.
 5. **Intrabar liquidation:** not integrated. Must use Mark Price high/low and document conservative ordering when OHLC cannot establish event order.
 6. **Partial fills:** not implemented in the simulator.
@@ -159,3 +159,45 @@ The read-only `InstrumentMetadata` model now parses these values directly from d
 **Stage 2 status:** current BTCUSDT instrument specification has been acquired, parsed, and covered by deterministic tests. This closes the metadata acquisition/validation gate for the timestamped snapshot. It does not mean these values are yet consumed by position sizing, margin, or the backtest; future experiments must refresh the metadata and persist the exact snapshot with experiment inputs.
 
 No margin or liquidation formula was changed in this stage. Risk Limit tier semantics and IM/MM implementation remain Stage 3.
+
+
+## BTCUSDT Risk Limit snapshot and parser correction (2026-12-05)
+
+A successful user-supplied Bybit V5 response for
+`GET /v5/market/risk-limit?category=linear&symbol=BTCUSDT` was reviewed.
+The exchange response timestamp is `1796480749323`
+(`2026-12-05T14:25:49.323Z`). It contains 35 BTCUSDT linear tiers, with
+position limits from 300,000 to 1,200,000,000 USDT.
+
+Important parser defect found during review: the existing adapter divided
+`maintenanceMargin` and `initialMargin` by 100. The real response proves
+these fields are already fractional rates: tier 1 MMR is `0.0033` (0.33%)
+and tier 2 MMR is `0.005` (0.5%). The previous conversion understated every
+rate by a factor of 100. The first tier also returns an empty `mmDeduction`;
+it is now accepted only when `isLowestRisk=1` and normalized to zero.
+Empty deductions on higher tiers fail closed.
+
+The adapter now checks:
+- response category and every row's symbol;
+- unique positive tier IDs and position limits;
+- exactly one lowest tier, which must be the first after sorting;
+- positive rates and `MMR < IMR`;
+- non-decreasing MMR across tiers;
+- every subsequent deduction against
+  `previous_limit * (current_MMR - previous_MMR) + previous_deduction`.
+
+All 34 recurrence checks match the supplied snapshot. The offline test fixture
+contains all 35 rows in reverse order to also verify sorting, exact rate
+normalization, and the highest-tier values.
+
+Official sources checked 2026-12-05:
+- Bybit V5 Get Risk Limit:
+  https://bybit-exchange.github.io/docs/v5/market/risk-limit
+- Bybit Help Center, Maintenance Margin (USDT Perpetual and Expiry Contracts):
+  https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
+
+**Stage 3 status:** exchange input parsing and snapshot validation are now
+corrected and covered by tests, but IM/MM formula implementation is not
+complete. Tier selection and calculation still require a declared margin
+mode, position mode, leverage policy, and fee treatment. Do not treat this
+parser correction as completion of Stage 3.
