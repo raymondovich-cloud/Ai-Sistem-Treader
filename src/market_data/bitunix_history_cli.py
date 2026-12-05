@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from src.exchange.bitunix_history_client import download_bitunix_history
-from src.market_data.history_storage import write_candles_csv
+from src.market_data.history_storage import write_quality_split
 from src.market_data.timeframes import find_missing_candles
 from src.market_data.watchlist import WATCHLIST
 
@@ -38,9 +38,9 @@ async def run(args):
             candles = await download_bitunix_history(symbol, interval, args.start, args.end)
             missing = find_missing_candles(candles, interval, args.start, args.end)
             output = args.output_dir / f"{symbol.upper()}_{interval}.csv"
-            write_candles_csv(candles, output, quality_status="source_bitunix")
+            verified = {c.open_time_ms for c in candles}\n            clean, quarantine, unverified = write_quality_split(\n                candles, output, verified_timestamps=verified\n            )
             print(f"{symbol.upper()} {interval}: {len(candles)} candles; "
-                  f"{len(missing)} missing; CSV: {output}")
+                  f"{len(missing)} missing; backtest-eligible CSV: {clean}")\n            if quarantine:\n                print(f"  Structurally invalid rows quarantined: {quarantine}")\n            if unverified:\n                print(f"  Unverified rows preserved separately: {unverified}")
             if missing:
                 print("  Missing UTC open times (first 20): " + ", ".join(map(str, missing[:20])))
 
