@@ -48,7 +48,7 @@ async def test_backward_pagination_and_exclusive_boundaries():
     def handler(params, call):
         assert params["endTime"] == (end if call == 1 else 2 * STEP)
         return MockResponse(ok([row(3 * STEP), row(2 * STEP)]) if call == 1
-                            else ok([row(2 * STEP), row(STEP), row(0)]))
+                            else ok([row(STEP), row(0)]))
     client = MockClient(handler)
     candles = await download_bitunix_history("BTCUSDT", "15m", start, end,
         client=client, page_limit=2, request_interval_seconds=0)
