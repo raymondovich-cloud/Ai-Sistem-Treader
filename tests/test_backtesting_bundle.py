@@ -50,7 +50,7 @@ def test_bundle_runner_processes_exact_six_datasets(monkeypatch, tmp_path):
 
     monkeypatch.setattr(bundle_cli.httpx, "get", lambda *args, **kwargs: FakeResponse())
     args = type("Args", (), {
-        "share_url": "https://example.invalid/share/test",
+        "share_url": "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/share/00000000-0000-4000-8000-000000000000",
         "equity": 10_000.0, "risk": 0.005, "leverage": 3.0,
         "fee": 0.00055, "slippage": 0.0002, "funding_8h": 0.0,
     })()
@@ -75,6 +75,12 @@ def test_bundle_rejects_unverified_source(monkeypatch):
             return {"schema_version": 1, "source": "other", "datasets": []}
 
     monkeypatch.setattr(bundle_cli.httpx, "get", lambda *args, **kwargs: FakeResponse())
-    args = type("Args", (), {"share_url": "https://example.invalid/share/test"})()
+    args = type("Args", (), {"share_url": "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/share/00000000-0000-4000-8000-000000000000"})()
     with pytest.raises(ValueError, match="source"):
+        bundle_cli.run_bundle(args)
+
+
+def test_bundle_rejects_arbitrary_share_host():
+    args = type("Args", (), {"share_url": "https://example.invalid/share/test"})()
+    with pytest.raises(ValueError, match="Cloudflare market-data"):
         bundle_cli.run_bundle(args)
