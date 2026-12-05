@@ -138,3 +138,8 @@ A separate Mark Price data path now exists:
 - incomplete or structurally invalid datasets are rejected instead of being silently repaired.
 
 This is still a separate research dataset. It has not been wired into the backtest or liquidation model. A real downloaded range must be inspected before Gate 1 can close. The official Mark Price endpoint contract was checked on 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
+
+
+## 15. Real Mark Price source validation workflow (2026-12-05)
+
+A manual-only GitHub Actions workflow, .github/workflows/mark-price-real-data-check.yml, downloads actual public Bybit V5 Mark Price candles for BTCUSDT at 15m and 1h over one shared UTC [start, end) range. It persists both CSV datasets and manifests and uploads them as one 14-day artifact. It uses no API credentials or private endpoints. The workflow must be started manually; its existence is not evidence that the API was reached. GitHub runner geolocation may result in HTTP 403. Stage 1 remains open until a successful artifact is inspected and independently validated.
