@@ -4,7 +4,7 @@
 
 ## Текущий этап
 
-Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно реализованы multi-candle Stop Loss / Take Profit exits, арбитраж SL / TP / Liquidation и модель ликвидационной лестницы: IOC-уменьшение позиции для Risk Limit tier выше минимального, повторная проверка риска и takeover остатка по Bankruptcy Price. Ledger учитывает выделенную изолированную маржу, funding и отдельное событие банкротства. Следующие незавершённые пункты — полная проверенная история Last Price + Mark Price + Funding и end-to-end регрессии на реальных данных. Полный entry-to-exit lifecycle пока не объединён в один вызов. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
+Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно реализованы multi-candle Stop Loss / Take Profit exits, арбитраж SL / TP / Liquidation и модель ликвидационной лестницы: IOC-уменьшение позиции для Risk Limit tier выше минимального, повторная проверка риска и takeover остатка по Bankruptcy Price. Ledger учитывает выделенную изолированную маржу, funding и отдельное событие банкротства. Для Stage 8 point 4 добавлен единый загрузчик Bybit V5 Last Price + Mark Price + Funding с проверкой парных временных сеток и provenance manifest. Сам пункт остаётся открытым до успешной реальной выгрузки и аудита; затем выполняются end-to-end регрессии на этих данных. Полный entry-to-exit lifecycle пока не объединён в один вызов. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -104,6 +104,27 @@ python -m src.market_data.mark_price_cli \
 - `BTCUSDT_<interval>_mark_price.manifest.json` — источник, endpoint/API, диапазон, время получения, версия кода, количество строк, отчёт качества и SHA-256 CSV.
 
 Сохранение отклоняется, если обнаружены пропуски, дубли, конфликтующие дубли, невалидный OHLC, неверное выравнивание или выход за запрошенный диапазон. Manifest подтверждает происхождение ответа от официального API и прохождение локальных проверок, но не гарантирует безошибочность исторической базы биржи. Сами файлы находятся в `.gitignore` и не должны попадать в Git.
+
+### Единый исторический пакет Last Price + Mark Price + Funding
+
+Для подготовки входных данных Stage 8 используется отдельный read-only загрузчик:
+
+```bash
+python -m src.market_data.bybit_history_bundle \
+  --start 2026-09-06T14:00:00Z \
+  --end 2026-12-05T14:00:00Z
+```
+
+Команда загружает BTCUSDT `category=linear` за единый UTC-интервал `[start, end)`:
+- Last Price OHLCV на 15m и 1h через `/v5/market/kline`;
+- Mark Price OHLC на 15m и 1h через `/v5/market/mark-price-kline`;
+- отдельные Funding Rate события через `/v5/market/funding/history`.
+
+Выход: четыре независимых CSV для Last/Mark Price, один `BTCUSDT_funding_rate.csv` и общий `BTCUSDT_history_bundle.manifest.json` с диапазоном, количеством строк, отчётами качества и SHA-256 каждого CSV. Last и Mark Price не объединяются в одну ценовую серию. Funding остаётся набором settlement events и не интерполируется по свечам.
+
+Загрузчик отклоняет неполные свечные ряды, несовпадение временных сеток Last/Mark, некорректный OHLC/объёмы, конфликтующие дубли и отсутствующие ожидаемые funding timestamps. Funding endpoint ограничен 200 событиями на ответ; полные страницы рекурсивно разбиваются на более узкие временные окна. Текущий `fundingInterval` из instrument metadata используется только как проверка расписания: исторические изменения funding interval без исторических снимков инструмента доказать нельзя. Это ограничение записывается в manifest.
+
+Сами выгруженные данные хранятся локально в `data/bybit_history/` и не должны попадать в Git. Успешные офлайн-тесты подтверждают парсер/валидатор, но не закрывают пункт: необходима фактическая выгрузка и проверка её manifest и CSV.
 
 ## Браузерная загрузка и общая ссылка
 
