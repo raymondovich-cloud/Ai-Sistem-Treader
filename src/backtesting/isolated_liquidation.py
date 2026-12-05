@@ -68,7 +68,7 @@ def _candidate_price(
     entry_price: Decimal,
     leverage: Decimal,
     tier: RiskLimitTier,
-) -> Decimal:
+) -> Decimal | None:
     entry_value = quantity * entry_price
     mmr = tier.maintenance_margin_rate
     deduction = tier.maintenance_margin_deduction
@@ -84,7 +84,7 @@ def _candidate_price(
         raise ValueError(f"invalid liquidation denominator for risk tier {tier.risk_id}")
     price = numerator / denominator
     if not price.is_finite() or price <= _ZERO:
-        raise ValueError(f"non-positive liquidation price for risk tier {tier.risk_id}")
+        return None
     return price
 
 
@@ -133,9 +133,10 @@ def calculate_isolated_liquidation_price(
             leverage=leverage,
             tier=tier,
         )
-        candidate_value = quantity * candidate
-        if lower_limit < candidate_value <= tier.risk_limit_value:
-            valid.append((tier, candidate, candidate_value))
+        if candidate is not None:
+            candidate_value = quantity * candidate
+            if lower_limit < candidate_value <= tier.risk_limit_value:
+                valid.append((tier, candidate, candidate_value))
         lower_limit = tier.risk_limit_value
 
     if len(valid) != 1:
