@@ -143,7 +143,7 @@ def test_mark_price_rejects_misaligned_candle_timestamp():
 
     with client_for(handler) as client:
         with pytest.raises(ValueError, match="misaligned"):
-            fetch_mark_price_klines("BTCUSDT", "15", 0, 0, client=client)
+            fetch_mark_price_klines("BTCUSDT", "15", 0, 900_000, client=client)
 
 
 def test_mark_price_rejects_response_symbol_mismatch():
