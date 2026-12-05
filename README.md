@@ -220,3 +220,16 @@ Run focused tests: `pytest -q tests/test_bitunix_history.py`. Full suite: `pytes
 ## Инструкции для AI-разработки
 
 Перед изменением Python-кода агент обязан прочитать [AGENTS.md](AGENTS.md), [docs/agent.md](docs/agent.md) и подходящие инструкции из [docs/agent-skill/](docs/agent-skill/README.md). Проект использует Python 3.11+ (CI — Python 3.12), pytest и зависимости из `requirements.txt`. Основные финансовые вычисления выполняются через `Decimal`; Bybit API-адаптеры остаются read-only. Порядок разработки и ограничения по марже/ликвидации определены в этих документах.
+
+
+### Проверка реальной Mark Price выгрузки через GitHub Actions
+
+Для проверки именно реального ответа Bybit (а не моков в pytest) добавлен ручной workflow **Real Bybit Mark Price history check**:
+
+1. Открой вкладку **Actions** репозитория.
+2. Выбери **Real Bybit Mark Price history check** и нажми **Run workflow**.
+3. Оставь диапазон по умолчанию 2026-11-01T00:00:00Z — 2026-12-01T00:00:00Z либо задай другой закрытый UTC-диапазон, выровненный одновременно по 15m и 1h.
+4. Запусти workflow. Он запросит публичный Bybit V5 Mark Price endpoint для BTCUSDT на 15m и 1h, проверит полноту, сохранит CSV и manifest.
+5. После завершения открой артефакт **bybit-btcusdt-mark-price-history**. Внутри должны быть два CSV и два manifest-файла.
+
+Workflow не использует API-ключи, приватные endpoints или торговые операции. GitHub-hosted runner может получить HTTP 403 из-за географии своего IP; это считается ограничением среды, а не успешной проверкой. Не обходи геоблокировки. При ошибке нужно сохранить лог запуска и выбрать разрешённую среду выполнения.
