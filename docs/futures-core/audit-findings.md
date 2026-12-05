@@ -731,7 +731,8 @@ Implemented in this increment:
   Responses at the 200-row cap trigger recursive time-window splitting.
 - Funding events are deduplicated by settlement timestamp; conflicting rates
   at the same timestamp are rejected.
-- Paired-series quality audit checks exact Last/Mark timestamp equality,\n  and 1h bars against the aggregation of their four 15m source bars,
+- Paired-series quality audit checks exact Last/Mark timestamp equality,
+  and 1h bars against the aggregation of their four 15m source bars,
   complete candle coverage, OHLC, volumes, duplicates, range and alignment.
 - Funding quality audit checks duplicate/conflicting timestamps, invalid or
   out-of-range events, missing expected timestamps, and irregular schedule.
