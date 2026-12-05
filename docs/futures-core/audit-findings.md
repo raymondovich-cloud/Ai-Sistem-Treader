@@ -2,69 +2,63 @@
 
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
-**Branch:** main  
-**Status:** Research simulator. Stage 3 margin, Stage 4 liquidation-price, Stage 5 trigger-detection, Stage 6 partial-fill, and Stage 7 ledger primitives are implemented and tested within their declared scopes; they are not yet integrated as one end-to-end backtest position/account lifecycle.
+**Branch:** `main` at merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`  
+**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. The repository is still a research/simulation system; no private order execution or live trading is implemented.
 
-## Confirmed implementation state
+## Current implementation state
 
 ### Market data
 
-- The existing general-purpose Bybit historical Kline downloader handles traded-price (Last Price) candles.
-- `src/backtesting/bybit_market_data.py` now contains read-only adapters for:
-  - Historical Mark Price Klines via `/v5/market/mark-price-kline`.
-  - BTCUSDT instrument metadata via `/v5/market/instruments-info`.
-  - BTCUSDT Risk Limit tiers via `/v5/market/risk-limit`.
-- `tests/test_bybit_market_data.py` contains mocked tests for basic Mark Price parsing/order, incomplete history rejection, range/symbol validation, instrument filter parsing, risk-tier sorting, percentage normalization, empty tiers, and API error handling.
-- These adapters are not yet evidence that Mark Price and metadata are consumed by the backtest engine. The backtest still uses the existing Last Price OHLC input path.
-- The current Mark Price adapter returns OHLC only; it does not provide volume, trade events, or tick-level intrabar order.
-- Instrument and tier adapters return normalized values but do not yet establish a versioned historical metadata store or effective-time snapshots.
+- Public Bybit V5 adapters and historical loaders exist for Last Price OHLCV, Mark Price OHLC and Funding Rate events.
+- Last Price and Mark Price remain distinct series. The Stage 8.4 user-supplied bundle was inspected for a seven-day range only: five CSV hashes matched their manifests; candle grids were complete and aligned; all 168 hourly Last Price and 168 hourly Mark Price bars exactly matched aggregation of their four 15m source bars.
+- This closes the supplied seven-day sample only. It does not establish a verified 90-day history or independently authenticate the archive's origin.
+- Instrument metadata and Risk Limit tiers have read-only adapters and deterministic parsing tests. The Stage 8.5 regression uses fixed test fixtures for instrument filters and tiers, not a versioned historical metadata snapshot.
 
-### Backtest and accounting
+### Simulation and accounting components
 
-- The backtest consumes OHLC candles whose timestamps are candle-open times. Its established input path is Last Price OHLC.
-- Position sizing caps gross notional using `equity * max_leverage`. This is a notional/leverage ceiling, not a complete initial-margin, maintenance-margin, or liquidation model.
-- The engine does not yet integrate Bybit maintenance-margin tiers, `mmDeduction`, isolated wallet balance, extra margin, liquidation fees, or Mark Price-triggered liquidation.
-- The trade record contains aggregate entry and exit fills. Partial fills, per-fill timestamps/prices/fees, maker/taker distinctions, rejects, and cancellations are not represented.
-- The configured fee is a flat assumption, not a verified account fee tier or an order-type-specific maker/taker model.
-- At end of available data, an open position is synthetically closed at the final candle close with configured exit slippage and fee. This is a dataset-boundary convention, not exchange liquidation or a guaranteed executable fill.
-- Pending signals that have no following candle are not executed.
+- `src/backtesting/integrated_simulation.py` provides an entry-side integration contour: next-candle entry timing, Last Price partial fills, Mark Price IM/MM and liquidation-price updates, intrabar liquidation trigger checks, explicit funding events and Decimal ledger updates.
+- `src/backtesting/protective_exits.py` and `src/backtesting/intrabar_arbitration.py` provide protective SL/TP execution and same-candle arbitration. This runner starts from an already-open position.
+- `src/backtesting/liquidation_execution.py` provides a separate modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
+- `src/backtesting/ledger.py` contains Decimal accounting events and reconciliation invariants.
+- These components are covered by unit and integration tests, but the complete entry → position management → protective exit / liquidation → final ledger lifecycle is not yet orchestrated by one unified runner.
+- The legacy float-based `engine.py` remains and has not been replaced by the newer Decimal components.
 
-### Funding
+### Stage 8.5 real-history regression
 
-Funding settlement handling was updated to evaluate events through the candle end. When stop/target exit timing is ambiguous inside the same OHLC candle, adverse funding payments are included conservatively and uncertain favorable credits are suppressed.
-Historical funding price remains a one-minute candle-open proxy, not a tick-exact settlement snapshot. Funding rates/history must be verified before decision-grade performance analysis.
+- A deterministic fixture contains 61 continuous paired BTCUSDT 15m Last Price / Mark Price candles and two historical Funding Rate events.
+- The SHORT scenario covers next-candle entry, two funding settlements, Mark Price Take Profit and carried partial exits through the Decimal ledger.
+- The LONG scenario covers entry, Mark Price intrabar liquidation trigger and isolated Bankruptcy Price takeover through the liquidation ledger event.
+- The fixture and assumptions are documented in the Stage 8.5 section below.
+- Both Python GitHub Actions workflows passed on PR head `d73e072f782fa39ab410aee23ec88205716bb2a6`: 515 tests each. The changes were merged into `main` by merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`. Tests ran in GitHub Actions; no local pytest run is claimed. No separate post-merge push-triggered workflow result is asserted here.
 
 ## Ordered implementation gates and remaining blockers
 
-The project must progress in this order; an adapter being present does not close an integration gate.
+1. **Historical Mark Price data:** loader, persistence, provenance and quality validation are implemented. The supplied seven-day Last/Mark/Funding bundle was inspected and passed the documented checks. A 90-day validated bundle is not established.
+2. **BTCUSDT instrument metadata:** public V5 snapshot parser and tests exist. Refresh and preserve a timestamped metadata/risk-tier snapshot for each reproducible experiment.
+3. **Initial / Maintenance Margin:** Decimal Isolated / One-Way model implemented and tested against the supplied 35-tier fixture. It is not a universal model for Cross Margin or Hedge Mode.
+4. **Liquidation Price:** Decimal Isolated / One-Way theoretical estimate implemented and tested, including self-consistent Risk Limit tier inference. It is not the actual execution price.
+5. **Intrabar liquidation detection:** Mark Price high/low trigger detection implemented and tested. OHLC cannot reveal the exact intrabar path or event timestamp.
+6. **Partial fills:** Last Price OHLCV fill simulation implemented and tested, with explicit participation and slippage assumptions.
+7. **Ledger:** event-based Decimal ledger implemented and tested, including funding, fees, realized/unrealized PnL and isolated allocated margin under documented assumptions.
+8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **The next unfinished gate is Stage 8.6 — unified lifecycle integration.** The entry contour, protective-exit runner, liquidation-settlement runner and ledger must be orchestrated into one coherent simulation lifecycle with explicit event ordering and full accounting invariants. This gate has not yet been implemented or tested.
 
-1. **Historical Mark Price:** acquisition and structural quality gate is closed for the supplied 90-day 15m/1h sample. A verified 5m persisted sample is not yet established. Backtester integration remains outstanding.
-2. **BTCUSDT instrument metadata:** current V5 snapshot and parser regression tests are present. Metadata must be refreshed and versioned for each reproducible experiment.
-3. **Initial and Maintenance Margin:** implemented and tested for the supplied 35-tier BTCUSDT snapshot and declared Isolated + One-Way assumptions. The mode-specific Bybit formula and fee treatment are documented.
-4. **Liquidation Price:** implemented and tested for the declared model, including self-consistent tier inference. This is a theoretical estimate, not liquidation execution.
-5. **Intrabar liquidation:** standalone Mark Price high/low trigger detector implemented and tested; not integrated into the baseline backtester and does not model liquidation fills.
-6. **Partial fills:** standalone Last Price OHLCV execution simulator implemented and tested; Mark Price is paired separately. It is not integrated into the baseline backtester.
-7. **Ledger:** standalone event-based Decimal ledger implemented and tested. It consumes Stage 6 fills through an adapter, recalculates IM/MM through Stage 3, and reconciles balance/equity/fees/funding. It is not integrated into the baseline backtester and does not generate liquidation execution.
-8. **Comprehensive analytical-core tests:** not complete. Remaining work includes integration of the existing primitives into a single position/account lifecycle, real paired 5m data validation if 5m is selected, event-order and liquidation/stop arbitration tests, and regression tests over verified historical intervals.
-
-Do not describe the baseline `engine.py` as liquidation-aware, margin-accurate, partial-fill-aware, or exchange-execution-accurate; the separate risk, fill, and ledger primitives are not yet integrated into it.
+Do not describe the legacy `engine.py` as margin-aware, liquidation-aware, partial-fill-aware or execution-accurate. Do not describe the newer components as a unified full-lifecycle runner until Stage 8.6 is implemented and its tests pass.
 
 ## Accounting invariants
 
-For the current single-fill simulator:
-- Each closed trade must satisfy `net_pnl = gross_pnl - fees - funding`.
-- Final realized equity must satisfy `final_equity = initial_equity + sum(trade.net_pnl)`.
-- Open-position unrealized equity marks are estimates based on Last Price candle data and must not be presented as exchange Mark Price equity.
-
-The event ledger additionally enforces `balance = initial_balance + realized_pnl - fees_paid + funding_cashflow + external_cashflows` and `equity = balance + unrealized_pnl` after every event. Isolated initial margin is tracked as reserved capital and is not posted as a cash expense.
+- Each closed trade must reconcile gross PnL, fees and funding to net PnL.
+- The ledger enforces balance reconciliation and `equity = balance + unrealized_pnl` after events.
+- Isolated initial margin is tracked as allocated/reserved capital, not posted as a cash expense.
+- OHLC-based marks and fills are simulation estimates, not tick-level exchange account statements.
 
 ## Safety status
 
-- No private order execution is implemented in the reviewed Python exchange adapters.
 - Public Bybit adapters are read-only.
+- No private order placement, cancellation or position modification is implemented.
 - `enable_live_trading` remains `false` by default and `trading_mode` remains `signals`.
 - No live order placement is authorized by this document.
 
+**Historical log note:** the dated implementation entries below preserve the progression and verification history at the time each change was made. Statements in those historical entries such as “Stage 8 remains open” or “PR #1 is unmerged” are snapshots from earlier commits and are superseded by the current status above and the final Stage 8.5 closure entry below.
 
 ## Mark Price pagination correction (2026-12-05)
 
@@ -812,4 +806,4 @@ Declared test assumptions:
 - Funding history supplies the rate but not the exact settlement Mark Price in this bundle. The tests use the Mark Price 15m candle open at the settlement timestamp as an explicit proxy; the resulting funding cashflow is not tick-exact.
 - OHLC does not reveal intrabar path. Liquidation is evaluated on Mark Price low/high; execution and protective fills use the documented Last Price OHLC proxies. Modeled bankruptcy takeover is not a real exchange fill.
 
-The protective-exit replay now tracks processed funding event IDs so a settlement at a candle boundary is not posted again by the following candle. This change is covered by the real-history scenario. GitHub Actions on commit `828861e8e72576124047303e9ce6105114637b53` passed both workflows on 2026-12-05: Python unit tests **515 passed** (run `47556611878`) and full Python tests **515 passed** (run `47556612051`). Tests ran in CI; no local pytest run is claimed. PR #1 remains open and unmerged, so Stage 8.5 is implementation/test-green but its main-branch integration gate is pending. The legacy float-based `engine.py` is not replaced and no live order execution is added.
+The protective-exit replay tracks processed funding event IDs so a settlement at a candle boundary is not posted again by the following candle. This is covered by the real-history scenario. GitHub Actions on PR head `d73e072f782fa39ab410aee23ec88205716bb2a6` passed both Python workflows: Python unit tests **515 passed** and full Python tests **515 passed**. Tests ran in CI; no local pytest run is claimed. PR #1 was subsequently merged into `main` on 2026-12-05; merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`. Stage 8.5 is therefore integrated into `main`. The legacy float-based `engine.py` is not replaced and no live order execution is added. Stage 8.6 — unified lifecycle integration — remains the next unimplemented gate.

@@ -103,23 +103,20 @@ A gate requires documented evidence and passing tests; code merely running is in
 
 ## 10. Current repository baseline and immediate next work
 
-The repository already has a Bybit V5 public linear market-data client, historical candle downloader and data-quality checks, 15m/1h support, an offline one-symbol EMA-cross backtest baseline with LONG and SHORT, tests for determinism/candle quality/gaps/fee accounting, and live trading disabled with no private order execution.
+As of 2026-12-05, the Stage 8.5 real-history regression changes are integrated into `main` (merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`). The PR-head Python CI workflows both passed with 515 tests. The repository has separate tested components for entry simulation, protective exits, same-candle arbitration, liquidation settlement, and Decimal ledger accounting, plus a real-history regression fixture.
 
-Immediate work:
-1. Restrict active research configuration and reporting to BTCUSDT while retaining multi-symbol historical utilities if useful.
-2. Audit backtest accounting, especially funding sign/timing, entry/exit slippage, stop/target gaps, and forced end-of-data closure.
-3. Introduce explicit market-state and strategy-intent contracts.
-4. Implement a first multi-timeframe LONG/SHORT candidate only after contracts are agreed.
-5. Keep private exchange access and live execution out of scope until later gates.
+**Important integration boundary:** Stage 8.5 exercises real-history scenarios across these components, but it does not prove that every event path is orchestrated by one unified production runner. The legacy float-based `engine.py` has not been replaced. No private order execution exists.
+
+Next planned work is **Stage 8.6 — unified simulation lifecycle integration**. It must first be specified against the current APIs and tests, then integrate the existing components without duplicating financial formulas. Acceptance requires a single coherent position/account lifecycle, explicit event ordering and fail-closed behavior, ledger invariants throughout the lifecycle, and focused plus full regression tests. Stage 8.6 is planned, not implemented or tested yet. Strategy research (Gate B onward) must wait until this integration gate is closed.
 
 ## 11. Non-negotiable safety rule
 
 Until Gates A–E pass and separate explicit authorization is given, the system must not place real orders. `ENABLE_LIVE_TRADING=false` remains the required default. A configuration flag alone is not proof that live execution is implemented or safe.
 
 
-## 12. Implementation status update (2026-12-05)
+## 12. Historical implementation status note (2026-12-05)
 
-The repository now includes a read-only Bybit adapter in `src/backtesting/bybit_market_data.py` for historical Mark Price Klines, BTCUSDT instrument metadata, and Risk Limit tiers. Focused mocked tests are in `tests/test_bybit_market_data.py`. These are data-access foundations only: the current backtest has not yet integrated these series and metadata into its calculations. Initial/Maintenance Margin, liquidation price, and intrabar Mark Price liquidation remain subsequent implementation gates. See [audit-findings.md](audit-findings.md) for the evidence-based status and remaining blockers.
+This section records the earlier adapter milestone only. Its statement that margin, liquidation and intrabar checks remained future gates was accurate at that point in the implementation history, but is superseded by Sections 18–27 below and the current repository status in Section 10. The read-only Bybit adapter remains the public-data boundary; later sections document the subsequent risk primitives, simulation contours, historical bundle and regression coverage. See [audit-findings.md](audit-findings.md) for the current evidence-based status.
 
 
 ## 13. Mark Price adapter correction (2026-12-05)
@@ -351,8 +348,9 @@ https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
 
 **Stage 4 status:** formula and self-consistent tier inference are
 implemented with deterministic Decimal tests, including LONG/SHORT and
-the full 35-tier snapshot. Stage 4 remains in progress until focused and
-full CI pass and the implementation is reviewed.
+the full 35-tier snapshot. The implementation and its regression coverage
+are complete for the declared Isolated / One-Way model; this does not model
+actual liquidation execution.
 
 
 ## 20. Stage 4 boundary: 1x LONG may have no positive liquidation price
@@ -883,6 +881,27 @@ Official V5 endpoint contracts checked 2026-12-05:
 - https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
 
 
-### Stage 8.5 real-history regression scope
+### Stage 8.5 — real-history regression and integration status
 
-The real-history regression fixture and current test assumptions are documented in `docs/futures-core/audit-findings.md`. These scenarios are deterministic software regressions, not a strategy-performance evaluation. Historical Funding Rate records do not include the exact settlement Mark Price; the test uses the Mark Price 15m candle open at each settlement timestamp as an explicit proxy. The test instrument filters and Risk Limit tiers are fixed fixtures, not historical exchange metadata snapshots. No result from these tests is decision-grade or evidence of profitability.
+The Stage 8.5 regression changes were merged into `main` on 2026-12-05 (merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`). Both PR-head Python CI workflows passed with 515 tests each. Tests ran in GitHub Actions; no local pytest run is claimed.
+
+The fixture contains 61 continuous paired BTCUSDT 15m Last Price / Mark Price candles and two Funding Rate events. It covers a SHORT entry → funding → Mark Price TP / partial exits path and a LONG entry → Mark Price liquidation trigger → isolated bankruptcy-price ledger settlement path. These are deterministic regression scenarios, not a strategy-performance evaluation or a single unified full-cycle runner.
+
+Assumptions and limitations: Isolated Margin / One-Way; test instrument filters and Risk Limit tiers are fixed fixtures rather than historical metadata snapshots; taker fee 0.001; zero spread and impact for these vectors; Mark Price 15m open at the funding timestamp is used as a proxy because the fixture has no exact settlement Mark Price. OHLC does not reveal intrabar path. These results are not decision-grade evidence and do not establish profitability.
+
+**Next planned gate — Stage 8.6:** unify the existing entry, position, margin, protective-exit, liquidation-settlement and ledger components in one explicitly specified simulation lifecycle. This work has not started. Do not treat Stage 8.5 as proof that the legacy float-based baseline engine has been replaced.
+
+
+## 28. Stage 8.5 closure and next gate
+
+Stage 8.5 is complete and integrated into `main` as of merge commit
+`fb742a8105dc93f56b33ad02b032a48792af4313`. The two Python CI workflows
+passed on the PR head with 515 tests each. The tests validate the committed
+regression fixture and declared model assumptions; they do not establish
+strategy profitability, tick-level event ordering, or a unified production
+runner.
+
+Stage 8.6 is the next planned engineering gate. Its scope is to integrate the
+existing simulation components into one coherent position/account lifecycle.
+The interface contract, event ordering, state transitions and acceptance tests
+must be specified before implementation. Stage 8.6 is not yet implemented.
