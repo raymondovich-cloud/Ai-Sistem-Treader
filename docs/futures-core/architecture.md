@@ -107,7 +107,7 @@ As of 2026-12-05, the Stage 8.5 real-history regression changes are integrated i
 
 **Important integration boundary:** Stage 8.5 exercises real-history scenarios across these components, but it does not prove that every event path is orchestrated by one unified production runner. The legacy float-based `engine.py` has not been replaced. No private order execution exists.
 
-Next planned work is **Stage 8.6 — unified simulation lifecycle integration**. It must first be specified against the current APIs and tests, then integrate the existing components without duplicating financial formulas. Acceptance requires a single coherent position/account lifecycle, explicit event ordering and fail-closed behavior, ledger invariants throughout the lifecycle, and focused plus full regression tests. Stage 8.6 is planned, not implemented or tested yet. Strategy research (Gate B onward) must wait until this integration gate is closed.
+**Stage 8.6 is in progress at the contract/specification gate.** The agreed interface, lifecycle states, candle/funding event ordering, risk-price consistency requirement, ledger invariants, test matrix, and implementation sequence are documented in [stage-8-6-lifecycle-contract.md](stage-8-6-lifecycle-contract.md). No unified runner or shared adjusted-liquidation helper has been implemented yet; no Stage 8.6 tests have run. The next implementation increment is to extract and test the shared adjusted isolated liquidation-price calculation, then build the unified lifecycle runner on existing primitives. Strategy research (Gate B onward) must wait until Stage 8.6 is implemented and its acceptance suite passes.
 
 ## 11. Non-negotiable safety rule
 
