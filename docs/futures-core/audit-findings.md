@@ -645,3 +645,14 @@ Tests were executed by GitHub Actions. No local test run is claimed.
 Stage 8 remains open for the agreed liquidation-execution policy, complete
 historical Last Price + Mark Price + Funding data validation, and real-data
 end-to-end regression scenarios.
+
+
+**Final follow-up validation:** the arbitrator also rejects Stop Loss / Take
+Profit levels that are ordered incorrectly for the selected position side.
+Commit `4062474f6be55edb00dd2f13bedffe428b349f94` passed on GitHub Actions /
+Python 3.12:
+- Full Python workflow: **492 passed in 1.00s**.
+- Offline Python unit workflow: **492 passed in 0.87s**.
+- GitHub Pages build/deploy: success.
+
+This is the latest verified code state for Stage 8 point 2.
