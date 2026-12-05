@@ -90,8 +90,11 @@ async function downloadSeries(symbol,frame,start,end,onPage){
  const valid=rows.filter(r=>r._valid).map(({_valid,...r})=>r);
  const invalid=rows.filter(r=>!r._valid).map(({_valid,...r})=>r);
  const expected=Math.floor((end-start)/frame.ms);
- const missing=Math.max(0,expected-rows.length);
- return {rows,valid,invalid,expected,missing,duplicates,pageCount};
+ const present=new Set(rows.map(r=>r.timestamp_ms));
+ const missingTimestamps=[];
+ for(let t=start;t<end;t+=frame.ms){if(!present.has(t))missingTimestamps.push(t)}
+ const missing=missingTimestamps.length;
+ return {rows,valid,invalid,expected,missing,missingTimestamps,duplicates,pageCount};
 }
 function addResult(symbol,frame,data){
  const wrap=document.createElement("div");wrap.className="result";
