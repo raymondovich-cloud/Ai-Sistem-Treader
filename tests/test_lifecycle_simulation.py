@@ -361,6 +361,33 @@ def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
     )
 
 
+def test_funding_settles_while_carried_protective_order_has_no_fill():
+    rows = (
+        market_bar(last_low="48000", mark_low="48000", volume="0.010"),
+        market_bar(
+            2 * INTERVAL, last_open="50000", last_high="50100",
+            last_low="49900", last_close="50000", volume="0",
+            mark_open="50000", mark_high="50100", mark_low="49900",
+            mark_close="50000",
+        ),
+    )
+    result = run(
+        bars=rows,
+        partial=partial_config(exit_rate="0.000001", max_candles=3),
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        funding=(FundingSettlementEvent(
+            "funding-during-carried-exit", 750_000, D("0.001"), D("50000")
+        ),),
+    )
+    assert result.status == "open_at_end"
+    assert result.protective_state.active is True
+    assert result.protective_fills == ()
+    assert result.funding_event_ids == ("funding-during-carried-exit",)
+    assert result.ledger.final.funding_cashflow == D("-0.500000")
+
+
 def test_funding_and_protective_trigger_in_same_candle_fail_closed():
     with pytest.raises(ValueError, match="funding settlement and intrabar protective exit"):
         run(
