@@ -57,15 +57,15 @@ def test_risk_tier_boundary_is_inclusive_and_next_cent_moves_up(tiers):
 
 def test_tier_two_maintenance_margin_includes_deduction(tiers):
     result = calculate_isolated_margin(
-        side="LONG", quantity=D("6"), entry_price=D("50000"),
+        side="LONG", quantity=D("6.1"), entry_price=D("50000"),
         mark_price=D("50000"), leverage=D("10"), tiers=tiers,
         taker_fee_rate=D("0.001"),
     )
     assert result.risk_tier_id == 2
-    # MM base = 300,000 * 0.005 - 510 = 990; close fee = 270.
-    assert result.maintenance_margin_base == D("990.000")
-    assert result.estimated_close_fee == D("270.0000")
-    assert result.maintenance_margin == D("1260.0000")
+    # MM base = 305,000 * 0.005 - 510 = 1,015; close fee = 274.5.
+    assert result.maintenance_margin_base == D("1015.0000")
+    assert result.estimated_close_fee == D("274.50000")
+    assert result.maintenance_margin == D("1289.50000")
 
 
 def test_rejects_leverage_above_selected_tier_maximum(tiers):
