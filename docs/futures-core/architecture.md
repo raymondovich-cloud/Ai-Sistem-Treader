@@ -383,3 +383,37 @@ by an explicit fail-closed regression. GitHub Actions on commit
 both the full Python and offline unit-test workflows. Stage 4 is closed for
 the declared model scope and supplied BTCUSDT tier snapshot; this is not
 backtester integration or validation of exchange liquidation execution.
+
+
+## 21. Stage 5 — intrabar liquidation trigger detection
+
+The isolated liquidation-price equation in
+`src/backtesting/isolated_liquidation.py` is unchanged. Stage 5 is a
+separate detector in `src/backtesting/intrabar_liquidation.py`: it accepts
+a previously calculated positive liquidation-price Decimal and one
+`MarkPriceBar`. It neither derives nor adjusts the liquidation price.
+
+For a LONG, liquidation is considered touched when Mark Price low is less
+than or equal to the supplied liquidation price. For a SHORT, it is touched
+when Mark Price high is greater than or equal to that price. Equality counts.
+An opening gap through the threshold is flagged separately and records the
+candle open as the first observable Mark Price; an intrabar wick records the
+threshold as the crossed level. Neither value is an actual liquidation fill.
+
+The detector validates positive finite Decimal OHLC, OHLC relationships,
+timestamp, side, and liquidation price. It accepts only the typed Mark Price
+bar; Last Price candles are not an input. Candle interval alignment and
+series completeness remain responsibilities of the upstream Mark Price
+loader/quality gate.
+
+OHLC does not reveal the path within a candle. If a later simulator
+integration finds liquidation and a protective stop or target both touched
+in one candle, the conservative policy is to classify liquidation as the
+outcome (worst case for the position). This detector alone does not model
+protective orders, event timestamps, liquidation fees, bankruptcy price, or
+execution/fill price. It is a trigger-observation primitive, not a liquidation
+execution simulator.
+
+**Stage 5 scope:** the pure detector and offline tests are separate from and
+must not modify the Stage 4 formula. Backtester integration and combined
+stop/target event resolution remain explicitly unimplemented.

@@ -329,3 +329,15 @@ liquidation execution price. The 1x LONG boundary is explicitly handled:
 under the current zero-extra-margin assumptions, the formula has no positive
 liquidation price. Stage 4's focused and full Python CI have passed (389 tests
 in each workflow) for the declared model scope and supplied tier snapshot.
+
+
+## Stage 5 — Mark Price intrabar liquidation detection
+
+A separate offline detector checks a precomputed liquidation threshold
+against Bybit BTCUSDT Mark Price candle OHLC: LONG uses low <= threshold,
+SHORT uses high >= threshold, with equality included. Opening gaps are
+reported separately. This module does not recalculate liquidation price,
+estimate a fill, or integrate liquidation into the baseline backtester.
+If a future candle simulation sees liquidation and a protective exit in the
+same candle, liquidation is the conservative outcome. Stage 5 remains
+subject to passing focused and full CI.

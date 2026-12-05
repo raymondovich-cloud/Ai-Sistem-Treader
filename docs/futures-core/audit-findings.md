@@ -353,3 +353,33 @@ regression are therefore closed for the supplied 2026-12-05 BTCUSDT snapshot
 and the assumptions stated above. This does not mean the calculation is
 integrated into the baseline backtester, nor does it validate actual
 liquidation execution. Stage 5 remains a separate next gate.
+
+
+## Stage 5 — Mark Price intrabar liquidation detection
+
+Implemented a separate pure detector at
+`src/backtesting/intrabar_liquidation.py`. It consumes one typed
+`MarkPriceBar`, LONG/SHORT direction, and a precomputed positive
+liquidation-price Decimal. It does not import or call the Stage 4 formula
+module and does not change its equations or tests.
+
+- LONG touch: Mark Price low <= liquidation price.
+- SHORT touch: Mark Price high >= liquidation price.
+- Exact equality is a touch.
+- An opening gap through the threshold is distinguished from an intrabar
+  crossing; the opening Mark Price is retained as the first observable
+  price. For a wick-only touch, the threshold is recorded as the crossed
+  level.
+- The result is a trigger observation only, never a claimed fill or actual
+  liquidation execution.
+- Invalid/non-finite prices, invalid OHLC, invalid timestamp, and unsupported
+  side fail closed. No Last Price series is accepted by the API.
+
+OHLC cannot establish the order of intrabar events. For a future integrated
+simulator, if liquidation and a stop/target are both touched in the same
+candle, liquidation must take precedence as the conservative worst-case
+classification. Stop/target collision handling and backtester integration
+are not implemented in this stage.
+
+Stage 5 focused and full CI verification are pending for the implementation
+commit. Stage 4 remains closed and unchanged.
