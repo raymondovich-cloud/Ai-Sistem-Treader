@@ -57,3 +57,17 @@ Mock HTTP responses. Cover:
 - Percentage normalization and tier ordering for risk-limit data.
 
 No unit test should depend on live Bybit availability.
+
+
+## Funding Rate history
+
+For the public V5 `/v5/market/funding/history` endpoint:
+- Request `category=linear`, uppercase `symbol`, both `startTime` and `endTime`, and `limit <= 200`.
+- The endpoint rejects a request with only `startTime`; the response timestamp field is `fundingRateTimestamp`.
+- Treat funding records as settlement events, not candles and not account-specific payment amounts.
+- Do not assume response ordering. Normalize by timestamp and reject conflicting duplicate timestamps.
+- When a time window returns the full 200-row limit, split the window and request both halves; do not assume that a capped response is complete.
+- Preserve the rate as Decimal. Do not infer the actual account cash flow without position quantity, direction, settlement eligibility, and account state.
+- Historical funding-interval changes cannot be reconstructed from current instrument metadata alone. Record the current interval as a diagnostic assumption and flag schedule gaps/irregularities rather than silently filling them.
+
+Official endpoint contract checked 2026-12-05: https://bybit-exchange.github.io/docs/v5/market/history-fund-rate.
