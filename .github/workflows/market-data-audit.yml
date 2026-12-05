@@ -24,7 +24,7 @@ on:
       bybit_base_url:
         description: Official Bybit public REST host (default api.bybit.com; api.bytick.com is an official alternative)
         required: true
-        default: https://api.bybit.com
+        default: https://api.bytick.com
         type: string
 
 permissions:
