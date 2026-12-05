@@ -115,31 +115,97 @@ def test_instrument_metadata_rejects_non_trading_contract():
             fetch_instrument_metadata(client=client)
 
 
-def test_risk_limit_tiers_are_sorted_and_keep_exchange_deductions():
+def test_risk_limit_parses_real_btcusdt_snapshot_without_percent_rescaling():
+    raw_tiers = [
+        ("1", "300000", "0.0033", "0.0066", "", "150.00"),
+        ("2", "2000000", "0.005", "0.01", "510", "100.00"),
+        ("3", "2600000", "0.0056", "0.0111", "1710", "90.00"),
+        ("4", "3200000", "0.0063", "0.0125", "3530", "80.00"),
+        ("5", "3800000", "0.0067", "0.0133", "4810", "75.00"),
+        ("6", "4400000", "0.0071", "0.0143", "6330", "70.00"),
+        ("7", "5000000", "0.0077", "0.0154", "8970", "65.00"),
+        ("8", "5600000", "0.0091", "0.0182", "15970", "55.00"),
+        ("9", "8500000", "0.01", "0.02", "21010", "50.00"),
+        ("10", "10000000", "0.013", "0.0222", "46510", "45.00"),
+        ("11", "14000000", "0.015", "0.025", "66510", "40.00"),
+        ("12", "20000000", "0.016", "0.0286", "80510", "35.00"),
+        ("13", "28000000", "0.02", "0.0333", "160510", "30.00"),
+        ("14", "38000000", "0.025", "0.04", "300510", "25.00"),
+        ("15", "50000000", "0.029", "0.05", "452510", "20.00"),
+        ("16", "55000000", "0.03", "0.0526", "502510", "19.00"),
+        ("17", "60000000", "0.035", "0.0556", "777510", "18.00"),
+        ("18", "65000000", "0.036", "0.0588", "837510", "17.00"),
+        ("19", "70000000", "0.038", "0.0625", "967510", "16.00"),
+        ("20", "75000000", "0.04", "0.0667", "1107510", "15.00"),
+        ("21", "80000000", "0.045", "0.0714", "1482510", "14.00"),
+        ("22", "85000000", "0.05", "0.0769", "1882510", "13.00"),
+        ("23", "90000000", "0.055", "0.0833", "2307510", "12.00"),
+        ("24", "95000000", "0.06", "0.0909", "2757510", "11.00"),
+        ("25", "100000000", "0.065", "0.1", "3232510", "10.00"),
+        ("26", "105000000", "0.07", "0.1111", "3732510", "9.00"),
+        ("27", "110000000", "0.085", "0.125", "5307510", "8.00"),
+        ("28", "115000000", "0.095", "0.1429", "6407510", "7.00"),
+        ("29", "120000000", "0.1", "0.1667", "6982510", "6.00"),
+        ("30", "150000000", "0.12", "0.2", "9382510", "5.00"),
+        ("31", "200000000", "0.14", "0.25", "12382510", "4.00"),
+        ("32", "250000000", "0.18", "0.3333", "20382510", "3.00"),
+        ("33", "400000000", "0.3", "0.5", "50382510", "2.00"),
+        ("34", "800000000", "0.42", "0.6993", "98382510", "1.43"),
+        ("35", "1200000000", "0.6", "1", "242382510", "1.00"),
+    ]
+
     def handler(request):
         assert request.url.path == "/v5/market/risk-limit"
+        assert dict(request.url.params) == {"category": "linear", "symbol": "BTCUSDT"}
+        rows = [{
+            "id": int(row[0]), "symbol": "BTCUSDT", "riskLimitValue": row[1],
+            "maintenanceMargin": row[2], "initialMargin": row[3],
+            "mmDeduction": row[4], "maxLeverage": row[5],
+            "isLowestRisk": 1 if row[0] == "1" else 0,
+        } for row in reversed(raw_tiers)]
         return httpx.Response(200, json={"retCode": 0, "result": {
-            "list": [
-                {"id": 2, "symbol": "BTCUSDT", "riskLimitValue": "200000",
-                 "maintenanceMargin": "1", "initialMargin": "2",
-                 "mmDeduction": "100", "maxLeverage": "50"},
-                {"id": 1, "symbol": "BTCUSDT", "riskLimitValue": "100000",
-                 "maintenanceMargin": "0.5", "initialMargin": "1",
-                 "mmDeduction": "0", "maxLeverage": "100"},
-            ], "nextPageCursor": "",
-        }})
+            "category": "linear", "list": rows, "nextPageCursor": "",
+        }, "time": 1796480749323})
+
     with client_for(handler) as client:
         tiers = fetch_risk_limit_tiers(client=client)
-    assert [tier.risk_id for tier in tiers] == [1, 2]
-    assert tiers[1].maintenance_margin_deduction == Decimal("100")
-    # Bybit publishes IM/MM rates in percent units (e.g. 0.5 means 0.5%).
-    assert tiers[0].maintenance_margin_rate == Decimal("0.005")
-    assert tiers[0].initial_margin_rate == Decimal("0.01")
 
+    assert len(tiers) == 35
+    assert tiers[0].risk_id == 1
+    assert tiers[0].is_lowest_risk is True
+    assert tiers[0].maintenance_margin_rate == Decimal("0.0033")
+    assert tiers[0].initial_margin_rate == Decimal("0.0066")
+    assert tiers[0].maintenance_margin_deduction == Decimal("0")
+    assert tiers[1].maintenance_margin_rate == Decimal("0.005")
+    assert tiers[1].initial_margin_rate == Decimal("0.01")
+    assert tiers[1].maintenance_margin_deduction == Decimal("510")
+    assert tiers[-1].risk_limit_value == Decimal("1200000000")
+    assert tiers[-1].maintenance_margin_rate == Decimal("0.6")
+    assert tiers[-1].maintenance_margin_deduction == Decimal("242382510")
+    for previous, current in zip(tiers, tiers[1:]):
+        assert current.maintenance_margin_deduction == (
+            previous.risk_limit_value
+            * (current.maintenance_margin_rate - previous.maintenance_margin_rate)
+            + previous.maintenance_margin_deduction
+        )
+
+
+def test_risk_limit_rejects_empty_deduction_outside_lowest_tier():
+    def handler(request):
+        return httpx.Response(200, json={"retCode": 0, "result": {
+            "category": "linear", "list": [{
+                "id": 1, "symbol": "BTCUSDT", "riskLimitValue": "300000",
+                "maintenanceMargin": "0.0033", "initialMargin": "0.0066",
+                "mmDeduction": "", "maxLeverage": "150", "isLowestRisk": 0,
+            }], "nextPageCursor": "",
+        }})
+    with client_for(handler) as client:
+        with pytest.raises(ValueError, match="empty outside the lowest"):
+            fetch_risk_limit_tiers(client=client)
 
 def test_risk_limit_rejects_empty_response():
     def handler(request):
-        return httpx.Response(200, json={"retCode": 0, "result": {"list": [], "nextPageCursor": ""}})
+        return httpx.Response(200, json={"retCode": 0, "result": {"category": "linear", "list": [], "nextPageCursor": ""}})
     with client_for(handler) as client:
         with pytest.raises(ValueError, match="no risk-limit tiers"):
             fetch_risk_limit_tiers(client=client)
