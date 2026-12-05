@@ -40,7 +40,7 @@
 5. **Intrabar liquidation detection:** Mark Price high/low trigger detection implemented and tested. OHLC cannot reveal the exact intrabar path or event timestamp.
 6. **Partial fills:** Last Price OHLCV fill simulation implemented and tested, with explicit participation and slippage assumptions.
 7. **Ledger:** event-based Decimal ledger implemented and tested, including funding, fees, realized/unrealized PnL and isolated allocated margin under documented assumptions.
-8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **Stage 8.6 — unified lifecycle integration is in progress at the contract/specification gate.** The agreed contract is in [stage-8-6-lifecycle-contract.md](stage-8-6-lifecycle-contract.md). Implementation remains outstanding: shared adjusted liquidation-price calculation, unified event loop, synthetic LONG/SHORT coverage, real-history runner regression, and full ledger-invariant checks.
+8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **Stage 8.6 — unified lifecycle integration is in progress at the contract/specification gate.** The agreed contract is in [stage-8-6-lifecycle-contract.md](stage-8-6-lifecycle-contract.md). The shared adjusted liquidation-price calculation is implemented and tested. Remaining work: unified event loop/state machine, synthetic LONG/SHORT lifecycle coverage, real-history regression through the single runner, and full ledger-invariant checks.
 
 Do not describe the legacy `engine.py` as margin-aware, liquidation-aware, partial-fill-aware or execution-accurate. Do not describe the newer components as a unified full-lifecycle runner until Stage 8.6 is implemented and its tests pass.
 
