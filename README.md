@@ -265,3 +265,18 @@ Workflow не использует API-ключи, приватные endpoints 
 Значения — timestamped snapshot, а не постоянные константы. Перед каждым воспроизводимым экспериментом их нужно обновлять и сохранять вместе с параметрами эксперимента. Тест использует точный fixture предоставленного ответа и проверяет Decimal-парсинг всех полей.
 
 **Этап 2 — получение и проверка метаданных BTCUSDT — закрыт для snapshot от 2026-12-05.** Метаданные пока не подключены к sizing или расчёту маржи. Следующий этап — Stage 3: проверка Risk Limit tiers и реализация Initial/Maintenance Margin. Официальный контракт: https://bybit-exchange.github.io/docs/v5/market/instrument.
+
+
+### Isolated margin calculation core (Stage 3 in progress)
+
+A pure Decimal calculation module now implements position-level Initial
+Margin and Maintenance Margin for the declared Bybit BTCUSDT Isolated
+Margin + One-Way model. It uses Mark Price notional for Risk Limit tier
+selection and MM, entry notional for IM and estimated closing taker fee,
+and rejects leverage above the selected tier maximum. The user's displayed
+standard-crypto futures rates are maker 0.036% and taker 0.1%; the estimated
+closing-fee reserve uses taker as specified by Bybit's position-margin
+formulas. See `docs/futures-core/architecture.md` for formulas and scope.
+
+This is not yet a liquidation model and is not integrated into the baseline
+backtester. Stage 3 remains open pending passing CI and review.
