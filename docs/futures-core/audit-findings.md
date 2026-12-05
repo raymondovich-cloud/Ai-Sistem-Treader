@@ -711,13 +711,10 @@ Official sources checked 2026-12-05:
 - Bybit Bankruptcy Price (last updated 2026-08-11).
 - Bybit Fees That You Need to Know (no liquidation fee for Perpetual/Futures).
 
-**Verification status:** the first GitHub Actions run on commit
-`0d191ae06ccdf3073614c466d47ac058251dc990` found two invalid test OHLC
-fixtures; 500 tests passed and 2 failed for fixture construction only.
-The fixtures were corrected in commit
-`f7c8629d43924f67c7cfa77ac2ab567963bd0f1e`. Final CI status for that commit
-is pending at the time of this document update; do not treat this point as
-closed until the full and unit Python workflows pass.
+**Verification status:** the initial run found two invalid test OHLC
+fixtures; they were corrected in commit
+`f7c8629d43924f67c7cfa77ac2ab567963bd0f1e`. The corrected code passed both
+full and offline Python workflows with **502 passed** on Python 3.12.
 
 
 ## Stage 8 — paired Last Price, Mark Price and Funding data acquisition
@@ -771,3 +768,24 @@ not closed until a real bundle is downloaded from an allowed network path and
 the CSV files, manifest, hashes, paired candle coverage and funding schedule
 are independently inspected. A successful mocked test or HTTP response alone
 is insufficient. No private endpoints or live orders were added.
+
+
+
+### Stage 8 point 4 — implementation verification (2026-12-05)
+
+The historical bundle downloader and quality gate are implemented and
+documented. GitHub Actions on commit
+`066bb6716966a128035a40cfbf1bff65381abe17` passed:
+- Full Python workflow: **511 passed in 0.98s**.
+- Offline Python unit workflow: **511 passed in 0.91s**.
+- GitHub Pages build/deployment: success.
+
+A subsequent CLI timestamp precision test and code-revision manifest change
+are in later commits; their CI result must be checked before declaring this
+increment verified. No local test run is claimed.
+
+**Data validation is not yet closed:** no real 90-day Last Price + Mark Price +
+Funding bundle has been downloaded and audited by this increment. The CLI
+must be run against the public Bybit endpoints, then the manifest, exact
+15m/1h row counts, funding coverage, and hashes must be reviewed. Do not mark
+Stage 8 point 4 complete based only on mocked tests.
