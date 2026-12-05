@@ -80,3 +80,20 @@ The Mark Price adapter's page traversal was corrected after checking the officia
 Official contract checked: https://bybit-exchange.github.io/docs/v5/market/mark-kline (Bybit V5; checked 2026-12-05).
 
 **Stage 1 status:** pagination and response validation are improved and have focused tests. Stage 1 is not yet complete: there is no dedicated persisted Mark Price dataset/provenance manifest, no real-data range audit, and the backtest still does not consume Mark Price candles.
+
+
+## Mark Price persistence and quality audit (2026-12-05)
+
+Implemented after the pagination correction:
+
+- `src/market_data/mark_price_storage.py` audits Mark Price bars independently of the Last Price Candle model; no synthetic volume fields are introduced.
+- The audit checks OHLC validity, interval alignment, requested half-open range, duplicates/conflicting duplicates, and missing candle opens. Missing data is never interpolated.
+- Persistence writes an ascending CSV and a JSON provenance manifest. The manifest records Bybit V5 endpoint/category/symbol/price type, interval, UTC range semantics, retrieval time, code version, row count, quality counts, and SHA-256 of the exact CSV bytes.
+- Persistence fails closed unless the complete requested range is structurally valid. CSV and manifest are written through temporary files and then replaced.
+- `src/market_data/mark_price_cli.py` exposes a closed-candle downloader for BTCUSDT 15m and 1h. Its public range is `[start, end)`; it converts to the adapter's inclusive end and rejects a range extending beyond the latest closed candle boundary.
+- Local data is written under `data/mark_price/`, which is ignored by Git.
+- Offline tests cover complete/incomplete ranges, duplicate/conflicting rows, invalid OHLC, range boundaries, manifest provenance/hash, fail-closed persistence, and CLI boundary conversion.
+
+Official API contract rechecked on 2026-12-05: Bybit V5 `GET /v5/market/mark-price-kline`. The endpoint documents five OHLC fields, newest-first ordering, and a maximum futures page size of 1000. An unfinished candle's close is not a finalized close; the CLI therefore stops at a closed-candle boundary. Source: https://bybit-exchange.github.io/docs/v5/market/mark-kline.
+
+**Stage 1 status:** adapter, offline quality checks, persistence, provenance manifest, and CLI are implemented with mocked tests. A real historical API download and review of its resulting coverage/manifest have not yet been performed. The backtest still does not consume Mark Price. Stage 1 remains open until an actual historical range is retrieved and inspected and the stored series is validated as a reproducible artifact.
