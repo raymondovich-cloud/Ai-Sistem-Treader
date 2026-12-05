@@ -718,3 +718,56 @@ The fixtures were corrected in commit
 `f7c8629d43924f67c7cfa77ac2ab567963bd0f1e`. Final CI status for that commit
 is pending at the time of this document update; do not treat this point as
 closed until the full and unit Python workflows pass.
+
+
+## Stage 8 — paired Last Price, Mark Price and Funding data acquisition
+
+Added `src/market_data/bybit_history_bundle.py` and
+`tests/test_bybit_history_bundle.py`.
+
+Implemented in this increment:
+- Read-only Bybit V5 BTCUSDT Last Price Kline download with reverse-time
+  pagination, Decimal parsing, OHLC/volume validation, and exact half-open
+  range completeness.
+- Reuse of the dedicated Mark Price Kline adapter for matching 15m/1h ranges.
+- Funding Rate History download using both `startTime` and `endTime`.
+  Responses at the 200-row cap trigger recursive time-window splitting.
+- Funding events are deduplicated by settlement timestamp; conflicting rates
+  at the same timestamp are rejected.
+- Paired-series quality audit checks exact Last/Mark timestamp equality,
+  complete candle coverage, OHLC, volumes, duplicates, range and alignment.
+- Funding quality audit checks duplicate/conflicting timestamps, invalid or
+  out-of-range events, missing expected timestamps, and irregular schedule.
+- Bundle persistence writes four distinct price CSVs, one funding CSV and a
+  manifest with source endpoints, range, counts, quality reports and SHA-256
+  hashes. Generated data is ignored by Git under `data/bybit_history/`.
+
+CLI example:
+
+```bash
+python -m src.market_data.bybit_history_bundle \
+  --start 2026-09-06T14:00:00Z \
+  --end 2026-12-05T14:00:00Z
+```
+
+The same 90-day half-open UTC range previously audited for Mark Price is used
+as the first comparison window. The package downloads both 15m and 1h
+Last/Mark candles and one interval-independent Funding Rate event series.
+
+**Important funding limitation:** the endpoint returns settlement rates and
+the current instrument metadata provides the current funding interval only.
+It does not provide a historical interval schedule. The manifest explicitly
+records this limitation. The quality gate compares events to the current
+interval as a diagnostic and fails closed on missing expected settlements or
+irregular timestamps; it does not interpolate or synthesize rates.
+
+Official Bybit V5 endpoint contracts checked 2026-12-05:
+- Get Kline: https://bybit-exchange.github.io/docs/v5/market/kline
+- Get Mark Price Kline: https://bybit-exchange.github.io/docs/v5/market/mark-kline
+- Get Funding Rate History: https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+
+**Status:** implementation and offline tests are added. Stage 8 point 4 is
+not closed until a real bundle is downloaded from an allowed network path and
+the CSV files, manifest, hashes, paired candle coverage and funding schedule
+are independently inspected. A successful mocked test or HTTP response alone
+is insufficient. No private endpoints or live orders were added.
