@@ -119,3 +119,20 @@ Run `47523530010` (workflow_dispatch, commit `bbdb05756ab13fe87a092ad947afbbaca0
 - Artifact upload step ran, but no files existed; GitHub reported that no artifact was uploaded.
 
 This is evidence of a network/geographic access block from this GitHub runner, not evidence about the quality or availability of Bybit historical candles. No Mark Price data was obtained, no CSV/manifest exists from this run, and expected candle counts were not validated. Do not retry the same GitHub-hosted runner expecting a different result and do not attempt to bypass regional restrictions. Stage 1 remains open.
+
+
+## Real Mark Price share-bundle audit (2026-12-05)
+
+A user-provided bundle from the production Market Data Share Worker was retrieved from its Workers KV record and independently checked against the stored CSV bytes and manifests.
+
+- Share record: `b95214fe-93f1-48f4-8459-68f78551d263` (schema version 2, `MARK_PRICE`).
+- Declared source: Bybit V5 `/v5/market/mark-price-kline`, category `linear`, symbol `BTCUSDT`.
+- Requested half-open UTC range: `[2026-09-06T14:00:00Z, 2026-12-05T14:00:00Z)` (90 days).
+- 15m: 8,640 expected and received; 9 pages; first open `2026-09-06T14:00:00Z`; last open `2026-12-05T13:45:00Z`; missing, duplicate, out-of-range, misaligned, invalid-OHLC, schema, and ordering errors: zero.
+- 1h: 2,160 expected and received; 3 pages; first open `2026-09-06T14:00:00Z`; last open `2026-12-05T13:00:00Z`; the same quality error counts: zero.
+- Independently recomputed SHA-256 values match the manifests: 15m `0e196ea0c1b74bf074614581dec9d41ab3e16ae762becb21b7811abcc0c31992`; 1h `f75019ad40ea90c9a3b90d42fc3baeca9846291991e4f3c843c9d804a616caaf`.
+- Cross-timeframe check: all 2,160 hourly OHLC bars exactly match aggregation of their four constituent 15m bars (open from first, high=max, low=min, close from fourth); no missing groups or mismatches.
+
+**Conclusion:** the supplied real-world bundle passes structural, coverage, integrity, and cross-timeframe consistency checks. This closes the historical Mark Price dataset acquisition/quality gate for this 90-day sample. It does not mean Mark Price has been integrated into the backtester or liquidation model.
+
+**Provenance limitations:** the share record and manifest declare the Bybit endpoint and the CSV hashes prove integrity of the stored bytes. The share service does not cryptographically attest the original HTTP response, and this audit did not independently replay all 10,800 candles against Bybit. Treat exchange origin as uploader/manifest provenance, not a cryptographic source signature. The Workers KV record has a 30-day TTL and is not a permanent archive; retain the share URL or export the bundle before expiry.

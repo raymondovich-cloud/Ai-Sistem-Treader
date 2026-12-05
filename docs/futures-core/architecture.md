@@ -148,3 +148,10 @@ A manual-only GitHub Actions workflow, .github/workflows/mark-price-real-data-ch
 ### 15.1 First real-data attempt (2026-12-05)
 
 The manual workflow was run once (`47523530010`). The GitHub-hosted AWS `us-west-2` runner received HTTP 403 from the public Bybit Mark Price endpoint on the first 15m request. No CSV/manifest was produced and the 1h request did not run. The artifact step found no files. This is a runner access restriction, not a successful data validation; Gate 1 remains open. Do not bypass Bybit regional restrictions or treat retries from the same runner region as meaningful.
+
+
+## 16. Real Mark Price dataset validation (2026-12-05)
+
+The user-provided 90-day BTCUSDT Mark Price bundle (Bybit V5 Mark Price Kline, linear) has been independently audited from its stored Workers KV record. The 15m series contains 8,640/8,640 candles and the 1h series 2,160/2,160. Both are ascending, aligned, in-range, structurally valid, and gap/duplicate-free. Recomputed CSV SHA-256 hashes match the manifests. All 2,160 1h OHLC bars exactly match aggregation of the four corresponding 15m bars.
+
+This completes the historical Mark Price data acquisition/quality gate for the supplied sample. It does not integrate Mark Price into the backtester or liquidation logic. Source attribution remains based on the uploader-provided manifest and share service; hashes verify stored-byte integrity, not the original exchange response cryptographically. The share is retained in Workers KV for 30 days, not as a permanent archive. See [audit-findings.md](audit-findings.md) for hashes and detailed counts.
