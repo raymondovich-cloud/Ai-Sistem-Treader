@@ -107,7 +107,7 @@ def test_instrument_metadata_rejects_inconsistent_exchange_filters():
 
 def test_instrument_metadata_rejects_non_trading_contract():
     def handler(request):
-        return httpx.Response(200, json={"retCode": 0, "result": {"list": [{
+        return httpx.Response(200, json={"retCode": 0, "result": {"category": "linear", "list": [{
             "symbol": "BTCUSDT", "status": "Settling", "contractType": "LinearPerpetual",
         }]}})
     with client_for(handler) as client:
