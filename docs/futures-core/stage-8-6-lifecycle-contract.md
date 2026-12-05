@@ -1,6 +1,6 @@
 # Stage 8.6 — Unified Simulation Lifecycle Contract
 
-**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3; latest branch-head CI and final review pending.  
+**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3. Both Python GitHub Actions workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`; PR diff reviewed. PR #3 remains open and unmerged.  
 **Date:** 2026-12-05  
 **Scope:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way mode.  
 **Parent baseline:** `main` after documentation reconciliation PR #2.
@@ -167,7 +167,7 @@ Implement in small reviewable increments:
 3. **Implemented:** synthetic LONG/SHORT, partial-entry, protective-carry, IOC-survival/takeover, arbitration, funding-boundary and end-of-data tests.
 4. **Implemented:** Stage 8.5 real-history SHORT and LONG scenarios now execute through the unified runner.
 5. **Implemented:** optional validated 1m refinement, funding settlement during an unfilled carried protective order, and ledger ordering checks for same-bucket entry/liquidation events.
-6. **Pending:** run focused tests and both Python workflows on the latest branch head, review the complete diff, and reconcile final CI evidence in README, architecture and audit findings.
+6. **Complete:** both Python workflows passed with 541 tests each on the latest code head; complete PR diff reviewed; README, architecture and audit findings reconciled. No local pytest run is claimed.
 
 Stage 8.6 is complete only when one runner passes the full synthetic and real-history matrix and every ledger invariant is checked. Until then, Stage 9 strategy research must not start.
 
