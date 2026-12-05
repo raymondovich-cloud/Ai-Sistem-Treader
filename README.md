@@ -4,11 +4,13 @@
 
 ## Текущий этап
 
-**Stage 8.5 закрыт и объединён в `main`** (merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`). Два Python CI workflow на PR head прошли: по 515 тестов каждый. Это подтверждает регрессионные сценарии на выбранном историческом фрагменте, но не означает, что весь торговый жизненный цикл объединён в один runner или что результаты являются decision-grade бэктестом.
+**Stage 8.6 закрыт и объединён в `main`** (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`). Единый runner `src/backtesting/lifecycle_simulation.py` реализует полный моделируемый жизненный цикл позиции: вход с частичными исполнениями, Mark Price risk/liquidation checks, арбитраж SL/TP, частичные выходы, изолированное исполнение ликвидации с IOC reduction / Bankruptcy Price takeover, funding и Decimal ledger replay.
 
-В Stage 8.5 используются явные допущения Isolated / One-Way, тестовые instrument filters и Risk Limit tiers, taker fee 0.001, нулевые spread/impact для этих тестовых векторов и Mark Price 15m open как proxy цены funding settlement. Исторический fixture содержит 61 парную 15m свечу Last/Mark и два funding-события; это не исторический снимок параметров аккаунта и не доказательство доходности.
+Проверки на PR implementation history: оба Python workflow — по 548 тестов успешно. После merge на точном commit `10ddbcff685a972d64f4e323af9b94807d37678d` успешно завершились `build`, `test`, `unit-tests`, GitHub Pages `deploy` и build-status report. Документационный PR #4 также объединён в `main`; этот README-блок синхронизирован отдельным исправлением.
 
-**Stage 8.6 в работе — единый runner реализован в `src/backtesting/lifecycle_simulation.py`.** Он объединяет next-candle entry, частичные fills, общий adjusted liquidation threshold, SL/TP arbitration, liquidation IOC/takeover, funding и Decimal ledger в одном event loop. Добавлены синтетические LONG/SHORT сценарии, same-candle arbitration, funding-boundary проверки, 1m event-order refinement с сохранением parent-candle fill cadence и real-history регрессии через тот же runner. Последние подтверждённые CI на code head `7b70e57afc16c716a67467ee922780408901161e`: **541 passed** в каждом workflow. После этого внесены корректировки 1m arbitration и теста; итоговая проверка актуального head ещё выполняется. Изменения находятся в PR #3 и не интегрированы в `main`. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
+**Ограничения модели:** Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. Mark Price используется для маржи и ликвидации, Last Price — для моделируемых исполнений. 1m refinement уточняет порядок событий только до минутных OHLC; tick-level chronology не восстанавливается. Нет Cross Margin, Hedge Mode, private account reconciliation и live order execution. Legacy float-based `engine.py` не заменён. Stage 8.6 не подтверждает прибыльность стратегии.
+
+**Следующий этап — Stage 9: исследование стратегий.** Требуются проверяемые гипотезы, LONG/SHORT/NO_TRADE, хронологические train/validation/test, walk-forward, net expectancy после комиссий, funding и slippage, а также drawdown. Paper trading не начинается до прохождения Stage 9 и отдельного решения.
 
 ## Основная биржа и инструменты
 
