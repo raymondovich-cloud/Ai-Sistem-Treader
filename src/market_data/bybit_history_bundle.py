@@ -9,6 +9,8 @@ import argparse
 import csv
 import hashlib
 import json
+import os
+import subprocess
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -563,7 +565,31 @@ def parse_utc_ms(value: str) -> int:
         raise argparse.ArgumentTypeError(f"invalid ISO-8601 timestamp: {value}") from exc
     if parsed.tzinfo is None:
         raise argparse.ArgumentTypeError("timestamp must include a timezone")
-    return int(parsed.astimezone(timezone.utc).timestamp() * 1000)
+    utc_value = parsed.astimezone(timezone.utc)
+    if utc_value.microsecond % 1000:
+        raise argparse.ArgumentTypeError("timestamp precision must not exceed milliseconds")
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    elapsed = utc_value - epoch
+    return (
+        elapsed.days * 86_400_000
+        + elapsed.seconds * 1000
+        + elapsed.microseconds // 1000
+    )
+
+
+def _current_code_version() -> str | None:
+    configured = os.environ.get("GITHUB_SHA")
+    if configured:
+        return configured
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    revision = result.stdout.strip()
+    return revision or None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -623,6 +649,7 @@ def run(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
             last, mark, funding, args.output_dir,
             start_time_ms=args.start, end_time_ms_exclusive=args.end,
             funding_interval_minutes=funding_interval,
+            code_version=_current_code_version(),
         )
     for interval in BYBIT_INTERVALS:
         report = manifest["price_series"][interval]
