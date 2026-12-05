@@ -480,6 +480,17 @@ def test_funding_settles_while_carried_protective_order_has_no_fill():
     assert result.ledger.final.funding_cashflow == D("-0.500000")
 
 
+def test_funding_and_liquidation_trigger_in_same_candle_fail_closed():
+    with pytest.raises(ValueError, match="funding settlement and intrabar liquidation"):
+        run(
+            leverage="150",
+            bars=(market_bar(last_low="48900", mark_low="49000"),),
+            funding=(FundingSettlementEvent(
+                "funding-liquidation-conflict", 450_000, D("0.001"), D("50000")
+            ),),
+        )
+
+
 def test_funding_and_protective_trigger_in_same_candle_fail_closed():
     with pytest.raises(ValueError, match="funding settlement and intrabar protective exit"):
         run(
