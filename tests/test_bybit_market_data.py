@@ -76,10 +76,10 @@ def test_risk_limit_tiers_are_sorted_and_keep_exchange_deductions():
         return httpx.Response(200, json={"retCode": 0, "result": {
             "list": [
                 {"id": 2, "symbol": "BTCUSDT", "riskLimitValue": "200000",
-                 "maintenanceMargin": "0.01", "initialMargin": "0.02",
+                 "maintenanceMargin": "1", "initialMargin": "2",
                  "mmDeduction": "100", "maxLeverage": "50"},
                 {"id": 1, "symbol": "BTCUSDT", "riskLimitValue": "100000",
-                 "maintenanceMargin": "0.005", "initialMargin": "0.01",
+                 "maintenanceMargin": "0.5", "initialMargin": "1",
                  "mmDeduction": "0", "maxLeverage": "100"},
             ], "nextPageCursor": "",
         }})
