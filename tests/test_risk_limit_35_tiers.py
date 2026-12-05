@@ -173,6 +173,20 @@ def test_liquidation_price_is_self_consistent_across_all_35_tiers(
     leverage = min(D("10"), current.max_leverage)
 
 
+    if side == "LONG" and leverage == D("1"):
+        # At 1x, the LONG numerator is non-positive for every tier in this
+        # snapshot. This is a valid no-positive-LP case, not a tier resolver bug.
+        with pytest.raises(ValueError, match="no positive liquidation price exists"):
+            calculate_isolated_liquidation_price(
+                side=side,
+                quantity=quantity,
+                entry_price=entry_price,
+                mark_price=entry_price,
+                leverage=leverage,
+                tiers=all_35_tiers,
+            )
+        return
+
     result = calculate_isolated_liquidation_price(
         side=side,
         quantity=quantity,

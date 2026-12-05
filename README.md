@@ -318,3 +318,13 @@ not BTCUSDT contract parameters. See
 `docs/futures-core/architecture.md` and
 `docs/futures-core/audit-findings.md` for the formula, inference, source,
 and limitations. Stage 4 remains in progress until focused and full CI pass.
+
+
+## Isolated liquidation model — Stage 4
+
+The isolated LONG/SHORT liquidation-price calculation is implemented as a
+Decimal-only research estimate for Bybit BTCUSDT USDT linear perpetuals.
+It is not integrated into the baseline backtester and is not an actual
+liquidation execution price. The 1x LONG boundary is explicitly handled:
+under the current zero-extra-margin assumptions, the formula has no positive
+liquidation price. Stage 4 remains subject to passing focused and full CI.

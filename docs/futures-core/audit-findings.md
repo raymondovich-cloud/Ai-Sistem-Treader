@@ -316,3 +316,29 @@ Official sources checked 2026-12-05:
 **Stage 4 status:** implementation and regression tests committed; awaiting
 focused/full CI verification. Stage 5 (intrabar liquidation) must not begin
 until Stage 4 is closed.
+
+
+## Stage 4 regression finding — 1x LONG boundary (2026-12-05)
+
+The full 35-tier regression run exposed one failing case: LONG at the highest
+risk tier, whose maximum leverage is 1x. Investigation showed that the
+production equation was behaving consistently with the documented isolated
+LONG formula; the test incorrectly assumed every tier/side combination must
+yield a positive liquidation price.
+
+With extra margin set to zero and leverage exactly 1:
+`Q × E − Q × E / L = 0`. The lowest tier's deduction is zero, so its
+candidate LP is exactly zero; every higher tier has a positive
+`mmDeduction`, making its LONG numerator negative. Therefore no positive
+self-consistent LP exists for this test vector. This is not a positive LP
+tier-selection defect.
+
+The calculator now distinguishes this mathematical boundary from the
+separate case where positive candidates exist but no unique tier can be
+resolved. It raises an explicit fail-closed error when all candidate prices
+are non-positive. The 35-tier test now asserts that expected boundary result
+for 1x LONG and continues to assert self-consistency for cases with positive
+LPs. Formula, risk-tier data, and leverage constraints are unchanged.
+
+**Stage 4 status:** correction committed; focused and full CI must pass before
+the stage can be marked closed. No Stage 5 work is authorized by this change.

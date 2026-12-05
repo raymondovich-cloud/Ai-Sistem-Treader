@@ -124,6 +124,7 @@ def calculate_isolated_liquidation_price(
         )
 
     valid: list[tuple[RiskLimitTier, Decimal, Decimal]] = []
+    positive_candidate_found = False
     lower_limit = _ZERO
     for tier in ordered:
         candidate = _candidate_price(
@@ -134,11 +135,17 @@ def calculate_isolated_liquidation_price(
             tier=tier,
         )
         if candidate is not None:
+            positive_candidate_found = True
             candidate_value = quantity * candidate
             if lower_limit < candidate_value <= tier.risk_limit_value:
                 valid.append((tier, candidate, candidate_value))
         lower_limit = tier.risk_limit_value
 
+    if not positive_candidate_found:
+        raise ValueError(
+            "no positive liquidation price exists under the supplied "
+            "isolated-margin assumptions"
+        )
     if len(valid) != 1:
         raise ValueError(
             "could not resolve a unique self-consistent liquidation risk tier; "

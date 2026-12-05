@@ -353,3 +353,25 @@ https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
 implemented with deterministic Decimal tests, including LONG/SHORT and
 the full 35-tier snapshot. Stage 4 remains in progress until focused and
 full CI pass and the implementation is reviewed.
+
+
+## 20. Stage 4 boundary: 1x LONG may have no positive liquidation price
+
+The Bybit isolated LONG equation has numerator
+`Q × E − (Q × E / L) − mmDeduction` when extra margin is zero.
+At exactly 1x leverage (`L = 1`), the first two terms cancel. The lowest
+BTCUSDT tier has zero deduction, yielding a theoretical LP of exactly zero;
+all higher tiers have a positive deduction and therefore a negative
+candidate. None is a positive, self-consistent Mark Price liquidation
+threshold. A zero/negative LP is not a usable positive market price.
+
+The calculator therefore fails closed with
+`no positive liquidation price exists under the supplied isolated-margin assumptions`
+when every tier candidate is non-positive. This is distinct from a positive
+candidate that cannot be assigned uniquely to a tier. The 35-tier regression
+test explicitly covers the 1x LONG boundary instead of incorrectly requiring
+every tier/side/leverage combination to produce a positive LP.
+
+This does not change Bybit's formula or imply that a 1x LONG position cannot
+lose value. It states only that the specified theoretical isolated-margin
+equation has no positive liquidation trigger under these assumptions.
