@@ -583,3 +583,19 @@ Funding settlements must be supplied as explicit historical events. This
 module does not fetch or synthesize historical funding data. It does not
 implement cross margin, hedge mode, multiple simultaneous positions,
 Auto Add Margin, or real exchange account reconciliation.
+
+
+### Hand-calculated ledger reference
+
+For a LONG of 0.010 BTC opened at 50,000 USDT with a 0.50 USDT
+opening fee and initial balance 1,000 USDT:
+- After entry: balance = 999.50 USDT; at Mark Price 51,000, unrealized
+  PnL = +10 USDT and equity = 1,009.50 USDT.
+- At positive funding rate 0.001 and settlement Mark Price 51,000:
+  funding cashflow = `-0.010 × 51,000 × 0.001 = -0.51 USDT`.
+- Closing at 52,000 realizes gross PnL
+  `0.010 × (52,000 − 50,000) = 20 USDT`; with 0.52 USDT closing
+  fee, final balance = `1,000 + 20 − 0.50 − 0.52 − 0.51 = 1,018.47 USDT`.
+- At entry, Stage 3 IM reserve is
+  `0.010 × 50,000 / 10 + 0.45 = 50.45 USDT` (tier 1 and
+  0.001 taker close-fee assumption). It is reserved, not debited again.

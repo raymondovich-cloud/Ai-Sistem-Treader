@@ -47,7 +47,7 @@ The project must progress in this order; an adapter being present does not close
 7. **Ledger:** standalone event-based Decimal ledger implemented and tested. It consumes Stage 6 fills through an adapter, recalculates IM/MM through Stage 3, and reconciles balance/equity/fees/funding. It is not integrated into the baseline backtester and does not generate liquidation execution.
 8. **Comprehensive analytical-core tests:** not complete. Remaining work includes integration of the existing primitives into a single position/account lifecycle, real paired 5m data validation if 5m is selected, event-order and liquidation/stop arbitration tests, and regression tests over verified historical intervals.
 
-Do not describe the current simulator as liquidation-aware, margin-accurate, partial-fill-aware, or exchange-execution-accurate.
+Do not describe the baseline `engine.py` as liquidation-aware, margin-accurate, partial-fill-aware, or exchange-execution-accurate; the separate risk, fill, and ledger primitives are not yet integrated into it.
 
 ## Accounting invariants
 

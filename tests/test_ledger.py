@@ -208,6 +208,14 @@ def test_stage_six_fill_adapter_preserves_actual_execution_and_fee(config):
     assert event.price == fill.execution_price
     assert event.fee == fill.fee
 
+    result = replay_ledger(config, (
+        MarkPriceEvent("mark-for-fill", 1_000, "50000"),
+        event,
+    ))
+    assert result.final.signed_position_quantity == fill.quantity
+    assert result.final.fees_paid == fill.fee
+    assert result.final.average_entry_price == fill.execution_price
+
 
 def test_liquidation_fee_is_recorded_only_as_explicit_external_cashflow(config):
     result = replay_ledger(config, (
@@ -307,7 +315,12 @@ def test_equity_always_reconciles_to_balance_plus_unrealized(config):
         MarkPriceEvent("mark-c", 4_000, "49500"),
     ))
     for snapshot in result.snapshots:
+        assert snapshot.balance == (
+            config.initial_balance + snapshot.realized_pnl - snapshot.fees_paid
+            + snapshot.funding_cashflow + snapshot.external_cashflows
+        )
         assert snapshot.equity == snapshot.balance + snapshot.unrealized_pnl
+        assert snapshot.available_balance == snapshot.balance - snapshot.initial_margin
 
 
 def test_flat_ledger_has_initial_balance_and_zero_position(config):
