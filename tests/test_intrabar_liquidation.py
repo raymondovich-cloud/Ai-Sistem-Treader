@@ -27,7 +27,7 @@ def test_detects_long_and_short_intrabar_touches(bar, side, expected_observed, a
     )
     assert touch is not None
     assert touch.side == side
-    assert touch.liquidation_price == D("98")
+    assert touch.liquidation_price == (D("98") if side == "LONG" else D("103"))
     assert touch.observed_mark_price == D(expected_observed)
     assert touch.triggered_at_open is at_open
     assert touch.timestamp_ms == bar.timestamp_ms
@@ -42,7 +42,7 @@ def test_detects_long_and_short_intrabar_touches(bar, side, expected_observed, a
 )
 def test_returns_none_when_mark_price_does_not_touch_threshold(bar, side):
     assert detect_intrabar_liquidation(
-        bar=bar, side=side, liquidation_price=D("98")
+        bar=bar, side=side, liquidation_price=D("98") if side == "LONG" else D("103")
     ) is None
 
 
@@ -62,7 +62,7 @@ def test_exact_threshold_equality_counts_as_liquidation_touch(bar, side):
 @pytest.mark.parametrize("side", ["LONG", "SHORT"])
 def test_opening_gap_is_distinguished_from_intrabar_crossing(side):
     bar = make_bar("97", "103", "94", "99") if side == "LONG" else make_bar(
-        "101", "106", "99", "104"
+        "104", "106", "99", "105"
     )
     touch = detect_intrabar_liquidation(
         bar=bar, side=side, liquidation_price=D("98") if side == "LONG" else D("103")
