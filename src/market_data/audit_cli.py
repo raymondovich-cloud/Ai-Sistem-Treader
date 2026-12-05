@@ -118,11 +118,12 @@ async def reference_download(downloader, symbol, interval, start, end, **kwargs)
 async def run(args):
     if args.end <= args.start:
         raise ValueError("--end must be later than --start")
+    bybit_base_url = getattr(args, "bybit_base_url", BYBIT_BASE_URL)
     report = {
         "period": {"start_ms_inclusive": args.start, "end_ms_exclusive": args.end},
         "sources": {
             "primary": "Bybit V5 linear /v5/market/kline (USDT perpetual trade-price candles)",
-            "primary_base_url": args.bybit_base_url.rstrip("/"),
+            "primary_base_url": bybit_base_url.rstrip("/"),
             "reference_1": "OKX V5 USDT-SWAP /api/v5/market/history-candles",
             "reference_2": "Binance USD-M Futures /fapi/v1/klines",
         },
@@ -138,7 +139,7 @@ async def run(args):
             print(f"Auditing {key} ...")
             bybit, bybit_error = await reference_download(
                 download_bybit_history, symbol, interval, args.start, args.end,
-                base_url=args.bybit_base_url,
+                base_url=bybit_base_url,
             )
             okx, okx_error = await reference_download(
                 download_okx_history, symbol, interval, args.start, args.end
