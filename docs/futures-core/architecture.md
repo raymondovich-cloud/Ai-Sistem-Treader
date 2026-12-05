@@ -299,3 +299,18 @@ accordingly. This is a material correction: position IM changes as Mark Price
 changes, even while quantity, entry price, and leverage remain constant.
 Official source checked 2026-12-05:
 https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
+
+
+## 19. Full BTCUSDT Risk Limit regression fixture (2026-12-05)
+
+`tests/test_risk_limit_35_tiers.py` now carries all 35 rows from the
+user-provided Bybit V5 `/v5/market/risk-limit?category=linear&symbol=BTCUSDT`
+snapshot. This fixture is timestamped evidence, not a permanent exchange
+constant. The regression suite checks every inclusive tier cap, all 34
+transitions immediately above a cap, the `mmDeduction` recurrence, MM
+continuity at the preceding tier cap, IM/MM calculation through each tier,
+each tier's leverage ceiling, and rejection above the highest tier.
+
+The tests are offline and deterministic. They do not prove that the snapshot
+remains current; refresh it from the public Bybit endpoint before a new
+experiment or when instrument risk parameters change.
