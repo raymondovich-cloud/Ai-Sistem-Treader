@@ -193,10 +193,12 @@ def run_bundle(args: argparse.Namespace) -> dict:
     for item in sorted(datasets, key=lambda x: (x["symbol"], x["interval"])):
         key = f"{item['symbol']}_{item['interval']}"
         bars = parse_dataset(item)
-        funding_key = (item["symbol"], bars[0].timestamp_ms, bars[-1].timestamp_ms)
+        interval_ms = {"15m": 900_000, "1h": 3_600_000}[item["interval"]]
+        funding_end_ms = bars[-1].timestamp_ms + interval_ms - 1
+        funding_key = (item["symbol"], bars[0].timestamp_ms, funding_end_ms)
         if funding_key not in funding_cache:
             funding_cache[funding_key] = fetch_historical_funding_events(
-                item["symbol"], bars[0].timestamp_ms, bars[-1].timestamp_ms
+                item["symbol"], bars[0].timestamp_ms, funding_end_ms
             )
         dataset_config = BacktestConfig(
             initial_equity=config.initial_equity,
