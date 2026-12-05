@@ -267,3 +267,26 @@ def test_funding_interval_must_be_positive():
     )
     with pytest.raises(ValueError, match="interval_ms must be positive"):
         _funding_cashflow(position, bar, cfg, 0)
+
+
+
+def test_final_equity_reconciles_to_realized_trade_ledger():
+    closes = (
+        [100 + i * 0.2 for i in range(60)]
+        + [112 - i * 0.25 for i in range(30)]
+        + [104 + i * 0.3 for i in range(40)]
+    )
+    cfg = BacktestConfig(
+        fast_ema=5, slow_ema=12, atr_period=5,
+        fee_rate=0.0001, slippage_rate=0.0001,
+        funding_events=(FundingEvent(80 * 900_000, 0.0005, 110.0),),
+    )
+    result = run_backtest(make_bars(closes), cfg)
+    assert result.trades
+    assert result.final_equity == pytest.approx(
+        result.initial_equity + sum(trade.net_pnl for trade in result.trades)
+    )
+    for trade in result.trades:
+        assert trade.net_pnl == pytest.approx(
+            trade.gross_pnl - trade.fees - trade.funding
+        )
