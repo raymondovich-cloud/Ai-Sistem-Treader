@@ -299,7 +299,7 @@ def test_liquidation_ioc_can_restore_safety_and_keep_position_open():
     assert result.ledger.final.liquidated_quantity == D("0")
 
 
-def test_complete_one_minute_refinement_is_used_by_unified_runner():
+def test_one_minute_refinement_changes_arbitration_without_changing_carry_cadence():
     minutes = (
         market_bar(
             INTERVAL, last_open="50000", last_high="50100", last_low="49900",
@@ -307,46 +307,51 @@ def test_complete_one_minute_refinement_is_used_by_unified_runner():
             mark_high="50100", mark_low="49900", mark_close="50050",
         ),
         market_bar(
-            INTERVAL + 60_000, last_open="50050", last_high="50500",
-            last_low="50000", last_close="50400", volume="1",
-            mark_open="50050", mark_high="50500", mark_low="50000",
-            mark_close="50400",
+            INTERVAL + 60_000, last_open="50050", last_high="51000",
+            last_low="50000", last_close="50900", volume="1",
+            mark_open="50050", mark_high="51000", mark_low="50000",
+            mark_close="50900",
         ),
         market_bar(
-            INTERVAL + 120_000, last_open="50400", last_high="50450",
-            last_low="49500", last_close="49600", volume="1",
-            mark_open="50400", mark_high="50450", mark_low="49500",
-            mark_close="49600",
+            INTERVAL + 120_000, last_open="50900", last_high="52000",
+            last_low="48000", last_close="49000", volume="1",
+            mark_open="50900", mark_high="52000", mark_low="48000",
+            mark_close="49000",
         ),
         market_bar(
-            INTERVAL + 180_000, last_open="49600", last_high="50000",
-            last_low="49600", last_close="49900", volume="1",
-            mark_open="49600", mark_high="50000", mark_low="49600",
-            mark_close="49900",
+            INTERVAL + 180_000, last_open="49000", last_high="50000",
+            last_low="48500", last_close="49500", volume="1",
+            mark_open="49000", mark_high="50000", mark_low="48500",
+            mark_close="49500",
         ),
         market_bar(
-            INTERVAL + 240_000, last_open="49900", last_high="50100",
-            last_low="49800", last_close="50000", volume="1",
-            mark_open="49900", mark_high="50100", mark_low="49800",
+            INTERVAL + 240_000, last_open="49500", last_high="50100",
+            last_low="49000", last_close="50000", volume="1",
+            mark_open="49500", mark_high="50100", mark_low="49000",
             mark_close="50000",
         ),
     )
     parent = market_bar(
-        INTERVAL, last_open="50000", last_high="50500", last_low="49500",
+        INTERVAL, last_open="50000", last_high="52000", last_low="48000",
         last_close="50000", volume="5", mark_open="50000",
-        mark_high="50500", mark_low="49500", mark_close="50000",
+        mark_high="52000", mark_low="48000", mark_close="50000",
     )
-    result = run(
-        bars=(parent,),
-        protective=ProtectiveExitConfig(
-            take_profit_price=D("50500"), take_profit_source="last_price"
-        ),
+    protective = ProtectiveExitConfig(
+        stop_loss_price=D("49000"), stop_loss_source="last_price",
+        take_profit_price=D("51000"), take_profit_source="last_price",
+    )
+    refined = run(
+        bars=(parent,), protective=protective,
         one_minute={INTERVAL: minutes},
     )
-    assert result.status == "closed"
-    assert result.resolution == "one_minute"
-    assert result.protective_fills[0].timestamp_ms == INTERVAL + 60_000
-    assert result.final_position_quantity == D("0")
+    coarse = run(bars=(parent,), protective=protective)
+
+    assert refined.status == "closed"
+    assert refined.resolution == "one_minute"
+    assert refined.protective_reason == "take_profit"
+    # Fills and max_candles remain on the parent interval; 1m only resolves order.
+    assert refined.protective_fills[0].timestamp_ms == INTERVAL
+    assert coarse.protective_reason == "stop_loss"
 
 
 def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
