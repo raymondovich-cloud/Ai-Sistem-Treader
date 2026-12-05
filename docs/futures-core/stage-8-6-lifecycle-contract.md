@@ -1,13 +1,13 @@
 # Stage 8.6 — Unified Simulation Lifecycle Contract
 
-**Status:** Contract baseline established; shared adjusted liquidation-price helper implemented and CI-tested; unified runner not yet implemented.  
+**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3; latest branch-head CI and final review pending.  
 **Date:** 2026-12-05  
 **Scope:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way mode.  
 **Parent baseline:** `main` after documentation reconciliation PR #2.
 
 ## 1. Purpose and non-goals
 
-Stage 8.6 will orchestrate the already-tested entry, partial-fill, Mark Price risk, protective-exit, liquidation-execution, funding, and Decimal-ledger primitives through one deterministic simulation lifecycle.
+Stage 8.6 orchestrates the entry, partial-fill, Mark Price risk, protective-exit, liquidation-execution, funding, and Decimal-ledger primitives through one deterministic simulation lifecycle.
 
 The result must represent one coherent position and account state from signal-close entry eligibility through the final available candle. It must not duplicate margin, PnL, fee, funding, liquidation, or ledger formulas.
 
@@ -30,7 +30,7 @@ The implementation must inspect and reuse these current interfaces:
 - `simulate_liquidation_execution`: isolated Risk Limit reduction IOC and Bankruptcy Price takeover. It requires the current ledger events and the candle that triggered liquidation.
 - `replay_ledger`: canonical Decimal account/position state and event-by-event snapshots.
 
-These runners each own a separate loop and replay boundary. Simply calling the entry runner and then the protective runner is not sufficient: it cannot correctly handle protective or liquidation events on the entry candle, pending entry cancellation after an exit, or a single ordered event history.
+The unified runner in `src/backtesting/lifecycle_simulation.py` owns the event loop and ordered event history. It calls the single-candle fill and exit primitives directly, and invokes the liquidation execution primitive with the complete preceding ledger history. It does not sequence the old multi-candle entry and protective runners.
 
 ### Required risk-price consistency
 
@@ -44,10 +44,10 @@ The shared helper has hand-calculated LONG/SHORT, Risk Limit tier selection, fun
 
 ## 3. Proposed public runner contract
 
-Proposed module: `src/backtesting/lifecycle_simulation.py`.  
-Proposed entry point: `run_unified_lifecycle_simulation(...)`.
+Implemented module: `src/backtesting/lifecycle_simulation.py`.  
+Public entry point: `run_unified_lifecycle_simulation(...)`.
 
-The exact public dataclass names may be adjusted to match nearby conventions, but the contract must accept:
+The public runner accepts:
 
 - one explicit `EntryIntent` timestamped by the signal candle open, with LONG or SHORT side and requested positive Decimal quantity;
 - a continuous sequence of paired `ExecutionMarketBar` values (Last Price OHLCV + Mark Price OHLC);
@@ -57,9 +57,9 @@ The exact public dataclass names may be adjusted to match nearby conventions, bu
 - one explicit `LiquidationExecutionConfig` (IOC participation, spread and impact; no guessed defaults);
 - an explicit `IntrabarArbitrationPolicy`;
 - explicit ordered `FundingSettlementEvent` values;
-- optionally, complete validated 1m refinements keyed by parent candle open timestamp, using the existing aggregation contract.
+- optionally, complete validated 1m refinements keyed by parent candle open timestamp, using the existing aggregation contract. The runner validates exact Last Price OHLCV and Mark Price OHLC aggregation before flattening the minute bars into its event loop.
 
-All financial values remain `Decimal`. All timestamps are UTC epoch milliseconds. The runner is pure/offline: no API, filesystem, global state, or hidden data retrieval.
+All financial values remain `Decimal`. All timestamps are UTC epoch milliseconds. The runner is pure/offline: no API, filesystem, global state, or hidden data retrieval. It returns entry-order status, actual fills, protective state, liquidation result(s), processed funding IDs, final ledger/position, resolution granularity and lifecycle transitions.
 
 ### Result contract
 
@@ -98,7 +98,7 @@ The event loop must be deterministic and documented. For each continuous paired 
 4. Arbitrate protective SL, TP, and liquidation against the same candle. Use Last Price or Mark Price according to each protective trigger's declared source; liquidation always uses Mark Price.
 5. If liquidation wins, fail closed if funding is present in the unresolved candle; otherwise invoke the liquidation execution primitive using that candle and the complete prior event history. Do not also execute SL/TP in that candle. If the IOC leaves a safe open position, continue at the next candle; if Bankruptcy Price takeover settles it, terminate as LIQUIDATED.
 6. If SL or TP wins, fail closed if funding is present in the same unresolved candle. Execute through the existing protective fill primitive using Last Price, adverse slippage, tick/quantity filters, and actual position quantity. Cancel any unfilled entry remainder. Carry an unfilled protective remainder only according to the configured existing carry/cancel policy.
-7. If no trigger wins, post each explicit funding settlement assigned to this candle exactly once, in timestamp order. A fill and funding settlement at the same timestamp are rejected. A funding settlement and liquidation settlement at the same timestamp are rejected.
+7. If no trigger wins, post each explicit funding settlement assigned to this candle exactly once, in timestamp order. A fill and funding settlement at the same timestamp are rejected. A funding settlement and liquidation settlement at the same timestamp are rejected. Candle-open entry fills may precede a same-candle liquidation settlement because the model explicitly orders the entry at the candle open; the ledger rejects any non-entry/non-IOC fill at that timestamp and any fill ordered after the liquidation settlement.
 8. Append the candle-close Mark Price event and reconcile the ledger before advancing.
 
 ### Same-candle policy
@@ -111,7 +111,7 @@ The event loop must be deterministic and documented. For each continuous paired 
 
 ### Funding boundary convention
 
-A funding event at a candle close boundary is assigned to the candle ending at that timestamp and is posted once. Its explicit settlement Mark Price is used for the funding cashflow. Event IDs are deduplicated. If a fill is also timestamped at that same boundary, ledger replay must reject the ambiguity; do not resolve it by arbitrary list order.
+A funding event at a candle close boundary is assigned to the candle ending at that timestamp and is posted once, including a zero-cashflow event while flat so a subsequent fill at the same timestamp cannot silently bypass the ambiguity check. Its explicit settlement Mark Price is used for the funding cashflow. Event IDs are deduplicated. If a fill is also timestamped at that same boundary, ledger replay rejects the ambiguity; it is not resolved by arbitrary list order.
 
 ## 6. Ledger and position invariants
 
@@ -162,12 +162,12 @@ The real-history fixture is a 61-candle sample from the user-provided seven-day 
 
 Implement in small reviewable increments:
 
-1. **Complete in this PR:** extract and test the shared adjusted isolated liquidation-price helper; route protective-exit arbitration and liquidation execution through the same calculation. Both Python workflows passed with 522 tests each.
-2. Implement the unified lifecycle state/result contract and event loop using existing primitives; do not duplicate calculations.
-3. Add synthetic LONG/SHORT lifecycle tests and failure/ambiguity tests.
-4. Extend Stage 8.5 real-history scenarios to the unified runner.
-5. Run focused tests, then the full offline pytest suite and both GitHub Actions Python workflows.
-6. Review the complete diff and update README, architecture, and audit findings with actual test/CI evidence.
+1. **Complete in this PR:** extract and test the shared adjusted isolated liquidation-price helper; route protective-exit arbitration and liquidation execution through the same calculation.
+2. **Implemented:** unified lifecycle result/state contract and one event loop using existing primitives; no duplicate margin, liquidation or ledger formulas.
+3. **Implemented:** synthetic LONG/SHORT, partial-entry, protective-carry, IOC-survival/takeover, arbitration, funding-boundary and end-of-data tests.
+4. **Implemented:** Stage 8.5 real-history SHORT and LONG scenarios now execute through the unified runner.
+5. **Implemented:** optional validated 1m refinement and ledger ordering checks for same-bucket entry/liquidation events.
+6. **Pending:** run focused tests and both Python workflows on the latest branch head, review the complete diff, and reconcile final CI evidence in README, architecture and audit findings.
 
 Stage 8.6 is complete only when one runner passes the full synthetic and real-history matrix and every ledger invariant is checked. Until then, Stage 9 strategy research must not start.
 
