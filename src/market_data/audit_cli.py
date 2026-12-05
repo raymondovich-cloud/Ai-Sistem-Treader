@@ -5,12 +5,13 @@ import argparse
 import asyncio
 import httpx
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
 from src.exchange.binance_reference_client import download_binance_history
-from src.exchange.bybit_reference_client import download_bybit_history
+from src.exchange.bybit_reference_client import BYBIT_BASE_URL, download_bybit_history
 from src.exchange.okx_reference_client import download_okx_history
 from src.market_data.data_quality import audit_candles, compare_candle_sets
 from src.market_data.watchlist import TIMEFRAMES, WATCHLIST
@@ -33,6 +34,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--symbols", nargs="+", default=list(WATCHLIST))
     parser.add_argument("--intervals", nargs="+", default=list(TIMEFRAMES))
     parser.add_argument("--output", type=Path, default=Path("data/quality_audit/report.json"))
+    parser.add_argument(
+        "--bybit-base-url",
+        default=os.getenv("BYBIT_BASE_URL", BYBIT_BASE_URL),
+        help="Explicit Bybit public REST host; default is https://api.bybit.com",
+    )
     return parser
 
 
@@ -80,17 +86,33 @@ def comparison_summary(left, right):
     }
 
 
-async def reference_download(downloader, symbol, interval, start, end):
+def error_diagnostics(exc: Exception) -> dict:
+    """Return bounded HTTP diagnostics without dumping arbitrary response headers."""
+    response = getattr(exc, "response", None)
+    details = {
+        "type": type(exc).__name__,
+        "message": str(exc)[:1000],
+        "http_status": response.status_code if response is not None else None,
+    }
+    if response is not None:
+        details["response_body"] = response.text[:2000]
+        allowed_headers = (
+            "server", "cf-ray", "retry-after", "x-bapi-limit",
+            "x-bapi-limit-status", "x-bapi-limit-reset-timestamp",
+        )
+        details["response_headers"] = {
+            key: response.headers[key]
+            for key in allowed_headers if key in response.headers
+        }
+    return details
+
+
+async def reference_download(downloader, symbol, interval, start, end, **kwargs):
     try:
-        rows = await downloader(symbol, interval, start, end)
+        rows = await downloader(symbol, interval, start, end, **kwargs)
         return rows, None
     except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-        response = getattr(exc, "response", None)
-        return None, {
-            "type": type(exc).__name__,
-            "message": str(exc),
-            "http_status": response.status_code if response is not None else None,
-        }
+        return None, error_diagnostics(exc)
 
 
 async def run(args):
@@ -100,6 +122,7 @@ async def run(args):
         "period": {"start_ms_inclusive": args.start, "end_ms_exclusive": args.end},
         "sources": {
             "primary": "Bybit V5 linear /v5/market/kline (USDT perpetual trade-price candles)",
+            "primary_base_url": args.bybit_base_url.rstrip("/"),
             "reference_1": "OKX V5 USDT-SWAP /api/v5/market/history-candles",
             "reference_2": "Binance USD-M Futures /fapi/v1/klines",
         },
@@ -114,7 +137,8 @@ async def run(args):
             key = f"{symbol.upper()}_{interval}"
             print(f"Auditing {key} ...")
             bybit, bybit_error = await reference_download(
-                download_bybit_history, symbol, interval, args.start, args.end
+                download_bybit_history, symbol, interval, args.start, args.end,
+                base_url=args.bybit_base_url,
             )
             okx, okx_error = await reference_download(
                 download_okx_history, symbol, interval, args.start, args.end
