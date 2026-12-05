@@ -2,7 +2,10 @@ import csv
 
 import pytest
 
-from src.backtesting.engine import (\n    BacktestConfig, Bar, FundingEvent, _estimate_stop_risk_per_unit,\n    _mark_position_equity, _resolve_intrabar_exit, load_csv, run_backtest,\n)
+from src.backtesting.engine import (
+    BacktestConfig, Bar, FundingEvent, _estimate_stop_risk_per_unit,
+    _mark_position_equity, _resolve_intrabar_exit, load_csv, run_backtest,
+)
 
 
 def make_bars(closes):
