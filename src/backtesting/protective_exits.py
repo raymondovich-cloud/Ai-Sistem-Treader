@@ -446,7 +446,8 @@ def run_protective_exit_simulation(
             interval_ms=simulation_interval_ms,
             policy=arbitration_policy,
         )
-        last_arbitration = arbitration
+        if arbitration.winner is not None or last_arbitration is None:
+            last_arbitration = arbitration
 
         events.append(MarkPriceEvent(
             event_id=f"protective-open-{timestamp}",
