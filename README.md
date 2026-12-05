@@ -243,3 +243,19 @@ Workflow не использует API-ключи, приватные endpoints 
 Проверен пользовательский пакет BTCUSDT Mark Price за 90 дней: 15m — 8 640/8 640 свечей, 1h — 2 160/2 160. Пропусков, дублей, невалидных OHLC и ошибок временных границ не обнаружено. SHA-256 CSV совпадает с manifest. Все 2 160 часовых OHLC-свечей точно совпали с агрегацией четырёх соответствующих 15m-свечей. Подробные результаты и ограничения происхождения данных записаны в [docs/futures-core/audit-findings.md](docs/futures-core/audit-findings.md).
 
 Это закрывает проверку полноты и качества предоставленного исторического Mark Price набора, но не означает, что Mark Price уже подключён к бэктестеру или модели ликвидации. Share хранится в Workers KV 30 дней; хеш подтверждает целостность CSV, но не является криптографической подписью исходного ответа Bybit.
+
+
+
+### BTCUSDT instrument metadata snapshot (2026-12-05)
+
+Проверен реальный ответ Bybit V5 `GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT` (`retCode=0`, серверное время `2026-12-05T14:13:19.453Z`). Парсер сохраняет в типизированной модели:
+
+- контракт `LinearPerpetual`, статус `Trading`, BTC / USDT / USDT;
+- tick size `0.10`, диапазон цены `0.10–1999999.80`;
+- qty step и min qty `0.001`, max limit qty `1500.000`, max market qty `150.000`, min notional `5` USDT;
+- leverage `1–150`, step `0.01`;
+- funding interval `480` минут и instrument funding bounds `-0.00333…0.00333`.
+
+Значения — timestamped snapshot, а не постоянные константы. Перед каждым воспроизводимым экспериментом их нужно обновлять и сохранять вместе с параметрами эксперимента. Тест использует точный fixture предоставленного ответа и проверяет Decimal-парсинг всех полей.
+
+**Этап 2 — получение и проверка метаданных BTCUSDT — закрыт для snapshot от 2026-12-05.** Метаданные пока не подключены к sizing или расчёту маржи. Следующий этап — Stage 3: проверка Risk Limit tiers и реализация Initial/Maintenance Margin. Официальный контракт: https://bybit-exchange.github.io/docs/v5/market/instrument.
