@@ -16,9 +16,9 @@ def make_bar(open_: str, high: str, low: str, close: str) -> MarkPriceBar:
     ("bar", "side", "expected_observed", "at_open"),
     [
         (make_bar("100", "105", "95", "102"), "LONG", "98", False),
-        (make_bar("100", "105", "95", "102"), "SHORT", "98", False),
+        (make_bar("100", "105", "95", "102"), "SHORT", "103", False),
         (make_bar("97", "103", "94", "101"), "LONG", "97", True),
-        (make_bar("101", "106", "99", "104"), "SHORT", "101", True),
+        (make_bar("104", "106", "99", "105"), "SHORT", "104", True),
     ],
 )
 def test_detects_long_and_short_intrabar_touches(bar, side, expected_observed, at_open):
@@ -37,7 +37,7 @@ def test_detects_long_and_short_intrabar_touches(bar, side, expected_observed, a
     ("bar", "side"),
     [
         (make_bar("100", "105", "98.01", "102"), "LONG"),
-        (make_bar("100", "105", "99", "102"), "SHORT"),
+        (make_bar("100", "102", "99", "101"), "SHORT"),
     ],
 )
 def test_returns_none_when_mark_price_does_not_touch_threshold(bar, side):
@@ -50,12 +50,12 @@ def test_returns_none_when_mark_price_does_not_touch_threshold(bar, side):
     ("bar", "side"),
     [
         (make_bar("100", "105", "98", "102"), "LONG"),
-        (make_bar("100", "102", "99", "98"), "SHORT"),
+        (make_bar("100", "103", "98", "99"), "SHORT"),
     ],
 )
 def test_exact_threshold_equality_counts_as_liquidation_touch(bar, side):
     assert detect_intrabar_liquidation(
-        bar=bar, side=side, liquidation_price=D("98")
+        bar=bar, side=side, liquidation_price=D("98") if side == "LONG" else D("103")
     ) is not None
 
 
@@ -65,7 +65,7 @@ def test_opening_gap_is_distinguished_from_intrabar_crossing(side):
         "101", "106", "99", "104"
     )
     touch = detect_intrabar_liquidation(
-        bar=bar, side=side, liquidation_price=D("98")
+        bar=bar, side=side, liquidation_price=D("98") if side == "LONG" else D("103")
     )
     assert touch is not None
     assert touch.triggered_at_open is True
