@@ -339,5 +339,7 @@ SHORT uses high >= threshold, with equality included. Opening gaps are
 reported separately. This module does not recalculate liquidation price,
 estimate a fill, or integrate liquidation into the baseline backtester.
 If a future candle simulation sees liquidation and a protective exit in the
-same candle, liquidation is the conservative outcome. Stage 5 remains
-subject to passing focused and full CI.
+same candle, liquidation is the conservative outcome. Focused and full
+Python CI passed with 408 tests each on commit
+`b9f67ac7a3a7cc355f9835dfd9c2f8136900bd8a`. The detector remains a separate
+primitive and is not integrated into the baseline backtester.
