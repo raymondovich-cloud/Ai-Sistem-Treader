@@ -294,3 +294,26 @@ def test_protective_exit_simulation_replays_partial_exit_into_ledger():
     assert result.ledger.final.equity == (
         result.ledger.final.balance + result.ledger.final.unrealized_pnl
     )
+
+
+
+def test_trigger_levels_must_align_to_tick_and_respect_position_direction():
+    with pytest.raises(ValueError, match="tickSize"):
+        simulate_protective_exit_candle(
+            side="LONG", open_position_quantity=D("0.010"),
+            market_bar=bar(),
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("49000.05"), stop_loss_source="last_price"
+            ),
+            partial_fill=fill_config(), instrument=instrument(),
+        )
+    with pytest.raises(ValueError, match="must be below"):
+        simulate_protective_exit_candle(
+            side="LONG", open_position_quantity=D("0.010"),
+            market_bar=bar(),
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("51000"), stop_loss_source="last_price",
+                take_profit_price=D("50000"), take_profit_source="last_price",
+            ),
+            partial_fill=fill_config(), instrument=instrument(),
+        )

@@ -136,6 +136,16 @@ def simulate_protective_exit_candle(
     if open_position_quantity == _ZERO:
         return ProtectiveExitResult(False, None, None, None, None, (), _ZERO,
                                     ProtectiveExitState(), "filled")
+    for level in (protective.stop_loss_price, protective.take_profit_price):
+        if level is not None and not instrument.min_price <= level <= instrument.max_price:
+            raise ValueError("protective trigger price is outside instrument price filters")
+        if level is not None and level % instrument.tick_size != _ZERO:
+            raise ValueError("protective trigger price is not aligned to tickSize")
+    if protective.stop_loss_price is not None and protective.take_profit_price is not None:
+        if side == "LONG" and protective.stop_loss_price >= protective.take_profit_price:
+            raise ValueError("LONG Stop Loss must be below Take Profit")
+        if side == "SHORT" and protective.stop_loss_price <= protective.take_profit_price:
+            raise ValueError("SHORT Stop Loss must be above Take Profit")
 
     reason = state.reason
     level = state.trigger_price
@@ -307,6 +317,8 @@ def run_protective_exit_simulation(
     ledger = replay_ledger(ledger_config, prior_events)
     if ledger.final.signed_position_quantity != signed_expected:
         raise ValueError("prior ledger position does not match supplied side and quantity")
+    if partial_fill.fee_rate != ledger_config.taker_fee_rate:
+        raise ValueError("protective market-fill fee_rate must match ledger taker_fee_rate")
 
     rows = tuple(market_bars)
     expected_timestamp = rows[0].last_price.timestamp_ms
