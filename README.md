@@ -139,7 +139,7 @@ python -m src.market_data.bitunix_history_cli \
   --intervals 15m 1h
 ```
 
-Output: `data/bitunix_history/{SYMBOL}_{INTERVAL}.csv`, with columns `timestamp` (ISO-8601 UTC, Z), `timestamp_ms`, `symbol`, `interval`, `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`, `quality_status`. The data directory is local and ignored by Git.
+Output: `data/bitunix_history/{SYMBOL}_{INTERVAL}.csv`, with columns `timestamp` (ISO-8601 UTC, Z), `timestamp_ms`, `symbol`, `interval`, `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`, `quality_status`. The data directory is local and ignored by Git. Structurally valid rows from the official Bitunix endpoint are written to the primary CSV; invalid OHLC/volume/alignment rows are isolated in a `*_quarantine.csv` file. The CLI reports missing timestamps separately.
 
 The public USDT-M endpoint is `GET https://fapi.bitunix.com/api/v1/futures/market/kline`. Parameters used: `symbol`, `interval`, `endTime` (exclusive candle-open timestamp in milliseconds), `limit` (maximum 200), and `type=LAST_PRICE`. Response rows contain string OHLC/volume fields and `time` (candle open in milliseconds). Only closed candles are returned. The official endpoint page states a rate limit of 10 requests/second/IP; the downloader defaults to 0.12 seconds between pages (about 8.3 requests/second), retries transient HTTP failures with exponential backoff, filters to the requested half-open interval, deduplicates by candle open time, and sorts ascending.
 
