@@ -15,7 +15,7 @@ button.primary{background:#f28b35;border-color:#f28b35;color:#171717;font-weight
 button:disabled{opacity:.5}small,.muted{color:#aeb4bf}.status{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
 .progress{height:8px;background:#303642;border-radius:8px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:#f28b35;transition:width .2s}
 .result{border-top:1px solid #343b47;padding:14px 0}.result h3{margin:0 0 8px;font-size:16px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{font-size:13px;padding:10px}
-.note{font-size:13px}.good{color:#8fdbad}.warn{color:#ffd08a}.bad{color:#ff9292}
+.note{font-size:13px}.good{color:#8fdbad}.warn{color:#ffd08a}.bad{color:#ff9292}\n.share-box{display:grid;gap:10px;margin:12px 0}.share-box input{width:100%;min-width:0;padding:12px;border:1px solid #414957;border-radius:10px;background:#111720;color:#fff;font-size:13px}.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.share-actions button{font-size:13px;padding:10px}
 </style>
 </head>
 <body>
@@ -28,7 +28,7 @@ button:disabled{opacity:.5}small,.muted{color:#aeb4bf}.status{white-space:pre-wr
 <div class="progress"><div class="bar" id="bar"></div></div>
 <div class="status" id="status" aria-live="polite">Ожидание запуска.</div>
 </section>
-<section class="card" id="results" hidden><h2>Результаты</h2><div id="resultList"></div></section>
+<section class="card" id="results" hidden><h2>Результаты</h2><div id="sharePanel" class="share-box" hidden><p class="note good" id="shareStatus">Формируем общую ссылку…</p><input id="shareUrl" type="url" readonly aria-label="Общая ссылка на наборы данных"><div class="share-actions"><button id="copyShare" type="button">Копировать ссылку</button><button id="retryShare" type="button">Повторить отправку</button></div><p class="note">Ссылка общедоступна для всех, у кого она есть, и действует 30 дней. В ней находятся шесть CSV-наборов и отчёты качества.</p></div><div id="resultList"></div></section>
 <section class="card">
 <h2>Правила качества</h2>
 <p class="note">В CSV сохраняется схема, совместимая с основным загрузчиком бота. Свечи с неверным OHLC, отрицательными объёмами или смещённым временем попадают отдельно в quarantine. Пропуски не заполняются догадками. Наличие пропусков будет явно показано.</p>
@@ -37,7 +37,7 @@ button:disabled{opacity:.5}small,.muted{color:#aeb4bf}.status{white-space:pre-wr
 </section>
 <script>
 "use strict";
-const API="https://api.bybit.com/v5/market/kline";
+const API="https://api.bybit.com/v5/market/kline";\nconst SHARE_API="https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/api/share";
 const SYMBOLS=["BTCUSDT","ETHUSDT","SOLUSDT"];
 const FRAMES=[{name:"15m",api:"15",ms:900000},{name:"1h",api:"60",ms:3600000}];
 const $=id=>document.getElementById(id);
@@ -106,9 +106,42 @@ function addResult(symbol,frame,data){
  if(data.missing||data.invalid.length||data.duplicates){const warning=document.createElement("p");warning.className="note warn";warning.textContent="Набор неполный или содержит строки для проверки. Не считай его готовым для бэктеста до выяснения причин.";wrap.appendChild(warning)}
  $("resultList").appendChild(wrap);
 }
+async function createShare(datasets,days){
+ const panel=$("sharePanel");panel.hidden=false;
+ $("shareStatus").textContent="Отправляем шесть наборов в хранилище…";
+ $("shareStatus").className="note";
+ $("retryShare").disabled=true;
+ try{
+  const payload={days,generated_at:new Date().toISOString(),datasets};
+  const response=await fetch(SHARE_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  let result;
+  try{result=await response.json()}catch{throw new Error("Сервис вернул некорректный ответ (HTTP "+response.status+")")}
+  if(!response.ok||!result.ok)throw new Error(result.error||("HTTP "+response.status));
+  $("shareUrl").value=result.url;
+  $("shareStatus").textContent="Общая ссылка готова. Срок действия — 30 дней.";
+  $("shareStatus").className="note good";
+ }catch(e){
+  $("shareStatus").textContent="Не удалось создать ссылку: "+e.message+". Проверь интернет и нажми «Повторить отправку».";
+  $("shareStatus").className="note bad";
+ }finally{$("retryShare").disabled=false}
+}
+$("copyShare").addEventListener("click",async()=>{
+ const input=$("shareUrl");
+ if(!input.value){$("shareStatus").textContent="Сначала сформируй общую ссылку.";return}
+ try{
+  await navigator.clipboard.writeText(input.value);
+  $("shareStatus").textContent="Ссылка скопирована. Отправь её в чат для анализа.";
+ }catch{
+  input.focus();input.select();
+  $("shareStatus").textContent="Ссылка выделена. Используй команду «Копировать» в меню iPhone.";
+ }
+});
+let lastSharePayload=null;
+$("retryShare").addEventListener("click",()=>{if(lastSharePayload)createShare(lastSharePayload.datasets,lastSharePayload.days)});
 $("start").addEventListener("click",async()=>{
- const button=$("start");button.disabled=true;$("results").hidden=true;$("resultList").replaceChildren();$("bar").style.width="0%";
- const days=Number($("days").value);const total=SYMBOLS.length*FRAMES.length;let done=0;
+ const button=$("start");button.disabled=true;$("results").hidden=true;$("sharePanel").hidden=true;
+ $("shareUrl").value="";$("resultList").replaceChildren();$("bar").style.width="0%";
+ const days=Number($("days").value);const total=SYMBOLS.length*FRAMES.length;let done=0;const datasets=[];
  try{
   for(const symbol of SYMBOLS){
    for(const frame of FRAMES){
@@ -116,15 +149,27 @@ $("start").addEventListener("click",async()=>{
     const end=Math.floor(Date.now()/frame.ms)*frame.ms;
     const start=end-days*86400000;
     const data=await downloadSeries(symbol,frame,start,end,()=>{$("status").textContent="Загрузка "+symbol+" "+frame.name+" · страницы обрабатываются…"});
-    addResult(symbol,frame,data);done++;$("bar").style.width=(done/total*100)+"%";
+    addResult(symbol,frame,data);
+    datasets.push({
+     symbol,interval:frame.name,expected:data.expected,received:data.rows.length,
+     missing:data.missing,duplicates:data.duplicates,valid_count:data.valid.length,
+     invalid_count:data.invalid.length,page_count:data.pageCount,start:utc(start),end:utc(end),
+     csv:makeCsv(data.rows),quarantine_csv:data.invalid.length?makeCsv(data.invalid):""
+    });
+    done++;$("bar").style.width=(done/total*100)+"%";
     $("status").textContent="Готово наборов: "+done+" из "+total+".";
     await sleep(350);
    }
   }
   $("results").hidden=false;
-  $("status").textContent="Загрузка завершена. Сохрани CSV-файлы кнопками ниже. Отчёт о полноте отображён для каждого набора.";
- }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nЗагрузка остановлена. Не используй частичные результаты как полный датасет.";$("status").classList.add("bad");$("results").hidden=false}
- finally{button.disabled=false}
+  lastSharePayload={days,datasets};
+  $("status").textContent="Все шесть наборов загружены. Формируем общую ссылку…";
+  await createShare(datasets,days);
+  $("status").textContent="Загрузка завершена. Каждый результат можно скачать отдельно; общая ссылка находится выше.";
+ }catch(e){
+  $("status").textContent="ОШИБКА: "+e.message+"\nЗагрузка остановлена. Не используй частичные результаты как полный датасет.";
+  $("status").classList.add("bad");$("results").hidden=false;
+ }finally{button.disabled=false}
 });
 </script>
 </body></html>
