@@ -155,3 +155,44 @@ def test_all_35_tiers_enforce_their_own_maximum_leverage(all_35_tiers):
                 leverage=tier.max_leverage + D("0.01"),
                 tiers=all_35_tiers, taker_fee_rate=D("0.001"),
             )
+
+
+from src.backtesting.isolated_liquidation import calculate_isolated_liquidation_price
+
+
+@pytest.mark.parametrize("index", range(35))
+@pytest.mark.parametrize("side", ["LONG", "SHORT"])
+def test_liquidation_price_is_self_consistent_across_all_35_tiers(
+    all_35_tiers, index, side
+):
+    current = all_35_tiers[index]
+    lower = D("0") if index == 0 else all_35_tiers[index - 1].risk_limit_value
+    current_notional = (lower + current.risk_limit_value) / D("2")
+    entry_price = D("50000")
+    quantity = current_notional / entry_price
+    leverage = min(D("10"), current.max_leverage)
+
+    if side == "LONG" and leverage == D("1"):
+        pytest.skip("1x long has zero theoretical liquidation price in this formula")
+
+    result = calculate_isolated_liquidation_price(
+        side=side,
+        quantity=quantity,
+        entry_price=entry_price,
+        mark_price=entry_price,
+        leverage=leverage,
+        tiers=all_35_tiers,
+    )
+    liquidation_tier_index = next(
+        i for i, tier in enumerate(all_35_tiers)
+        if result.liquidation_risk_tier_id == tier.risk_id
+    )
+    liquidation_lower = (
+        D("0") if liquidation_tier_index == 0
+        else all_35_tiers[liquidation_tier_index - 1].risk_limit_value
+    )
+    assert liquidation_lower < result.liquidation_position_value
+    assert result.liquidation_position_value <= all_35_tiers[
+        liquidation_tier_index
+    ].risk_limit_value
+    assert result.liquidation_position_value == quantity * result.liquidation_price
