@@ -143,3 +143,8 @@ This is still a separate research dataset. It has not been wired into the backte
 ## 15. Real Mark Price source validation workflow (2026-12-05)
 
 A manual-only GitHub Actions workflow, .github/workflows/mark-price-real-data-check.yml, downloads actual public Bybit V5 Mark Price candles for BTCUSDT at 15m and 1h over one shared UTC [start, end) range. It persists both CSV datasets and manifests and uploads them as one 14-day artifact. It uses no API credentials or private endpoints. The workflow must be started manually; its existence is not evidence that the API was reached. GitHub runner geolocation may result in HTTP 403. Stage 1 remains open until a successful artifact is inspected and independently validated.
+
+
+### 15.1 First real-data attempt (2026-12-05)
+
+The manual workflow was run once (`47523530010`). The GitHub-hosted AWS `us-west-2` runner received HTTP 403 from the public Bybit Mark Price endpoint on the first 15m request. No CSV/manifest was produced and the 1h request did not run. The artifact step found no files. This is a runner access restriction, not a successful data validation; Gate 1 remains open. Do not bypass Bybit regional restrictions or treat retries from the same runner region as meaningful.
