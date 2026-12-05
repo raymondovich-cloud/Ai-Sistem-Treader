@@ -574,3 +574,31 @@ Stage 8.5 was merged into `main` on 2026-12-05. Merge commit:
 both passed with 515 tests. The tests were run in GitHub Actions; no local
 pytest run is claimed. Stage 8.6 (unified lifecycle integration) is the next
 planned engineering gate and has not yet been implemented.
+
+
+## Current engineering status — 2026-12-05
+
+**Stage 8.6 — unified simulation lifecycle: CLOSED.** Integrated into
+`main` through PR #3 (merge commit
+`10ddbcff685a972d64f4e323af9b94807d37678d`). The unified runner is
+`src/backtesting/lifecycle_simulation.py`:
+`run_unified_lifecycle_simulation(...)`. It composes entry partial fills,
+Mark Price risk/liquidation, SL/TP arbitration and exits, isolated liquidation
+execution, funding and Decimal ledger replay in one offline lifecycle.
+Synthetic and supplied real-history regressions are included.
+
+Post-merge GitHub Actions on that exact `main` commit passed:
+- `build` — success.
+- `test` — success.
+- `unit-tests` — success.
+- GitHub Pages `deploy` and build-status reporting — success.
+
+Scope remains Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. The runner
+does not provide tick-level chronology, private account reconciliation, or
+real order execution. The legacy float-based `engine.py` remains unchanged.
+No profitability claim is made.
+
+**Next gate: Stage 9 — strategy research.** Follow the architecture
+specification's controls for falsifiable hypotheses, chronological
+train/validation/test splits, walk-forward analysis, and net performance
+after fees, funding and slippage, including drawdown.
