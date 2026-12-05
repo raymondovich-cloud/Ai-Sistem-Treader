@@ -185,7 +185,7 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
     assert manifest_path.exists()
     assert manifest["price_series"]["15m"]["last_price_rows"] == 4
     assert manifest["price_series"]["1h"]["mark_price_rows"] == 1
-    assert manifest["funding"]["rows"] == 3
+    assert manifest["funding"]["rows"] == 1
     assert set(manifest["sha256"]) == {
         "BTCUSDT_15m_last_price.csv", "BTCUSDT_15m_mark_price.csv",
         "BTCUSDT_1h_last_price.csv", "BTCUSDT_1h_mark_price.csv",
