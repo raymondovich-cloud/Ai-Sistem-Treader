@@ -244,6 +244,8 @@ def simulate_partial_fills(
     for row in rows:
         timestamp = row.last_price.timestamp_ms
         if timestamp != previous_timestamp + interval_ms:
+            if previous_timestamp == signal_candle_open_ms:
+                raise ValueError("first execution candle must follow the signal candle")
             raise ValueError("paired market candles must be continuous from the next candle")
         if timestamp % interval_ms:
             raise ValueError("market candle timestamp is not interval-aligned")
