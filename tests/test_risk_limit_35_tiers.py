@@ -103,13 +103,15 @@ def test_mm_deduction_recurrence_for_every_tier_transition(all_35_tiers, index):
 @pytest.mark.parametrize("index", range(35))
 def test_mm_is_continuous_at_each_tier_boundary(all_35_tiers, index):
     tier = all_35_tiers[index]
-    value = tier.risk_limit_value
-    mm_using_tier = value * tier.maintenance_margin_rate - tier.maintenance_margin_deduction
-    assert mm_using_tier >= 0
+    assert tier.risk_limit_value * tier.maintenance_margin_rate - tier.maintenance_margin_deduction >= 0
     if index:
         previous = all_35_tiers[index - 1]
-        mm_previous = value * previous.maintenance_margin_rate - previous.maintenance_margin_deduction
-        assert mm_using_tier == mm_previous
+        # At the previous tier's upper limit, switching to the next tier
+        # must preserve the maintenance-margin amount exactly.
+        boundary = previous.risk_limit_value
+        mm_previous = boundary * previous.maintenance_margin_rate - previous.maintenance_margin_deduction
+        mm_next = boundary * tier.maintenance_margin_rate - tier.maintenance_margin_deduction
+        assert mm_next == mm_previous
 
 
 @pytest.mark.parametrize("index", range(35))
