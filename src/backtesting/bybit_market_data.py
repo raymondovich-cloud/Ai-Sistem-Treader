@@ -1,7 +1,6 @@
 """Read-only Bybit V5 market metadata and historical mark-price candles.
 
-This module deliberately does not place orders or infer margin tiers. It fetches
-exchange-published inputs; consumers must validate coverage before simulation.
+This module fetches exchange-published inputs only. It never places orders.
 """
 from __future__ import annotations
 
@@ -12,8 +11,10 @@ from typing import Any
 import httpx
 
 BYBIT_BASE_URL = "https://api.bybit.com"
-_INTERVAL_MINUTES = {"1": 1, "3": 3, "5": 5, "15": 15, "30": 30, "60": 60,
-                     "120": 120, "240": 240, "360": 360, "720": 720}
+_INTERVAL_MINUTES = {
+    "1": 1, "3": 3, "5": 5, "15": 15, "30": 30, "60": 60,
+    "120": 120, "240": 240, "360": 360, "720": 720,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,9 +59,7 @@ def _decimal(value: Any, field: str) -> Decimal:
     return result
 
 
-def _request(
-    client: httpx.Client, path: str, params: dict[str, Any]
-) -> dict[str, Any]:
+def _request(client: httpx.Client, path: str, params: dict[str, Any]) -> dict[str, Any]:
     response = client.get(f"{BYBIT_BASE_URL}{path}", params=params)
     response.raise_for_status()
     payload = response.json()
@@ -83,65 +82,95 @@ def fetch_mark_price_klines(
     client: httpx.Client | None = None,
     require_complete: bool = True,
 ) -> tuple[MarkPriceBar, ...]:
-    """Fetch ascending historical Mark Price candles for a closed time range."""
+    """Fetch ascending Mark Price candles for an inclusive, aligned range.
+
+    Bybit returns Mark Price Klines newest-first and caps a page at 1000 rows.
+    Pagination therefore moves the request's end boundary backwards from the
+    oldest candle in each full page; moving forward from the newest row would
+    silently omit older candles.
+    """
     if symbol != "BTCUSDT":
         raise ValueError("this research adapter currently permits BTCUSDT only")
     if interval not in _INTERVAL_MINUTES:
         raise ValueError("unsupported Bybit mark-price interval")
     interval_ms = _INTERVAL_MINUTES[interval] * 60_000
-    if start_timestamp_ms < 0 or end_timestamp_ms < start_timestamp_ms:
-        raise ValueError("invalid mark-price time range")
-    if start_timestamp_ms % interval_ms or end_timestamp_ms % interval_ms:
-        raise ValueError("mark-price range must align to candle boundaries")
+    if (
+        start_timestamp_ms < 0
+        or end_timestamp_ms < start_timestamp_ms
+        or start_timestamp_ms % interval_ms
+        or end_timestamp_ms % interval_ms
+    ):
+        raise ValueError("mark-price range must be non-negative, ordered, and candle-aligned")
 
     own_client = client is None
     session = client or httpx.Client(timeout=30.0)
     try:
         rows: dict[int, MarkPriceBar] = {}
-        cursor = start_timestamp_ms
-        while cursor <= end_timestamp_ms:
+        request_end = end_timestamp_ms
+        requested_ends: set[int] = set()
+        while True:
+            if request_end in requested_ends:
+                raise ValueError("Bybit mark-price pagination boundary repeated")
+            requested_ends.add(request_end)
             result = _request(session, "/v5/market/mark-price-kline", {
                 "category": "linear", "symbol": symbol, "interval": interval,
-                "start": cursor, "end": end_timestamp_ms, "limit": 1000,
+                "start": start_timestamp_ms, "end": request_end, "limit": 1000,
             })
+            if result.get("symbol") not in (None, symbol):
+                raise ValueError("Bybit mark-price response symbol mismatch")
+            if result.get("category") not in (None, "linear"):
+                raise ValueError("Bybit mark-price response category mismatch")
             page = result.get("list")
             if not isinstance(page, list):
                 raise ValueError("Bybit mark-price response has no result.list")
             if not page:
                 break
-            page_rows = []
+
+            page_timestamps: list[int] = []
             for item in page:
-                if not isinstance(item, list) or len(item) < 5:
+                if not isinstance(item, list) or len(item) != 5:
                     raise ValueError("malformed Bybit mark-price candle")
-                timestamp = int(item[0])
-                if timestamp < start_timestamp_ms or timestamp > end_timestamp_ms:
-                    continue
+                try:
+                    timestamp = int(item[0])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("invalid Bybit mark-price candle timestamp") from exc
+                if timestamp < start_timestamp_ms or timestamp > request_end:
+                    raise ValueError("Bybit returned a mark-price candle outside requested range")
+                if timestamp % interval_ms:
+                    raise ValueError(f"misaligned Bybit mark-price candle at {timestamp}")
                 bar = MarkPriceBar(
-                    timestamp, *(_decimal(item[i], f"mark candle[{i}]") for i in range(1, 5))
+                    timestamp,
+                    *(_decimal(item[i], f"mark candle[{i}]") for i in range(1, 5)),
                 )
                 if min(bar.open, bar.high, bar.low, bar.close) <= 0:
                     raise ValueError("non-positive mark-price candle")
-                if bar.high < max(bar.open, bar.close, bar.low) or bar.low > min(bar.open, bar.close):
+                if (
+                    bar.high < max(bar.open, bar.close, bar.low)
+                    or bar.low > min(bar.open, bar.close)
+                ):
                     raise ValueError("invalid mark-price OHLC")
                 previous = rows.get(timestamp)
                 if previous is not None and previous != bar:
                     raise ValueError(f"conflicting duplicate mark candle at {timestamp}")
                 rows[timestamp] = bar
-                page_rows.append(timestamp)
-            if not page_rows:
-                break
-            next_cursor = max(page_rows) + interval_ms
-            if next_cursor <= cursor:
-                raise ValueError("Bybit mark-price pagination did not advance")
-            cursor = next_cursor
+                page_timestamps.append(timestamp)
+
             if len(page) < 1000:
                 break
+            oldest_timestamp = min(page_timestamps)
+            next_end = oldest_timestamp - interval_ms
+            if next_end < start_timestamp_ms:
+                break
+            if next_end >= request_end:
+                raise ValueError("Bybit mark-price pagination did not move backwards")
+            request_end = next_end
+
         ordered = tuple(rows[key] for key in sorted(rows))
         expected = tuple(range(start_timestamp_ms, end_timestamp_ms + 1, interval_ms))
         actual = tuple(bar.timestamp_ms for bar in ordered)
         if require_complete and actual != expected:
-            missing = sorted(set(expected) - set(actual))
-            raise ValueError(f"incomplete mark-price history: {len(missing)} missing candles")
+            missing_count = len(set(expected) - set(actual))
+            raise ValueError(f"incomplete mark-price history: {missing_count} missing candles")
         return ordered
     finally:
         if own_client:
@@ -228,10 +257,15 @@ def fetch_risk_limit_tiers(
         ordered = tuple(sorted(tiers.values(), key=lambda tier: tier.risk_limit_value))
         if not ordered:
             raise ValueError(f"Bybit returned no risk-limit tiers for {symbol}")
-        if any(t.risk_limit_value <= 0 or t.maintenance_margin_rate < 0
-               or t.initial_margin_rate <= 0 or t.max_leverage <= 0 for t in ordered):
+        if any(
+            tier.risk_limit_value <= 0
+            or tier.maintenance_margin_rate < 0
+            or tier.initial_margin_rate <= 0
+            or tier.max_leverage <= 0
+            for tier in ordered
+        ):
             raise ValueError("invalid Bybit risk-limit tier values")
-        if len({t.risk_limit_value for t in ordered}) != len(ordered):
+        if len({tier.risk_limit_value for tier in ordered}) != len(ordered):
             raise ValueError("duplicate Bybit risk-limit thresholds")
         return ordered
     finally:
