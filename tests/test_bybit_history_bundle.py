@@ -202,7 +202,7 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
     assert manifest["price_series"]["15m"]["last_price_rows"] == 4
     assert manifest["price_series"]["1h"]["mark_price_rows"] == 1
     assert manifest["funding"]["rows"] == 1
-    assert manifest["timeframe_consistency"]["mismatched_last_1h_ms"] == []
+    assert manifest["timeframe_consistency"]["mismatched_last_1h_ms"] == ()
     assert set(manifest["sha256"]) == {
         "BTCUSDT_15m_last_price.csv", "BTCUSDT_15m_mark_price.csv",
         "BTCUSDT_1h_last_price.csv", "BTCUSDT_1h_mark_price.csv",
@@ -217,7 +217,7 @@ def test_bundle_refuses_missing_funding_after_valid_paired_series(tmp_path):
         "1h": (Candle(
             symbol="BTCUSDT", interval="1h", open_time_ms=0,
             open=Decimal("100"), high=Decimal("102"), low=Decimal("99"),
-            close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("500"),
+            close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("502"),
         ),),
     }
     mark = {
