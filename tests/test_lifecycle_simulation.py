@@ -74,7 +74,7 @@ def market_bar(
 
 
 def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
-        partial=None, leverage="10", funding=(), liquidation=None, policy=None):
+        partial=None, leverage="10", funding=(), liquidation=None, policy=None, one_minute=None):
     rows = bars or (market_bar(),)
     return run_unified_lifecycle_simulation(
         intent=EntryIntent(0, side, D(quantity)),
@@ -92,6 +92,7 @@ def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
         ),
         arbitration_policy=policy or IntrabarArbitrationPolicy(),
         funding_events=funding,
+        one_minute_bars_by_timestamp=one_minute,
     )
 
 
@@ -296,6 +297,56 @@ def test_liquidation_ioc_can_restore_safety_and_keep_position_open():
     assert liquidation_result.remaining_quantity == D("6.039")
     assert result.final_position_quantity == D("6.039")
     assert result.ledger.final.liquidated_quantity == D("0")
+
+
+def test_complete_one_minute_refinement_is_used_by_unified_runner():
+    minutes = (
+        market_bar(
+            INTERVAL, last_open="50000", last_high="50100", last_low="49900",
+            last_close="50050", volume="1", mark_open="50000",
+            mark_high="50100", mark_low="49900", mark_close="50050",
+        ),
+        market_bar(
+            INTERVAL + 60_000, last_open="50050", last_high="50500",
+            last_low="50000", last_close="50400", volume="1",
+            mark_open="50050", mark_high="50500", mark_low="50000",
+            mark_close="50400",
+        ),
+        market_bar(
+            INTERVAL + 120_000, last_open="50400", last_high="50450",
+            last_low="49500", last_close="49600", volume="1",
+            mark_open="50400", mark_high="50450", mark_low="49500",
+            mark_close="49600",
+        ),
+        market_bar(
+            INTERVAL + 180_000, last_open="49600", last_high="50000",
+            last_low="49600", last_close="49900", volume="1",
+            mark_open="49600", mark_high="50000", mark_low="49600",
+            mark_close="49900",
+        ),
+        market_bar(
+            INTERVAL + 240_000, last_open="49900", last_high="50100",
+            last_low="49800", last_close="50000", volume="1",
+            mark_open="49900", mark_high="50100", mark_low="49800",
+            mark_close="50000",
+        ),
+    )
+    parent = market_bar(
+        INTERVAL, last_open="50000", last_high="50500", last_low="49500",
+        last_close="50000", volume="5", mark_open="50000",
+        mark_high="50500", mark_low="49500", mark_close="50000",
+    )
+    result = run(
+        bars=(parent,),
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("50500"), take_profit_source="last_price"
+        ),
+        one_minute={INTERVAL: minutes},
+    )
+    assert result.status == "closed"
+    assert result.resolution == "one_minute"
+    assert result.protective_fills[0].timestamp_ms == INTERVAL + 60_000
+    assert result.final_position_quantity == D("0")
 
 
 def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
