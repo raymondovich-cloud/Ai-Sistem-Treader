@@ -542,3 +542,43 @@ claimed. The integration contour is accepted as a first vertical slice only.
 Stage 8 remains open for stop/target execution and arbitration, liquidation
 execution/accounting policy, historical bundle provenance, and broader
 end-to-end regression scenarios.
+
+
+## Stage 8 — protective exits v1 implementation (2026-12-05)
+
+Added `src/backtesting/protective_exits.py` with offline tests in
+`tests/test_protective_exits.py`.
+
+Implemented in this increment:
+- Independent Stop Loss / Take Profit trigger source selection
+  (`last_price` or `mark_price`).
+- Same-candle trigger and Last Price execution reference selection.
+- Gap handling at Last Price open.
+- Mark-trigger execution price clamped to Last Price candle range.
+- Adverse slippage, tick rounding, stop-exit volume participation,
+  instrument quantity/notional filters, and partial remainder carry/cancel.
+- Exit quantity is capped by the supplied actual open position quantity.
+- Actual protective fills and fees are replayed through the Stage 7 Decimal
+  ledger using `run_protective_exit_simulation`.
+- Tests include LONG/SHORT, Last/Mark trigger, gaps, range clamping,
+  partial fills over subsequent candles, fee/PnL ledger reconciliation,
+  and invalid/ambiguous configurations.
+
+Known boundaries:
+- This contour starts from an already-open ledger position. It is not yet
+  folded into `run_integrated_entry_simulation` as a single entry-to-exit
+  lifecycle.
+- If SL and TP are both touched in one candle, it fails closed. The agreed
+  pessimistic SL-first policy and optional 1m reconstruction are the next
+  arbitration increment.
+- It does not resolve a same-candle protective-exit versus liquidation
+  conflict; liquidation remains a separate Mark Price detector. The next
+  increment must make liquidation the conservative winner when order cannot
+  be established.
+- Intrabar fills use candle-open epoch milliseconds as deterministic bucket
+  timestamps because OHLC provides no exact trigger/fill timestamp.
+- The model uses candle volume, not order-book depth; slippage coefficients
+  remain explicit uncalibrated assumptions.
+
+No live orders or private exchange endpoints were added. Stage 8 remains
+open. CI verification for this increment is pending.

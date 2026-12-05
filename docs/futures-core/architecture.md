@@ -642,3 +642,50 @@ Risk Limit tier using the adverse Mark Price extreme in that candle
 unrealized PnL remain marked only at the candle open/close values; the OHLC
 extreme is used for conservative risk-tier validation and the Stage 5 trigger
 check, not treated as an exact-time ledger event.
+
+
+## 25. Stage 8 — protective Stop Loss / Take Profit execution v1
+
+Added `src/backtesting/protective_exits.py` and
+`tests/test_protective_exits.py`. This is a separate multi-candle exit
+simulation contour that starts from an already-open ledger position; it does
+not yet combine entry generation/fills and protective exits in one public
+entry-simulation call.
+
+Each protective order independently declares:
+- Stop Loss or Take Profit trigger level (positive Decimal).
+- Trigger source: `last_price` or `mark_price`.
+
+Trigger rules:
+- LONG Stop Loss: selected-source low <= level; LONG Take Profit:
+  selected-source high >= level.
+- SHORT Stop Loss: selected-source high >= level; SHORT Take Profit:
+  selected-source low <= level.
+- The trigger is evaluated from the selected source's OHLC.
+- On a gap through the trigger at the selected source's candle open,
+  execution reference is the Last Price candle open.
+- Otherwise the trigger level is clamped into the Last Price
+  [low, high] range; if the trigger is outside that range, the nearest
+  Last Price boundary is used.
+- Execution always uses Last Price, never Mark Price, and adverse slippage
+  is added after selecting the execution reference.
+- The first partial slice is simulated in the trigger candle. A carried
+  remainder uses Last Price open on each subsequent candle.
+- Volume participation uses Last Price base volume and the independent
+  `stop_exit_participation_rate`; quantity is capped by the actual open
+  position, `maxMktOrderQty`, `qtyStep`, `minOrderQty`, and min notional.
+- Each actual fill and its actual fee are replayed through the existing
+  Decimal ledger. The caller supplies the initial open position and prior
+  ledger events; the simulator does not create an entry.
+
+Because OHLC cannot establish intrabar event time, fill timestamps are
+bucketed at the candle-open epoch for deterministic ledger ordering. This is
+not a claim that the fill occurred exactly at candle open.
+
+**Not yet implemented in this increment:** SL/TP collision arbitration,
+liquidation-vs-protective-exit arbitration, 1m path reconstruction, actual
+liquidation execution, and automatic integration into
+`run_integrated_entry_simulation`. If both SL and TP are touched in one
+candle, the primitive fails closed rather than choosing an order. Liquidation
+must be arbitrated in the next increment before this contour is used as a
+complete position lifecycle.

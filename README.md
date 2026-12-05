@@ -4,7 +4,7 @@
 
 ## Текущий этап
 
-Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур: явный entry intent → частичные исполнения по Last Price → IM/MM и Liquidation Price по Mark Price → intrabar trigger → Decimal ledger. Контур пока не генерирует сигналы, не исполняет стоп/тейк и не моделирует фактическое исполнение ликвидации. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
+Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно добавлен multi-candle Stop Loss / Take Profit simulator с выбором Last/Mark trigger, Last Price execution, partial fills и ledger replay. Арбитраж с Liquidation и объединение защитных выходов с полным entry lifecycle ещё не завершены. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -430,3 +430,16 @@ baseline-бэктестеру и не рассчитывает исполнен�
 после проверки интеграционных контрактов. При обнаружении ликвидационного
 триггера контур останавливается и возвращает состояние ledger до
 гипотетического исполнения ликвидации.
+
+
+### Stage 8 — protective exits v1
+
+Добавлен `src/backtesting/protective_exits.py`:
+- Stop Loss и Take Profit имеют независимый источник триггера: `last_price` или `mark_price`.
+- Срабатывание по OHLC приводит к исполнению в той же свече. Для гэпа используется Last Price open; иначе уровень триггера ограничивается диапазоном Last Price low/high.
+- Исполнение всегда идёт по Last Price с неблагоприятным slippage, округлением по tickSize и лимитом `stop_exit_participation_rate`.
+- Частичный остаток переносится на последующие свечи по Last Price open согласно `carry/cancel` и `max_candles`.
+- Количество выхода ограничивается фактически открытой позицией; комиссии и fills передаются в Decimal ledger.
+- `run_protective_exit_simulation` принимает уже открытую позицию и prior ledger events. Это отдельный контур выхода, пока не встроенный в единый вызов entry simulation.
+
+Если SL и TP затронуты в одной свече, primitive fail-closed с ошибкой: арбитраж относится к следующему пункту Stage 8. Конфликт с ликвидацией также пока не разрешается этим модулем. Intrabar fill timestamp использует candle-open epoch как bucket label: точный момент внутри свечи OHLC не раскрывает.
