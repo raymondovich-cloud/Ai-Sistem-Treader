@@ -2,7 +2,7 @@ import csv
 
 import pytest
 
-from src.backtesting.engine import BacktestConfig, Bar, load_csv, run_backtest
+from src.backtesting.engine import BacktestConfig, Bar, FundingEvent, load_csv, run_backtest
 
 
 def make_bars(closes):
@@ -73,3 +73,37 @@ def test_rejects_gaps_in_candle_series():
     ]
     with pytest.raises(ValueError, match="continuous"):
         run_backtest(rows, BacktestConfig(fast_ema=5, slow_ema=12, atr_period=5))
+
+
+
+def test_funding_uses_actual_timestamp_rate_and_mark_price():
+    closes = [100 + i * 0.2 for i in range(60)] + [112 - i * 0.25 for i in range(30)] + [104 + i * 0.3 for i in range(40)]
+    bars = make_bars(closes)
+    cfg = BacktestConfig(fast_ema=5, slow_ema=12, atr_period=5, fee_rate=0.0001, slippage_rate=0.0001)
+    baseline = run_backtest(bars, cfg)
+    assert baseline.trades, "fixture must produce at least one trade"
+    trade = baseline.trades[0]
+    funding_timestamp = trade.entry_time_ms + (trade.exit_time_ms - trade.entry_time_ms) // 2
+    mark_price = trade.entry_price * 1.03
+    rate = 0.001
+    funded = run_backtest(
+        bars,
+        BacktestConfig(
+            fast_ema=5, slow_ema=12, atr_period=5, fee_rate=0.0001, slippage_rate=0.0001,
+            funding_events=(FundingEvent(funding_timestamp, rate, mark_price),),
+        ),
+    )
+    funded_trade = funded.trades[0]
+    expected_payment = trade.quantity * mark_price * rate * (1 if trade.side == "LONG" else -1)
+    assert funded_trade.funding == pytest.approx(expected_payment)
+    assert funded_trade.net_pnl == pytest.approx(trade.net_pnl - expected_payment)
+
+
+def test_funding_events_must_be_ordered_and_valid():
+    with pytest.raises(ValueError, match="strictly ordered"):
+        BacktestConfig(funding_events=(
+            FundingEvent(1000, 0.001, 100.0),
+            FundingEvent(1000, 0.002, 101.0),
+        ))
+    with pytest.raises(ValueError, match="positive mark price"):
+        BacktestConfig(funding_events=(FundingEvent(1000, 0.001, 0.0),))
