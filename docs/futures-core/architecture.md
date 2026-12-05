@@ -1,0 +1,117 @@
+# BTCUSDT Futures Core — Architecture Specification
+
+**Document version:** 1.0.0  
+**Status:** Design baseline; no live execution  
+**Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
+
+## 1. Product objective
+
+Build a research-first algorithmic trading system for BTCUSDT USDT perpetual futures. The system must support both LONG and SHORT positions and be designed around futures mechanics: leverage, margin, funding, contract quantity rules, mark price, liquidation distance, fees, slippage, and exchange execution state.
+
+The objective is positive risk-adjusted performance over a statistically meaningful out-of-sample sample. A target such as +10% per day is an aspiration to evaluate, not a system requirement, forecast, or promise. The strategy must never increase risk or force trades merely to pursue a daily return target.
+
+## 2. Initial scope and exclusions
+
+### Included
+- Exchange: Bybit V5.
+- Category: `linear`.
+- Contract: `BTCUSDT` USDT perpetual.
+- Directions: LONG and SHORT.
+- Initial research data: closed 15m and 1h candles; later add trades/order-book data only if tests show measurable value.
+- Modes, developed in order: historical research → backtest → paper trading → testnet execution → carefully gated live execution.
+
+### Excluded from the first release
+- ETHUSDT, SOLUSDT, spot trading, options, cross-exchange execution.
+- Grid, martingale, averaging down, and unbounded position pyramiding.
+- Machine-learning predictions before a robust, reproducible baseline exists.
+- Any live order placement in the current implementation.
+
+## 3. System boundaries and components
+
+Keep components independently testable and prevent strategy code from directly calling exchange endpoints.
+
+1. **Market Data Adapter** — obtains Bybit public data; validates timestamps, candle closure, symbol/category, and data quality.
+2. **Market State Builder** — derives features and classifies market regime using only information available at decision time.
+3. **Strategy Engine** — emits a typed intent: LONG, SHORT, or NO_TRADE, with rationale and invalidation conditions. It does not size or place orders.
+4. **Risk Engine** — validates the intent, computes position size from stop distance and equity, enforces exposure/loss limits, and may veto any trade.
+5. **Portfolio / Position Manager** — reconciles intended state with actual exchange position state; prevents duplicate or conflicting entries.
+6. **Execution Adapter** — future private Bybit V5 integration; handles precision, order lifecycle, acknowledgements, partial fills, retries, and reconciliation. Must remain disabled until separately approved.
+7. **Backtest / Paper Broker** — simulates the same order and risk contracts without private exchange access.
+8. **Monitoring and Audit Log** — records every input snapshot, feature set, decision, risk check, order event, fill, fee, funding event, and state transition.
+
+Data flow: Market Data → Market State → Strategy Intent → Risk Approval/Veto → Broker/Execution → Position Reconciliation → Audit & Metrics.
+
+## 4. Trading decision contract
+
+Every evaluation must produce exactly one explicit outcome:
+- `LONG`: a long setup is valid.
+- `SHORT`: a short setup is valid.
+- `NO_TRADE`: no setup, insufficient data, stale data, regime conflict, risk veto, or system fault.
+
+Each non-NO_TRADE intent must include symbol and contract category; decision timestamp and source candle close timestamp; direction; strategy/version identifier; entry method and reference price; stop/invalidation price; target or exit policy; estimated reward/risk; reason codes and feature snapshot; and signal expiry time.
+
+Signals are evaluated only after the relevant candle is confirmed closed. A signal derived from candle N may not be filled earlier than the next executable event. No look-ahead data, future candle values, or unfinished candle close may influence a historical decision.
+
+## 5. Initial research hypothesis (not yet an approved strategy)
+
+Use a multi-timeframe research framework:
+- 1h: context / regime classification.
+- 15m: setup and entry timing.
+- Candidate regimes: directional uptrend, directional downtrend, range, high-volatility / unstable, and unavailable / no-trade.
+- Candidate evidence: market structure, realized volatility / ATR, volume expansion, momentum, and distance to recent swing levels.
+
+The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
+
+The existing EMA 20/50 + ATR stop + 2R implementation is only a software baseline. It is not accepted as the production strategy and must not be described as profitable without evidence.
+
+## 6. Futures accounting and execution assumptions
+
+Backtests and paper trading must model:
+- linear USDT contract PnL for both directions;
+- entry and exit maker/taker fees according to simulated order type and verified account fee tier;
+- adverse slippage and spread, with sensitivity analysis;
+- funding payments at applicable funding timestamps and direction;
+- tick size, quantity step, minimum quantity, and minimum notional from current instrument metadata;
+- mark price versus last traded price, including mark-price liquidation and trigger semantics;
+- partial fills, rejected/cancelled orders, latency, gaps, and stop execution beyond trigger price.
+
+Never assume funding is zero for a performance claim. If historical funding is missing, mark the result incomplete and not decision-grade. Initial future pilot preference: isolated margin and one-way position mode to simplify exposure accounting. Verify actual account settings and exchange support; code must not silently change them. Use minimum practical leverage; leverage is not a strategy signal and must not increase the risk budget.
+
+## 7. Risk policy and hard safety invariants
+
+The Risk Engine is independent from the Strategy Engine and can veto every signal. Required controls: fixed maximum risk budget per trade based on equity and stop distance; maximum gross notional/leverage; maximum open positions (initially one BTCUSDT position); daily realized plus unrealized loss limit; peak-to-trough drawdown circuit breaker; minimum stop distance and liquidation-distance safety buffer; stale-data and clock-skew checks; duplicate-intent/order protection using deterministic client order IDs; maximum order size and price-deviation guard; kill switch; fail-closed behavior on unknown position state, API errors, missing instrument metadata, or unconfirmed protective orders.
+
+No martingale, automatic risk increase after losses, averaging down, or removal/widening of a protective stop to avoid realizing a loss. A stop order does not guarantee its trigger price. All numeric limits must be explicit configuration, validated at startup, logged with each decision, and covered by tests. Calibrate them using drawdown and tail-risk analysis; existing backtest defaults are not automatically approved risk settings.
+
+## 8. Backtest validity requirements
+
+A result is not decision-grade unless input data is verified, closed, continuous, correctly aligned, and from the intended Bybit linear contract; train/validation/final test periods are chronologically separated; fees, slippage, spread, and historical funding are included or clearly marked missing; signal/fill timing prevents look-ahead; intrabar ambiguity is handled conservatively or resolved with finer data; and metrics include net return, max drawdown, profit factor, expectancy, win rate, average win/loss, exposure time, turnover, and risk-adjusted metrics.
+
+Results must be stable across market regimes and reasonable parameter perturbations. Report out-of-sample separately from in-sample optimization and retain trade-level logs plus exact config/data hashes. Win rate alone is not an acceptance criterion.
+
+## 9. Development gates
+
+- **Gate A — Specification and contracts:** agree on evaluation timing, state models, risk configuration, and accounting conventions. No order code.
+- **Gate B — Research strategy:** implement deterministic feature calculations and candidate signals; test boundaries and no-look-ahead behavior.
+- **Gate C — Backtest engine:** improve simulator where needed; add realistic funding/execution assumptions; test LONG and SHORT against hand-calculated cases.
+- **Gate D — Out-of-sample evaluation:** walk-forward/chronological validation, regime breakdowns, sensitivity analysis; reject unstable or overfit strategies.
+- **Gate E — Paper trading:** use live public market data with simulated fills; compare expected and observed spread/latency. No private API key required for signal-only paper mode.
+- **Gate F — Testnet execution:** only after explicit approval; implement private API, reconciliation, protective-order verification, restart recovery, and failure-injection tests.
+- **Gate G — Live pilot:** separate explicit approval; dedicated API key without withdrawal permission, minimum practical capital/leverage, strict loss limits, monitoring, and tested emergency shutdown. Do not bypass regional or account eligibility restrictions.
+
+A gate requires documented evidence and passing tests; code merely running is insufficient.
+
+## 10. Current repository baseline and immediate next work
+
+The repository already has a Bybit V5 public linear market-data client, historical candle downloader and data-quality checks, 15m/1h support, an offline one-symbol EMA-cross backtest baseline with LONG and SHORT, tests for determinism/candle quality/gaps/fee accounting, and live trading disabled with no private order execution.
+
+Immediate work:
+1. Restrict active research configuration and reporting to BTCUSDT while retaining multi-symbol historical utilities if useful.
+2. Audit backtest accounting, especially funding sign/timing, entry/exit slippage, stop/target gaps, and forced end-of-data closure.
+3. Introduce explicit market-state and strategy-intent contracts.
+4. Implement a first multi-timeframe LONG/SHORT candidate only after contracts are agreed.
+5. Keep private exchange access and live execution out of scope until later gates.
+
+## 11. Non-negotiable safety rule
+
+Until Gates A–E pass and separate explicit authorization is given, the system must not place real orders. `ENABLE_LIVE_TRADING=false` remains the required default. A configuration flag alone is not proof that live execution is implemented or safe.
