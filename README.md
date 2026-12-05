@@ -543,6 +543,11 @@ five CSV files and `BTCUSDT_history_bundle.manifest.json` with exact requested
 range, Bybit V5 endpoint names, retrieval time, code revision, quality reports,
 and SHA-256 hashes. Last Price and Mark Price are never merged.
 
+Для запуска без локальной установки откройте GitHub → Actions →
+**Bybit BTCUSDT historical data bundle** → Run workflow. По умолчанию уже
+указан проверенный 90-дневный диапазон. После завершения скачивается один
+artifact ZIP со всеми CSV и manifest; срок хранения artifact — 14 дней.
+
 The validator requires complete, matching Last/Mark candle timestamps,
 valid OHLC and volumes, and exact 1h aggregation from four 15m bars. Funding
 events are checked for duplicates, missing expected settlement timestamps and
