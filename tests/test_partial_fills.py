@@ -133,7 +133,7 @@ def test_cancel_policy_is_ioc_like_and_does_not_carry_remainder():
             paired_bar(600_000, volume="1"),
         ),
         instrument=instrument(),
-        config(policy="cancel", entry_rate="0.1", max_candles=2),
+        config=config(policy="cancel", entry_rate="0.1", max_candles=2),
     )
     assert result.status == "cancelled"
     assert result.filled_quantity == D("0.100")
@@ -152,7 +152,7 @@ def test_carry_expires_after_configured_max_candles():
             paired_bar(ts, volume="1") for ts in (300_000, 600_000, 900_000)
         ),
         instrument=instrument(),
-        config(entry_rate="0.1", max_candles=2),
+        config=config(entry_rate="0.1", max_candles=2),
     )
     assert result.status == "expired"
     assert result.filled_quantity == D("0.200")
@@ -169,7 +169,7 @@ def test_stop_exit_uses_separate_higher_participation_limit():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, volume="1"),),
         instrument=instrument(),
-        config(policy="cancel", entry_rate="0.1", stop_rate="0.5"),
+        config=config(policy="cancel", entry_rate="0.1", stop_rate="0.5"),
     )
     assert result.filled_quantity == D("0.4")
     assert result.fills[0].participation_rate == D("0.4")
@@ -184,7 +184,7 @@ def test_slippage_is_adverse_and_depends_on_per_fill_participation():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, open_price="50000", volume="1"),),
         instrument=instrument(),
-        config(policy="cancel", entry_rate="0.1", spread="2", impact="10", fee="0"),
+        config=config(policy="cancel", entry_rate="0.1", spread="2", impact="10", fee="0"),
     )
     sell = simulate_partial_fills(
         order_quantity="0.1",
@@ -194,7 +194,7 @@ def test_slippage_is_adverse_and_depends_on_per_fill_participation():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, open_price="50000", volume="1"),),
         instrument=instrument(),
-        config(policy="cancel", entry_rate="0.1", spread="2", impact="10", fee="0"),
+        config=config(policy="cancel", entry_rate="0.1", spread="2", impact="10", fee="0"),
     )
     assert buy.fills[0].participation_rate == D("0.1")
     assert buy.fills[0].slippage_bps == D("3.0")
@@ -216,7 +216,7 @@ def test_requested_quantity_is_rounded_down_to_qty_step():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000),),
         instrument=instrument(),
-        config(policy="cancel", entry_rate="1"),
+        config=config(policy="cancel", entry_rate="1"),
     )
     assert result.requested_quantity == D("0.0029")
     assert result.normalized_quantity == D("0.002")
@@ -233,7 +233,7 @@ def test_quantity_below_minimum_is_rejected_after_step_rounding():
             interval_ms=300_000,
             market_bars=(paired_bar(300_000),),
             instrument=instrument(),
-            config(policy="cancel"),
+            config=config(policy="cancel"),
         )
 
 
@@ -246,7 +246,7 @@ def test_residual_below_minimum_notional_is_cancelled():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, open_price="1000", volume="0.006"),),
         instrument=instrument(),
-        config(policy="carry", entry_rate="1", max_candles=2, fee="0"),
+        config=config(policy="carry", entry_rate="1", max_candles=2, fee="0"),
     )
     assert result.filled_quantity == D("0.006")
     assert result.remaining_quantity == D("0.004")
@@ -265,7 +265,7 @@ def test_slice_below_minimum_quantity_is_not_filled():
             paired_bar(600_000, volume="0.01"),
         ),
         instrument=instrument(),
-        config(policy="carry", entry_rate="0.1", max_candles=2, fee="0"),
+        config=config(policy="carry", entry_rate="0.1", max_candles=2, fee="0"),
     )
     assert result.status == "expired"
     assert result.filled_quantity == D("0.001")
@@ -281,7 +281,7 @@ def test_zero_volume_candle_does_not_fill():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, volume="0"),),
         instrument=instrument(),
-        config(policy="carry", entry_rate="0.1", max_candles=1),
+        config=config(policy="carry", entry_rate="0.1", max_candles=1),
     )
     assert result.filled_quantity == D("0")
     assert result.remaining_quantity == D("0.01")
@@ -297,7 +297,7 @@ def test_fill_quantity_is_capped_by_instrument_max_market_order_qty():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, volume="300"),),
         instrument=instrument(max_market_order_qty=D("150")),
-        config(policy="cancel", entry_rate="1", fee="0"),
+        config=config(policy="cancel", entry_rate="1", fee="0"),
     )
     assert result.filled_quantity == D("150.000")
     assert result.remaining_quantity == D("50.000")
@@ -323,7 +323,7 @@ def test_market_candles_must_start_on_next_bar_and_be_continuous():
             interval_ms=300_000,
             market_bars=(paired_bar(600_000),),
             instrument=instrument(),
-            config(policy="cancel"),
+            config=config(policy="cancel"),
         )
     with pytest.raises(ValueError, match="must be continuous"):
         simulate_partial_fills(
@@ -334,7 +334,7 @@ def test_market_candles_must_start_on_next_bar_and_be_continuous():
             interval_ms=300_000,
             market_bars=(paired_bar(300_000), paired_bar(900_000)),
             instrument=instrument(),
-            config(),
+            config=config(),
         )
 
 
@@ -370,6 +370,6 @@ def test_mark_price_is_required_but_never_used_as_execution_price():
         interval_ms=300_000,
         market_bars=(paired_bar(300_000, open_price="50000", mark_open="51000"),),
         instrument=instrument(),
-        config(policy="cancel", fee="0"),
+        config=config(policy="cancel", fee="0"),
     )
     assert result.average_fill_price == D("50000.0")
