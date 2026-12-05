@@ -87,6 +87,9 @@ def test_risk_limit_tiers_are_sorted_and_keep_exchange_deductions():
         tiers = fetch_risk_limit_tiers(client=client)
     assert [tier.risk_id for tier in tiers] == [1, 2]
     assert tiers[1].maintenance_margin_deduction == Decimal("100")
+    # Bybit publishes IM/MM rates in percent units (e.g. 0.5 means 0.5%).
+    assert tiers[0].maintenance_margin_rate == Decimal("0.005")
+    assert tiers[0].initial_margin_rate == Decimal("0.01")
 
 
 def test_risk_limit_rejects_empty_response():
