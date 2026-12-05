@@ -875,13 +875,14 @@ interval remained unchanged throughout historical data. Any missing expected
 event or schedule irregularity fails the package validation; no synthetic
 funding records are created.
 
-The CLI and offline tests do not establish that a real requested range is
-available from the user's network location or that the exchange's historical
-records are complete. Stage 8 point 4 remains open until the actual bundle is
-downloaded, its manifest/CSV hashes are inspected, and the complete 15m/1h
-Last/Mark and funding coverage is confirmed.
+The CLI and offline tests alone do not establish that a requested range is available from the user's network location. Stage 8 point 4 was closed for the user-provided seven-day bundle after inspecting all five CSVs, five dataset manifests and the bundle manifest: hashes matched, all 15m/1h candle series were complete and aligned, and each 1h series exactly matched aggregation of its four 15m bars. This closes the supplied sample only; it is not proof of a 90-day dataset or independent authentication of the archive's origin.
 
 Official V5 endpoint contracts checked 2026-12-05:
 - https://bybit-exchange.github.io/docs/v5/market/kline
 - https://bybit-exchange.github.io/docs/v5/market/mark-kline
 - https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+
+
+### Stage 8.5 real-history regression scope
+
+The real-history regression fixture and current test assumptions are documented in `docs/futures-core/audit-findings.md`. These scenarios are deterministic software regressions, not a strategy-performance evaluation. Historical Funding Rate records do not include the exact settlement Mark Price; the test uses the Mark Price 15m candle open at each settlement timestamp as an explicit proxy. The test instrument filters and Risk Limit tiers are fixed fixtures, not historical exchange metadata snapshots. No result from these tests is decision-grade or evidence of profitability.

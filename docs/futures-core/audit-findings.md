@@ -764,11 +764,7 @@ Official Bybit V5 endpoint contracts checked 2026-12-05:
 - Get Mark Price Kline: https://bybit-exchange.github.io/docs/v5/market/mark-kline
 - Get Funding Rate History: https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
 
-**Status:** implementation and offline tests are added. Stage 8 point 4 is
-not closed until a real bundle is downloaded from an allowed network path and
-the CSV files, manifest, hashes, paired candle coverage and funding schedule
-are independently inspected. A successful mocked test or HTTP response alone
-is insufficient. No private endpoints or live orders were added.
+**Status update (2026-12-05):** Stage 8 point 4 is closed for the user-provided 7-day bundle, not for a 90-day range. The 11-file ZIP contains five CSV datasets, five dataset manifests and one bundle manifest. All five CSV SHA-256 hashes match their manifests; Last Price 15m/1h contain 672/168 rows, Mark Price 15m/1h contain 672/168 rows, and Funding contains 21 events. The four candle series are gap/duplicate/invalid-free, Last/Mark 15m timestamps align, and all 168 Last Price and 168 Mark Price 1h bars exactly match aggregation of their four 15m bars. Funding events show 8-hour spacing in this sample. The archive hash and source CSV hashes are recorded in `tests/fixtures/bybit/btcusdt-real-15m-regression.json`. Hash agreement proves internal package consistency; it does not independently authenticate the exchange origin. No private endpoints or live orders were used.
 
 
 
@@ -792,8 +788,28 @@ the selected range from public Bybit V5 endpoints, validates the complete
 bundle, and uploads one ZIP artifact containing the CSVs and manifest
 (retention: 14 days). It requires no secrets and does not place orders.
 
-**Data validation is not yet closed:** the manual real-data workflow has not
-yet been run. No real 90-day Last Price + Mark Price + Funding bundle has
-therefore been inspected. Run the workflow, then review the manifest, exact
-15m/1h row counts, funding coverage, and hashes. Do not mark Stage 8 point 4
-complete based only on mocked tests. No local test run is claimed.
+**Historical note:** this was the status at the time the initial loader implementation was reviewed. It is superseded by the user-provided seven-day bundle inspection documented immediately above. The seven-day sample closes Stage 8 point 4 for that range only; it does not establish a 90-day history.
+
+
+## Stage 8.5 — end-to-end regression on user-provided real history (2026-12-05)
+
+A compact, deterministic regression fixture was extracted from the user-provided Bybit V5 bundle:
+- 61 continuous paired BTCUSDT 15m Last Price/Mark Price candles from 2026-12-04 22:30 UTC through 2026-12-05 13:30 UTC.
+- Two historical Funding Rate events at 2026-12-05 00:00 and 08:00 UTC.
+- Fixture provenance records the source ZIP SHA-256 and the full source CSV hashes. The fixture is a sample of the seven-day bundle, not a replacement for the complete datasets.
+
+The regression scenarios exercise:
+1. SHORT entry at the next candle open, two funding settlements, Mark Price Take Profit, and carried partial exits through the Decimal ledger.
+2. LONG entry, Mark Price intrabar liquidation trigger during the observed high-volatility candle, and the isolated bankruptcy-price takeover through the liquidation ledger event.
+3. Fixture timestamp continuity, Last/Mark pairing and source provenance.
+
+Declared test assumptions:
+- Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way.
+- Scenario leverage: 10x SHORT and 12x LONG; position quantity 0.010 BTC.
+- Test instrument filters and two Risk Limit tiers are deterministic test fixtures, not a versioned historical metadata snapshot.
+- Taker fee assumption: 0.001; modeled spread and impact: zero for these regression vectors.
+- Protective exit participation: 0.000001 of each candle's Last Price base volume, carry policy, maximum three candles.
+- Funding history supplies the rate but not the exact settlement Mark Price in this bundle. The tests use the Mark Price 15m candle open at the settlement timestamp as an explicit proxy; the resulting funding cashflow is not tick-exact.
+- OHLC does not reveal intrabar path. Liquidation is evaluated on Mark Price low/high; execution and protective fills use the documented Last Price OHLC proxies. Modeled bankruptcy takeover is not a real exchange fill.
+
+The protective-exit replay now tracks processed funding event IDs so a settlement at a candle boundary is not posted again by the following candle. This change is covered by the real-history scenario. GitHub Actions on commit `828861e8e72576124047303e9ce6105114637b53` passed both workflows on 2026-12-05: Python unit tests **515 passed** (run `47556611878`) and full Python tests **515 passed** (run `47556612051`). Tests ran in CI; no local pytest run is claimed. PR #1 remains open and unmerged, so Stage 8.5 is implementation/test-green but its main-branch integration gate is pending. The legacy float-based `engine.py` is not replaced and no live order execution is added.

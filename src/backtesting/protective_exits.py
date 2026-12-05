@@ -407,6 +407,7 @@ def run_protective_exit_simulation(
         "expired", "liquidation_triggered",
     ] = "not_triggered"
     processed_funding: list[str] = []
+    processed_funding_ids: set[str] = set()
     last_arbitration: IntrabarArbitrationResult | None = None
     last_liquidation_price: Decimal | None = None
 
@@ -513,13 +514,20 @@ def run_protective_exit_simulation(
                 ))
 
         for event in funding:
-            if timestamp <= event.timestamp_ms <= bar_end:
+            # Candle buckets include their closing boundary. Track IDs so a
+            # settlement exactly at that boundary is not replayed again as
+            # the next candle's opening event.
+            if (
+                timestamp <= event.timestamp_ms <= bar_end
+                and event.event_id not in processed_funding_ids
+            ):
                 if any(fill.timestamp_ms == event.timestamp_ms for fill in fills):
                     raise ValueError(
                         "fill and funding settlement share a timestamp; event order is ambiguous"
                     )
                 events.append(event)
                 processed_funding.append(event.event_id)
+                processed_funding_ids.add(event.event_id)
 
         events.append(MarkPriceEvent(
             event_id=f"protective-close-{bar_end}",
