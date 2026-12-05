@@ -42,7 +42,6 @@ from src.backtesting.protective_exits import (
     ExitReason,
     ProtectiveExitConfig,
     ProtectiveExitState,
-    TriggerSource,
     simulate_protective_exit_candle,
 )
 
@@ -399,7 +398,12 @@ def run_unified_lifecycle_simulation(
                     terminal_status = "closed"
                     transition(timestamp, "CLOSED", "liquidation_ioc_closed_position")
                 else:
-                    transition(timestamp, "POSITION_OPEN", "liquidation_ioc_restored_threshold")
+                    resumed_state: LifecycleState = (
+                        "PROTECTIVE_EXIT_PENDING"
+                        if protective_state.active and not protective_disabled
+                        else "POSITION_OPEN"
+                    )
+                    transition(timestamp, resumed_state, "liquidation_ioc_restored_threshold")
                 events.append(MarkPriceEvent(
                     event_id=f"lifecycle-mark-close-{candle_end}",
                     timestamp_ms=candle_end,
