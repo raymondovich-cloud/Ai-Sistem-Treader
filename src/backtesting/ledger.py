@@ -1,0 +1,363 @@
+"""Event-based Decimal ledger for isolated, one-way BTCUSDT simulation.
+
+This module records simulated fills, fees, funding settlements, Mark Price
+updates, and explicit external cashflows. It does not place orders or simulate
+liquidation execution.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Literal, Sequence
+
+from src.backtesting.bybit_market_data import InstrumentMetadata, RiskLimitTier
+from src.backtesting.isolated_margin import MarginBreakdown, calculate_isolated_margin
+
+NumericInput = Decimal | str | int | float
+FillSide = Literal["BUY", "SELL"]
+FillReason = Literal["entry", "exit", "stop", "liquidation", "other"]
+CashFlowCategory = Literal["deposit", "withdrawal", "liquidation_fee", "other"]
+
+_ZERO = Decimal("0")
+_ONE = Decimal("1")
+
+
+def _decimal(value: NumericInput, field: str) -> Decimal:
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be a finite decimal value") from exc
+    if not result.is_finite():
+        raise ValueError(f"{field} must be finite")
+    return result
+
+
+def _positive(value: Decimal, field: str) -> None:
+    if not value.is_finite() or value <= _ZERO:
+        raise ValueError(f"{field} must be finite and positive")
+
+
+def _is_step_multiple(value: Decimal, step: Decimal) -> bool:
+    return value % step == _ZERO
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerConfig:
+    initial_balance: NumericInput
+    leverage: NumericInput
+    taker_fee_rate: NumericInput
+    instrument: InstrumentMetadata
+    risk_tiers: Sequence[RiskLimitTier]
+
+    def __post_init__(self) -> None:
+        for field in ("initial_balance", "leverage", "taker_fee_rate"):
+            object.__setattr__(self, field, _decimal(getattr(self, field), field))
+        if self.initial_balance <= _ZERO:
+            raise ValueError("initial_balance must be positive")
+        if self.leverage <= _ZERO:
+            raise ValueError("leverage must be positive")
+        if not _ZERO <= self.taker_fee_rate < _ONE:
+            raise ValueError("taker_fee_rate must be in [0, 1)")
+        instrument = self.instrument
+        if (
+            instrument.symbol != "BTCUSDT"
+            or instrument.contract_type != "LinearPerpetual"
+            or instrument.status != "Trading"
+            or instrument.base_coin != "BTC"
+            or instrument.quote_coin != "USDT"
+            or instrument.settle_coin != "USDT"
+        ):
+            raise ValueError("ledger supports active BTCUSDT USDT linear perpetual only")
+        if not self.risk_tiers:
+            raise ValueError("risk_tiers are required")
+        if self.leverage < instrument.min_leverage or self.leverage > instrument.max_leverage:
+            raise ValueError("leverage is outside instrument limits")
+
+
+@dataclass(frozen=True, slots=True)
+class MarkPriceEvent:
+    event_id: str
+    timestamp_ms: int
+    mark_price: NumericInput
+
+
+@dataclass(frozen=True, slots=True)
+class FillEvent:
+    event_id: str
+    timestamp_ms: int
+    side: FillSide
+    quantity: NumericInput
+    price: NumericInput
+    fee: NumericInput
+    reason: FillReason = "other"
+
+
+@dataclass(frozen=True, slots=True)
+class FundingSettlementEvent:
+    event_id: str
+    timestamp_ms: int
+    funding_rate: NumericInput
+    mark_price: NumericInput
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalCashFlowEvent:
+    event_id: str
+    timestamp_ms: int
+    amount: NumericInput
+    category: CashFlowCategory
+
+
+LedgerEvent = (
+    MarkPriceEvent | FillEvent | FundingSettlementEvent | ExternalCashFlowEvent
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerSnapshot:
+    timestamp_ms: int | None
+    balance: Decimal
+    realized_pnl: Decimal
+    unrealized_pnl: Decimal
+    equity: Decimal
+    fees_paid: Decimal
+    funding_cashflow: Decimal
+    external_cashflows: Decimal
+    signed_position_quantity: Decimal
+    position_side: Literal["LONG", "SHORT"] | None
+    average_entry_price: Decimal | None
+    mark_price: Decimal | None
+    initial_margin: Decimal
+    maintenance_margin: Decimal
+    available_balance: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerResult:
+    initial_balance: Decimal
+    final: LedgerSnapshot
+    snapshots: tuple[LedgerSnapshot, ...]
+    event_ids: tuple[str, ...]
+
+
+def _snapshot(
+    *,
+    config: LedgerConfig,
+    timestamp_ms: int | None,
+    realized_pnl: Decimal,
+    fees_paid: Decimal,
+    funding_cashflow: Decimal,
+    external_cashflows: Decimal,
+    signed_quantity: Decimal,
+    average_entry_price: Decimal | None,
+    mark_price: Decimal | None,
+) -> LedgerSnapshot:
+    balance = (
+        config.initial_balance + realized_pnl - fees_paid
+        + funding_cashflow + external_cashflows
+    )
+    unrealized = _ZERO
+    initial_margin = _ZERO
+    maintenance_margin = _ZERO
+    side: Literal["LONG", "SHORT"] | None = None
+
+    if signed_quantity != _ZERO:
+        if average_entry_price is None or mark_price is None:
+            raise ValueError("open position requires entry price and Mark Price")
+        side = "LONG" if signed_quantity > _ZERO else "SHORT"
+        unrealized = signed_quantity * (mark_price - average_entry_price)
+        breakdown: MarginBreakdown = calculate_isolated_margin(
+            side=side,
+            quantity=abs(signed_quantity),
+            entry_price=average_entry_price,
+            mark_price=mark_price,
+            leverage=config.leverage,
+            tiers=config.risk_tiers,
+            taker_fee_rate=config.taker_fee_rate,
+        )
+        initial_margin = breakdown.initial_margin
+        maintenance_margin = breakdown.maintenance_margin
+    elif average_entry_price is not None:
+        raise ValueError("flat position cannot retain an average entry price")
+
+    equity = balance + unrealized
+    return LedgerSnapshot(
+        timestamp_ms=timestamp_ms,
+        balance=balance,
+        realized_pnl=realized_pnl,
+        unrealized_pnl=unrealized,
+        equity=equity,
+        fees_paid=fees_paid,
+        funding_cashflow=funding_cashflow,
+        external_cashflows=external_cashflows,
+        signed_position_quantity=signed_quantity,
+        position_side=side,
+        average_entry_price=average_entry_price,
+        mark_price=mark_price,
+        initial_margin=initial_margin,
+        maintenance_margin=maintenance_margin,
+        available_balance=balance - initial_margin,
+    )
+
+
+def replay_ledger(
+    config: LedgerConfig,
+    events: Sequence[LedgerEvent],
+) -> LedgerResult:
+    """Replay ordered ledger events and return a reconciled snapshot per event.
+
+    Events with equal timestamps are processed in the supplied order. This
+    permits Mark Price update -> fill at the same candle open. A fill and
+    funding settlement at the same timestamp are rejected because OHLC/history
+    cannot establish which occurred first.
+    """
+    rows = tuple(events)
+    event_ids: set[str] = set()
+    previous_timestamp = -1
+    fill_timestamps: set[int] = set()
+    funding_timestamps: set[int] = set()
+
+    for event in rows:
+        if not event.event_id or event.event_id in event_ids:
+            raise ValueError("event_id values must be non-empty and unique")
+        event_ids.add(event.event_id)
+        if not isinstance(event.timestamp_ms, int) or event.timestamp_ms < 0:
+            raise ValueError("event timestamp must be a non-negative integer")
+        if event.timestamp_ms < previous_timestamp:
+            raise ValueError("ledger events must be ordered by timestamp")
+        previous_timestamp = event.timestamp_ms
+        if isinstance(event, FillEvent):
+            fill_timestamps.add(event.timestamp_ms)
+        elif isinstance(event, FundingSettlementEvent):
+            funding_timestamps.add(event.timestamp_ms)
+
+    if fill_timestamps & funding_timestamps:
+        raise ValueError(
+            "fill and funding settlement share a timestamp; event order is ambiguous"
+        )
+
+    realized_pnl = _ZERO
+    fees_paid = _ZERO
+    funding_cashflow = _ZERO
+    external_cashflows = _ZERO
+    signed_quantity = _ZERO
+    average_entry_price: Decimal | None = None
+    mark_price: Decimal | None = None
+    mark_timestamp_ms: int | None = None
+    snapshots: list[LedgerSnapshot] = []
+
+    for event in rows:
+        if isinstance(event, MarkPriceEvent):
+            price = _decimal(event.mark_price, "mark_price")
+            _positive(price, "mark_price")
+            if not config.instrument.min_price <= price <= config.instrument.max_price:
+                raise ValueError("Mark Price is outside instrument price filters")
+            mark_price = price
+            mark_timestamp_ms = event.timestamp_ms
+
+        elif isinstance(event, FillEvent):
+            if event.side not in ("BUY", "SELL"):
+                raise ValueError("fill side must be BUY or SELL")
+            if event.reason not in ("entry", "exit", "stop", "liquidation", "other"):
+                raise ValueError("unsupported fill reason")
+            if mark_price is None or mark_timestamp_ms != event.timestamp_ms:
+                raise ValueError("fill requires a Mark Price update at the same timestamp")
+
+            quantity = _decimal(event.quantity, "fill quantity")
+            price = _decimal(event.price, "fill price")
+            fee = _decimal(event.fee, "fill fee")
+            _positive(quantity, "fill quantity")
+            _positive(price, "fill price")
+            if fee < _ZERO:
+                raise ValueError("fill fee cannot be negative")
+            if quantity < config.instrument.min_order_qty:
+                raise ValueError("fill quantity is below minOrderQty")
+            if quantity > config.instrument.max_market_order_qty:
+                raise ValueError("fill quantity exceeds maxMktOrderQty")
+            if not _is_step_multiple(quantity, config.instrument.qty_step):
+                raise ValueError("fill quantity is not aligned to qtyStep")
+            if not _is_step_multiple(price, config.instrument.tick_size):
+                raise ValueError("fill price is not aligned to tickSize")
+            if not config.instrument.min_price <= price <= config.instrument.max_price:
+                raise ValueError("fill price is outside instrument price filters")
+            if quantity * price < config.instrument.min_notional_value:
+                raise ValueError("fill notional is below instrument minNotionalValue")
+
+            delta = quantity if event.side == "BUY" else -quantity
+            if signed_quantity == _ZERO:
+                signed_quantity = delta
+                average_entry_price = price
+            elif (signed_quantity > _ZERO) == (delta > _ZERO):
+                assert average_entry_price is not None
+                total = abs(signed_quantity) + quantity
+                average_entry_price = (
+                    abs(signed_quantity) * average_entry_price + quantity * price
+                ) / total
+                signed_quantity += delta
+            else:
+                assert average_entry_price is not None
+                closed_quantity = min(abs(signed_quantity), quantity)
+                direction = _ONE if signed_quantity > _ZERO else -_ONE
+                realized_pnl += closed_quantity * (price - average_entry_price) * direction
+                new_quantity = signed_quantity + delta
+                if new_quantity == _ZERO:
+                    signed_quantity = _ZERO
+                    average_entry_price = None
+                elif (new_quantity > _ZERO) == (signed_quantity > _ZERO):
+                    signed_quantity = new_quantity
+                else:
+                    signed_quantity = new_quantity
+                    average_entry_price = price
+
+            fees_paid += fee
+
+        elif isinstance(event, FundingSettlementEvent):
+            rate = _decimal(event.funding_rate, "funding_rate")
+            price = _decimal(event.mark_price, "funding mark_price")
+            _positive(price, "funding mark_price")
+            if not config.instrument.min_price <= price <= config.instrument.max_price:
+                raise ValueError("funding Mark Price is outside instrument price filters")
+            # Positive funding: longs pay, shorts receive. Negative funding reverses it.
+            funding_cashflow += -signed_quantity * price * rate
+            mark_price = price
+            mark_timestamp_ms = event.timestamp_ms
+
+        elif isinstance(event, ExternalCashFlowEvent):
+            amount = _decimal(event.amount, "cashflow amount")
+            if event.category not in ("deposit", "withdrawal", "liquidation_fee", "other"):
+                raise ValueError("unsupported external cashflow category")
+            if event.category == "deposit" and amount < _ZERO:
+                raise ValueError("deposit amount must be non-negative")
+            if event.category in ("withdrawal", "liquidation_fee") and amount > _ZERO:
+                raise ValueError(f"{event.category} amount must be non-positive")
+            external_cashflows += amount
+
+        snapshots.append(_snapshot(
+            config=config,
+            timestamp_ms=event.timestamp_ms,
+            realized_pnl=realized_pnl,
+            fees_paid=fees_paid,
+            funding_cashflow=funding_cashflow,
+            external_cashflows=external_cashflows,
+            signed_quantity=signed_quantity,
+            average_entry_price=average_entry_price,
+            mark_price=mark_price,
+        ))
+
+    final = snapshots[-1] if snapshots else _snapshot(
+        config=config,
+        timestamp_ms=None,
+        realized_pnl=realized_pnl,
+        fees_paid=fees_paid,
+        funding_cashflow=funding_cashflow,
+        external_cashflows=external_cashflows,
+        signed_quantity=signed_quantity,
+        average_entry_price=average_entry_price,
+        mark_price=mark_price,
+    )
+    return LedgerResult(
+        initial_balance=config.initial_balance,
+        final=final,
+        snapshots=tuple(snapshots),
+        event_ids=tuple(event.event_id for event in rows),
+    )
