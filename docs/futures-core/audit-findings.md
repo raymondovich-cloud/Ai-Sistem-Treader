@@ -244,3 +244,17 @@ estimated closing fee is separately based on average entry price. The
 implementation and LONG/SHORT reference tests were corrected to match this
 documented basis. Source checked 2026-12-05:
 https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
+
+
+## Full 35-tier regression coverage added (2026-12-05)
+
+Added `tests/test_risk_limit_35_tiers.py` with the complete 35-tier BTCUSDT
+Risk Limit snapshot supplied by the user. Coverage includes 35 inclusive
+upper boundaries, 34 next-tier transitions, 34 deduction recurrences,
+maintenance-margin continuity at each preceding tier cap, IM/MM calculations
+through all 35 tiers, tier-specific max leverage rejection, and rejection
+above the highest tier. The snapshot is dated evidence and must be refreshed
+before future experiments; it is not treated as a timeless constant.
+
+Stage 3 remains open until CI passes and formula assumptions are re-reviewed
+against the current official exchange documentation.
