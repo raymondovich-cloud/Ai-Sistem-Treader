@@ -313,9 +313,9 @@ Official sources checked 2026-12-05:
   last updated 2026-04-16:
   https://www.bybit.com/en/help-center/article/Maintenance-Margin-USDT-Contract
 
-**Stage 4 status:** implementation and regression tests committed; awaiting
-focused/full CI verification. Stage 5 (intrabar liquidation) must not begin
-until Stage 4 is closed.
+**Initial CI status:** the first regression run exposed the 1x LONG boundary
+case documented below. Stage 4 was not considered closed until the correction
+and passing rerun recorded at the end of this audit.
 
 
 ## Stage 4 regression finding — 1x LONG boundary (2026-12-05)
@@ -342,3 +342,14 @@ LPs. Formula, risk-tier data, and leverage constraints are unchanged.
 
 **Stage 4 status:** correction committed; focused and full CI must pass before
 the stage can be marked closed. No Stage 5 work is authorized by this change.
+
+
+**Final Stage 4 verification (2026-12-05):** commit
+`abdf00e8b83c201a3245f8c2544a5ed99df79868` passed both GitHub Actions
+Python workflows: full Python suite and offline unit-test workflow each
+reported **389 passed**. No failures or skipped tests were reported in
+those runs. The isolated liquidation calculation and 35-tier boundary
+regression are therefore closed for the supplied 2026-12-05 BTCUSDT snapshot
+and the assumptions stated above. This does not mean the calculation is
+integrated into the baseline backtester, nor does it validate actual
+liquidation execution. Stage 5 remains a separate next gate.

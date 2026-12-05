@@ -375,3 +375,11 @@ every tier/side/leverage combination to produce a positive LP.
 This does not change Bybit's formula or imply that a 1x LONG position cannot
 lose value. It states only that the specified theoretical isolated-margin
 equation has no positive liquidation trigger under these assumptions.
+
+
+**Stage 4 verification:** the 1x LONG non-positive-price boundary is covered
+by an explicit fail-closed regression. GitHub Actions on commit
+`abdf00e8b83c201a3245f8c2544a5ed99df79868` reported 389 passing tests in
+both the full Python and offline unit-test workflows. Stage 4 is closed for
+the declared model scope and supplied BTCUSDT tier snapshot; this is not
+backtester integration or validation of exchange liquidation execution.

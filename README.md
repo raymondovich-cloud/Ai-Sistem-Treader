@@ -327,4 +327,5 @@ Decimal-only research estimate for Bybit BTCUSDT USDT linear perpetuals.
 It is not integrated into the baseline backtester and is not an actual
 liquidation execution price. The 1x LONG boundary is explicitly handled:
 under the current zero-extra-margin assumptions, the formula has no positive
-liquidation price. Stage 4 remains subject to passing focused and full CI.
+liquidation price. Stage 4's focused and full Python CI have passed (389 tests
+in each workflow) for the declared model scope and supplied tier snapshot.
