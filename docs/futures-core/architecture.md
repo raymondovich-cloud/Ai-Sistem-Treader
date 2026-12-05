@@ -514,3 +514,72 @@ workflow each reported **427 passed**. The Pages build and deployment also
 completed successfully. Stage 6 is closed as a standalone, tested partial-fill
 primitive only; it is not integrated into the baseline backtester and does
 not close Stage 7 (ledger).
+
+
+## 23. Stage 7 — event-based financial ledger
+
+`src/backtesting/ledger.py` implements deterministic event replay for the
+declared BTCUSDT USDT linear, Isolated Margin, One-Way model. It uses
+`Decimal` for all financial arithmetic and reuses
+`calculate_isolated_margin` rather than duplicating the Stage 3 formula.
+
+### Event contract
+
+The ledger accepts ordered, uniquely identified events:
+- `MarkPriceEvent`: updates the valuation Mark Price. A fill requires a
+  Mark Price update at exactly the same timestamp.
+- `FillEvent`: records one actual simulated BUY/SELL fill, its execution
+  price, quantity, and already-calculated fee. The helper
+  `fill_event_from_partial_fill` adapts Stage 6 `Fill` records without
+  recalculating the fill price or fee.
+- `FundingSettlementEvent`: records the signed funding rate and Mark Price
+  at settlement. Positive rate means LONG pays and SHORT receives; negative
+  rate reverses the cashflow.
+- `ExternalCashFlowEvent`: records explicit deposits, withdrawals,
+  liquidation fees, or other externally supplied cash adjustments. Debits
+  are negative values.
+
+Events must be nondecreasing by timestamp. Same-timestamp events are replayed
+in the supplied order, allowing Mark Price update before a fill at candle
+open. A fill and funding settlement at the same timestamp are rejected:
+OHLC/history does not establish their order.
+
+### Position and balance conventions
+
+The ledger maintains one net signed position (positive quantity = LONG,
+negative = SHORT). Same-direction fills update quantity-weighted average
+entry price. Opposite fills realize PnL only on the closed quantity; a fill
+larger than the existing position closes it and opens the residual in the
+opposite direction at that fill price.
+
+- `realized_pnl` is cumulative gross realized PnL.
+- `fees_paid` is the sum of actual positive fee amounts supplied per fill.
+- `funding_cashflow` is signed: credits positive, payments negative.
+- `external_cashflows` is signed and includes explicitly supplied cash
+  adjustments.
+- `balance = initial_balance + realized_pnl - fees_paid + funding_cashflow + external_cashflows`.
+- `unrealized_pnl = signed_position_quantity × (Mark Price − average_entry_price)`.
+- `equity = balance + unrealized_pnl`.
+
+Initial Margin and Maintenance Margin are recalculated through the existing
+Stage 3 function after each relevant event, using the current Mark Price and
+current position notional. The current Risk Limit tier ID is exposed in each
+snapshot. Initial Margin is a reservation, not a cash debit; therefore
+`available_balance = balance − initial_margin`. Estimated closing taker
+fee inside the Stage 3 margin reserve is not charged again as a realized fee.
+Actual fees are charged only from fill events.
+
+### Scope and exclusions
+
+The ledger is a standalone event-replay component; it is not wired into the
+baseline `engine.py` or a strategy/backtest run. It accepts actual simulated
+fill events, including a fill tagged `liquidation`, and can record an
+explicit liquidation-fee cash debit, but it does not generate liquidation
+fills, estimate liquidation execution price/fee, or infer a liquidation
+loss from the Stage 5 trigger detector. The fee amount must be supplied
+explicitly; no unverified liquidation-fee rate is assumed.
+
+Funding settlements must be supplied as explicit historical events. This
+module does not fetch or synthesize historical funding data. It does not
+implement cross margin, hedge mode, multiple simultaneous positions,
+Auto Add Margin, or real exchange account reconciliation.

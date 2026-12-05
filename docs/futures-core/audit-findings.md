@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Branch:** main  
-**Status:** Research simulator; read-only Bybit metadata adapters exist, but the complete margin/liquidation model is not integrated.
+**Status:** Research simulator. Stage 3 margin, Stage 4 liquidation-price, Stage 5 trigger-detection, Stage 6 partial-fill, and Stage 7 ledger primitives are implemented and tested within their declared scopes; they are not yet integrated as one end-to-end backtest position/account lifecycle.
 
 ## Confirmed implementation state
 
@@ -38,14 +38,14 @@ Historical funding price remains a one-minute candle-open proxy, not a tick-exac
 
 The project must progress in this order; an adapter being present does not close an integration gate.
 
-1. **Historical Mark Price:** acquisition and structural quality gate is closed for the supplied 90-day 15m/1h sample; see the real-data audit below. Backtest integration remains a later model task.
-2. **BTCUSDT instrument metadata:** current V5 response snapshot captured and parser expanded to all core price, quantity, leverage, funding, contract-identity, and server-time fields. Offline regression fixture and validation tests cover the snapshot. Ongoing metadata refresh/versioning is required before each reproducible experiment.
-3. **Initial and Maintenance Margin:** a real 35-tier BTCUSDT snapshot has now been supplied and checked. The previous parser was wrong: it divided API rates by 100 and could not parse the lowest tier's empty `mmDeduction`. The parser has been corrected to preserve fractional rates, normalize only the lowest-tier empty deduction to zero, and validate the deduction recurrence. Remaining: implement tier selection and IM/MM calculations with hand-calculated vectors after margin-mode and fee assumptions are explicitly fixed.
-4. **Liquidation Price:** not implemented as an exchange-validated model. Requires explicit margin mode, position mode, wallet/position margin, fee assumptions, tier behavior, and authoritative formula verification.
-5. **Intrabar liquidation:** not integrated. Must use Mark Price high/low and document conservative ordering when OHLC cannot establish event order.
-6. **Partial fills:** not implemented in the simulator.
-7. **Ledger:** existing aggregate PnL/funding reconciliation tests are not a full event-based fill ledger.
-8. **Comprehensive analytical-core tests:** not complete until the preceding model and accounting gates are integrated and tested together.
+1. **Historical Mark Price:** acquisition and structural quality gate is closed for the supplied 90-day 15m/1h sample. A verified 5m persisted sample is not yet established. Backtester integration remains outstanding.
+2. **BTCUSDT instrument metadata:** current V5 snapshot and parser regression tests are present. Metadata must be refreshed and versioned for each reproducible experiment.
+3. **Initial and Maintenance Margin:** implemented and tested for the supplied 35-tier BTCUSDT snapshot and declared Isolated + One-Way assumptions. The mode-specific Bybit formula and fee treatment are documented.
+4. **Liquidation Price:** implemented and tested for the declared model, including self-consistent tier inference. This is a theoretical estimate, not liquidation execution.
+5. **Intrabar liquidation:** standalone Mark Price high/low trigger detector implemented and tested; not integrated into the baseline backtester and does not model liquidation fills.
+6. **Partial fills:** standalone Last Price OHLCV execution simulator implemented and tested; Mark Price is paired separately. It is not integrated into the baseline backtester.
+7. **Ledger:** standalone event-based Decimal ledger implemented and tested. It consumes Stage 6 fills through an adapter, recalculates IM/MM through Stage 3, and reconciles balance/equity/fees/funding. It is not integrated into the baseline backtester and does not generate liquidation execution.
+8. **Comprehensive analytical-core tests:** not complete. Remaining work includes integration of the existing primitives into a single position/account lifecycle, real paired 5m data validation if 5m is selected, event-order and liquidation/stop arbitration tests, and regression tests over verified historical intervals.
 
 Do not describe the current simulator as liquidation-aware, margin-accurate, partial-fill-aware, or exchange-execution-accurate.
 
@@ -56,7 +56,7 @@ For the current single-fill simulator:
 - Final realized equity must satisfy `final_equity = initial_equity + sum(trade.net_pnl)`.
 - Open-position unrealized equity marks are estimates based on Last Price candle data and must not be presented as exchange Mark Price equity.
 
-A future full ledger must additionally reconcile `equity = balance + unrealized_pnl` and every posting/event.
+The event ledger additionally enforces `balance = initial_balance + realized_pnl - fees_paid + funding_cashflow + external_cashflows` and `equity = balance + unrealized_pnl` after every event. Isolated initial margin is tracked as reserved capital and is not posted as a cash expense.
 
 ## Safety status
 
@@ -453,3 +453,29 @@ Stage 7 (event-based ledger) remains the next gate; do not infer ledger
 completion or complete position-state integration from this primitive.
 Stage 5 remains unchanged and is still not integrated into the baseline
 backtester.
+
+
+## Stage 7 — event-based ledger verification (2026-12-05)
+
+Implemented:
+- `src/backtesting/ledger.py`: ordered event replay using Decimal.
+- `tests/test_ledger.py`: hand-calculated LONG and SHORT round trips,
+  positive/negative funding, partial close, position flip, weighted average
+  entry, IM/MM recalculation, Risk Limit tier transition, explicit liquidation
+  fee cashflow, deposits/withdrawals, event ordering, duplicate IDs, invalid
+  fills, and per-event accounting invariants.
+- `fill_event_from_partial_fill` preserves the Stage 6 fill timestamp,
+  execution side, actual filled quantity, execution price, and fee without
+  recalculation.
+
+Verification on commit `70d218b0b9a18b1a690ede5a77aaf0169bd9c840`,
+2026-12-05:
+- Python unit workflow: **451 passed**.
+- Full Python workflow: **451 passed**.
+- Pages build and deployment: success.
+
+**Stage 7 status:** closed for the standalone event-replay ledger and its
+documented assumptions. It is not integrated into the baseline backtester.
+The ledger can record a supplied liquidation fill/fee but does not model the
+actual liquidation process or invent an unverified liquidation fee. Stage 8
+remains open: integrate and regression-test the analytical core as a whole.
