@@ -2,47 +2,51 @@
 
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
-**Base reviewed:** `main` at `10ddbcff685a972d64f4e323af9b94807d37678d`  
-**Status:** Stages 1–8.6 are implemented within their documented scopes. Stage 8.6 unified lifecycle simulation is merged into `main` through PR #3. Post-merge GitHub Actions on the current main commit passed `build`, `test`, and `unit-tests`; GitHub Pages deployment and build-status report also succeeded. Stage 9 strategy research is the next unstarted gate. The repository remains research/simulation-only; no private order execution or live trading is implemented.
+**Base reviewed:** `main` at `e4e1a26a9098f3f0b2819097d0aac9630718324d`  
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 (research protocol and historical-data audit) is the current gate. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
-### Market data
+### Market data evidence
 
-- Public Bybit V5 adapters and historical loaders exist for Last Price OHLCV, Mark Price OHLC and Funding Rate events.
-- Last Price and Mark Price remain distinct series. The Stage 8.4 user-supplied bundle was inspected for a seven-day range only: five CSV hashes matched their manifests; candle grids were complete and aligned; all 168 hourly Last Price and 168 hourly Mark Price bars exactly matched aggregation of their four 15m source bars.
-- This closes the supplied seven-day sample only. It does not establish a verified 90-day history or independently authenticate the archive's origin.
-- Instrument metadata and Risk Limit tiers have read-only adapters and deterministic parsing tests. The Stage 8.5 regression uses fixed test fixtures for instrument filters and tiers, not a versioned historical metadata snapshot.
+- Public Bybit V5 loaders exist for Last Price OHLCV, Mark Price OHLC and Funding Rate events.
+- The Stage 8.5 paired Last/Mark/Funding regression fixture covers 61 continuous 15m candles and two funding events extracted from the user-provided seven-day bundle.
+- A separate user-provided 90-day Mark Price-only bundle (15m and 1h) passed coverage, structure, hash and cross-timeframe aggregation checks. It is not a paired 90-day Last/Mark/Funding dataset.
+- A full 12-month paired research bundle has not been acquired or audited. A 24-month bundle has not been established.
+- GitHub-hosted Bybit access previously returned HTTP 403 in one runner environment. This is an environment-specific observation; the cause is not established and no regional restriction is to be bypassed.
+- The Stage 9 target is 12 months, extendable to 24 months only if all required series are complete and aligned. API page limits do not establish historical retention.
 
-### Simulation and accounting components
+### Simulation and accounting baseline
 
-- `src/backtesting/integrated_simulation.py` provides an entry-side integration contour: next-candle entry timing, Last Price partial fills, Mark Price IM/MM and liquidation-price updates, intrabar liquidation trigger checks, explicit funding events and Decimal ledger updates.
-- `src/backtesting/protective_exits.py` and `src/backtesting/intrabar_arbitration.py` provide protective SL/TP execution and same-candle arbitration. This runner starts from an already-open position.
-- `src/backtesting/liquidation_execution.py` provides a modeled liquidation ladder and Bankruptcy Price ledger settlement under documented Isolated / One-Way assumptions. Its public `calculate_adjusted_isolated_liquidation_price` helper is also used by protective-exit arbitration; both paths now derive the trigger from actual ledger-allocated isolated margin. It is not a reconstruction of matching-engine execution, insurance-fund settlement or ADL.
-- `src/backtesting/ledger.py` contains Decimal accounting events and reconciliation invariants.
-- `src/backtesting/lifecycle_simulation.py` now orchestrates entry → position management → protective exit / liquidation → final ledger through one event loop. It retains one ordered event history, validates ledger invariants after each replay, supports validated 1m event-order refinement without changing parent-candle fill cadence, and reports terminal state and transitions. The last completed CI passed **541 tests** in each Python workflow on `7b70e57afc16c716a67467ee922780408901161e`; latest-head CI remains pending. PR #3 remains unmerged.
-- The legacy float-based `engine.py` remains and has not been replaced by the newer Decimal components.
+- `src/backtesting/lifecycle_simulation.py` provides `run_unified_lifecycle_simulation(...)`, the unified Decimal lifecycle runner integrated into `main`.
+- It composes next-candle entry, partial fills, Mark Price risk/liquidation checks, SL/TP arbitration and partial exits, isolated liquidation IOC reduction / Bankruptcy Price takeover, explicit funding events, and ledger replay/invariants.
+- Optional validated 1m data refines event ordering only; fill prices, volume participation and `max_candles` remain on the parent interval.
+- Stage 8.5 real-history LONG/SHORT scenarios run through the unified runner. Their fixture assumptions remain regression-only: fixed instrument/risk-tier fixtures, 0.001 taker fee, zero spread/impact, funding Mark Price proxy, and OHLC path ambiguity.
+- The legacy float-based `src/backtesting/engine.py` remains and is not the Stage 8.6 Decimal lifecycle runner.
+- No Cross Margin, Hedge Mode, private account reconciliation, testnet order execution, or live order execution is included.
 
-### Stage 8.5 real-history regression
+### Stage 8.6 verification
 
-- A deterministic fixture contains 61 continuous paired BTCUSDT 15m Last Price / Mark Price candles and two historical Funding Rate events.
-- The SHORT scenario covers next-candle entry, two funding settlements, Mark Price Take Profit and carried partial exits through the Decimal ledger.
-- The LONG scenario covers entry, Mark Price intrabar liquidation trigger and isolated Bankruptcy Price takeover through the liquidation ledger event.
-- The fixture and assumptions are documented in the Stage 8.5 section below.
-- Both Python GitHub Actions workflows passed on PR head `d73e072f782fa39ab410aee23ec88205716bb2a6`: 515 tests each. The changes were merged into `main` by merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`. Tests ran in GitHub Actions; no local pytest run is claimed. No separate post-merge push-triggered workflow result is asserted here.
+- Stage 8.6 merged through PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`.
+- Both Python workflows passed with 548 tests each on the PR implementation history.
+- Post-merge `build`, `test`, `unit-tests`, GitHub Pages `deploy`, and build-status report succeeded on the Stage 8.6 merge commit.
+- Documentation was updated through PR #4 and the README current-stage correction through PR #5. Current `main` includes the later README fix at `e4e1a26a9098f3f0b2819097d0aac9630718324d`.
 
-## Ordered implementation gates and remaining blockers
+## Current Stage 9 gate
 
-1. **Historical Mark Price data:** loader, persistence, provenance and quality validation are implemented. The supplied seven-day Last/Mark/Funding bundle was inspected and passed the documented checks. A 90-day validated bundle is not established.
-2. **BTCUSDT instrument metadata:** public V5 snapshot parser and tests exist. Refresh and preserve a timestamped metadata/risk-tier snapshot for each reproducible experiment.
-3. **Initial / Maintenance Margin:** Decimal Isolated / One-Way model implemented and tested against the supplied 35-tier fixture. It is not a universal model for Cross Margin or Hedge Mode.
-4. **Liquidation Price:** Decimal Isolated / One-Way theoretical estimate implemented and tested, including self-consistent Risk Limit tier inference. It is not the actual execution price.
-5. **Intrabar liquidation detection:** Mark Price high/low trigger detection implemented and tested. OHLC cannot reveal the exact intrabar path or event timestamp.
-6. **Partial fills:** Last Price OHLCV fill simulation implemented and tested, with explicit participation and slippage assumptions.
-7. **Ledger:** event-based Decimal ledger implemented and tested, including funding, fees, realized/unrealized PnL and isolated allocated margin under documented assumptions.
-8. **Stage 8 analytical-core integration:** Stage 8.5 real-history regression is closed and merged. **Stage 8.6 — unified lifecycle integration is in progress.** The single runner, synthetic LONG/SHORT lifecycle coverage, same-candle arbitration, funding-boundary checks, IOC-survival/takeover paths, validated 1m refinement and real-history regression through the runner are implemented in PR #3. Both Python workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`. Subsequent parent-candle fill-cadence corrections and regression updates await latest-head CI and final diff review. PR #3 remains open pending an explicit merge decision; Stage 8.6 is not yet integrated into `main`.
+**Stage 9.0 — protocol and historical-data audit is in progress.**
 
-Do not describe the legacy `engine.py` as margin-aware, liquidation-aware, partial-fill-aware or execution-accurate. The newer components may be described as a CI-tested unified lifecycle runner on PR #3, but not as integrated into `main` until that PR is merged.
+The proposed research protocol is [stage-9-research-protocol.md](stage-9-research-protocol.md). It fixes the research boundary, signal timing, data-quality rules, no-lookahead controls, candidate-hypothesis process, experiment leakage controls, costs/metrics requirements and stage gates. The user has confirmed the data target: 12 months, with extension to 24 months if the complete aligned dataset is available.
+
+The next implementation task is not strategy coding. It is to acquire and audit the actual common UTC range for:
+- Last Price 15m and 1h;
+- Mark Price 15m and 1h;
+- Funding Rate events;
+- timestamped instrument metadata and Risk Limit tiers.
+
+Bybit V5 Kline and Mark Price Kline document a maximum of 1,000 rows per page; Funding Rate History documents a maximum of 200 events per page. These are pagination limits, not guarantees of historical retention. Actual endpoint coverage must be measured. The official Funding Rate History page does not specify a guaranteed retention period.
+
+**Historical log note:** entries below this current-status section preserve implementation history and may describe earlier stage states, sample sizes, or PR states. They are historical snapshots, not the current repository status above.
 
 ## Accounting invariants
 

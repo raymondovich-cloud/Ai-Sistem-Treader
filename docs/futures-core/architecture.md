@@ -134,12 +134,15 @@ strategy profitability. The legacy float-based `engine.py` has not been
 replaced. Cross Margin, Hedge Mode, private account state, and live order
 execution remain out of scope.
 
-**Next engineering gate: Stage 9 — strategy research.** It must begin with
-falsifiable hypotheses and deterministic LONG/SHORT/NO_TRADE signals,
-chronological train/validation/test separation, walk-forward evaluation,
-and net metrics including fees, funding, slippage, expectancy and drawdown.
-Do not proceed to paper trading or live execution based only on Stage 8.6
-simulation tests.
+**Next engineering gate: Stage 9.0 — research protocol and historical-data audit.**
+The proposed protocol is maintained in
+[stage-9-research-protocol.md](stage-9-research-protocol.md). The user has
+confirmed a 12-month target with extension to 24 months only if a complete,
+aligned Bybit dataset is available. The required paired Last Price 15m/1h,
+Mark Price 15m/1h, Funding Rate and timestamped metadata bundle has not yet
+been acquired for that horizon. Data acquisition and audit precede strategy
+selection or implementation. No paper trading or live execution follows
+from Stage 8.6 tests alone.
 
 ## 11. Non-negotiable safety rule
 

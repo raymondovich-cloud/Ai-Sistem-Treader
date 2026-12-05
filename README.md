@@ -4,13 +4,15 @@
 
 ## Текущий этап
 
-**Stage 8.6 закрыт и объединён в `main`** (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`). Единый runner `src/backtesting/lifecycle_simulation.py` реализует полный моделируемый жизненный цикл позиции: вход с частичными исполнениями, Mark Price risk/liquidation checks, арбитраж SL/TP, частичные выходы, изолированное исполнение ликвидации с IOC reduction / Bankruptcy Price takeover, funding и Decimal ledger replay.
+**Stage 8.6 закрыт и объединён в `main`** (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`). Единый runner `src/backtesting/lifecycle_simulation.py` реализует моделируемый жизненный цикл позиции с частичными входами/выходами, Mark Price risk/liquidation checks, арбитражем SL/TP, liquidation IOC / Bankruptcy Price takeover, явным funding и Decimal ledger replay.
 
-Проверки на PR implementation history: оба Python workflow — по 548 тестов успешно. После merge на точном commit `10ddbcff685a972d64f4e323af9b94807d37678d` успешно завершились `build`, `test`, `unit-tests`, GitHub Pages `deploy` и build-status report. Документационный PR #4 также объединён в `main`; этот README-блок синхронизирован отдельным исправлением.
+Оба Python workflow прошли на PR implementation history (548 тестов каждый); post-merge проверки `build`, `test`, `unit-tests`, GitHub Pages `deploy` и build-status report прошли на merge commit Stage 8.6. Документация Stage 8.6 обновлена PR #4 и PR #5.
 
-**Ограничения модели:** Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. Mark Price используется для маржи и ликвидации, Last Price — для моделируемых исполнений. 1m refinement уточняет порядок событий только до минутных OHLC; tick-level chronology не восстанавливается. Нет Cross Margin, Hedge Mode, private account reconciliation и live order execution. Legacy float-based `engine.py` не заменён. Stage 8.6 не подтверждает прибыльность стратегии.
+**Ограничения:** Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. Mark Price используется для маржи и ликвидации, Last Price — для моделируемых исполнений. 1m refinement уточняет порядок событий только до минутных OHLC; tick-level chronology не восстанавливается. Нет Cross Margin, Hedge Mode, private account reconciliation и live order execution. Legacy float-based `engine.py` не заменён. Stage 8.6 не подтверждает прибыльность стратегии.
 
-**Следующий этап — Stage 9: исследование стратегий.** Требуются проверяемые гипотезы, LONG/SHORT/NO_TRADE, хронологические train/validation/test, walk-forward, net expectancy после комиссий, funding и slippage, а также drawdown. Paper trading не начинается до прохождения Stage 9 и отдельного решения.
+**Текущий этап — Stage 9.0: протокол и аудит исторических данных.** Согласован целевой горизонт 12 месяцев с возможностью расширения до 24 месяцев, если Bybit предоставит полный согласованный набор Last Price 15m/1h, Mark Price 15m/1h, Funding Rate и timestamped instrument/risk-tier snapshots. Полный набор пока не получен. Протокол исследования подготовлен как отдельный документ и требует review до написания стратегий: [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+
+Paper trading, testnet и live execution не начинаются автоматически после Stage 8.6 или только на основании положительного backtest.
 
 ## Основная биржа и инструменты
 
@@ -30,11 +32,12 @@
 
 ## Актуальная последовательность разработки
 
-1. **Stage 8.6 — интеграция полного симуляционного цикла.** Единый runner и synthetic/real-history сквозные тесты добавлены. CI актуального head пройден (541 тест в каждом workflow), diff проверен. Следующее действие — отдельное решение о слиянии PR #3; до слияния Stage 8.6 не считается интегрированным в `main`.
-2. **Stage 9 — Strategy Research.** Только после закрытия Stage 8.6: формализовать рыночные режимы и проверяемые гипотезы, сравнить LONG / SHORT / NO-TRADE, обеспечить train / validation / test и walk-forward оценку.
-3. **Stage 10 — Paper Trading.** Только после подтверждения качества модели на out-of-sample данных; исполнение остаётся симулированным.
+1. **Stage 8.6 — закрыт.** Единый Decimal lifecycle runner интегрирован в `main`; synthetic и real-history LONG/SHORT сценарии проходят через него. Ограничения модели зафиксированы выше.
+2. **Stage 9.0 — протокол и аудит данных.** Целевой горизонт — 12 месяцев, расширение до 24 месяцев только при наличии полного согласованного набора Last/Mark 15m/1h, Funding Rate и timestamped metadata. Сначала подтвердить фактическую доступность и качество данных.
+3. **Stage 9.1–9.4 — исследование.** Утвердить фальсифицируемые гипотезы, реализовать детерминированные LONG/SHORT/NO_TRADE сигналы, провести lifecycle evaluation и walk-forward/out-of-sample проверку. Порядок и критерии — в [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+4. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
 
-Testnet и live execution не входят в текущий план реализации и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности или заданного процента прибыльных сделок.
+Testnet и live execution не входят в текущий этап и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности.
 
 ## Установка и запуск
 
