@@ -151,7 +151,7 @@ def test_partial_stop_fill_carries_remaining_quantity_to_next_candle_open():
     assert first_result.status == "partially_filled"
     assert first_result.state.active is True
 
-    second = bar(2 * TS, last_open="47000", last_high="48000", last_low="46000")
+    second = bar(2 * TS, last_open="47000", last_high="48000", last_low="46000", last_close="47000")
     second_result = simulate_protective_exit_candle(
         side="LONG", open_position_quantity=first_result.remaining_quantity,
         market_bar=second,
@@ -275,7 +275,7 @@ def test_protective_exit_simulation_replays_partial_exit_into_ledger():
         open_position_quantity=D("0.200"),
         market_bars=(
             bar(TS, last_open="50000", last_high="50500", last_low="48800", volume="1"),
-            bar(2 * TS, last_open="47000", last_high="48000", last_low="46000", volume="1"),
+            bar(2 * TS, last_open="47000", last_high="48000", last_low="46000", last_close="47000", volume="1"),
         ),
         protective=ProtectiveExitConfig(
             stop_loss_price=D("49000"), stop_loss_source="last_price"
