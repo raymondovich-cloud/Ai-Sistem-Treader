@@ -1,6 +1,6 @@
 # Stage 8.6 — Unified Simulation Lifecycle Contract
 
-**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3. Both Python GitHub Actions workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`; PR diff reviewed. PR #3 remains open and unmerged.  
+**Status:** Unified lifecycle runner and synthetic/real-history regression coverage implemented on PR #3. Both Python GitHub Actions workflows passed with 541 tests each on code head `7b70e57afc16c716a67467ee922780408901161e`. Subsequent changes preserve parent-candle fill cadence under 1m event-order refinement and update its regression test; latest-head CI and final diff review are pending. PR #3 remains open and unmerged.  
 **Date:** 2026-12-05  
 **Scope:** Bybit V5 BTCUSDT USDT linear perpetual, Isolated Margin, One-Way mode.  
 **Parent baseline:** `main` after documentation reconciliation PR #2.
