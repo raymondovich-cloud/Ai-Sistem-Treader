@@ -216,7 +216,7 @@ The selected tier is the first inclusive `riskLimitValue` covering
 Leverage above that tier's `maxLeverage` is rejected.
 
 Formula contract (official Bybit Help Center checked 2026-12-05):
-- IM = Mark Price notional / leverage + estimated taker closing fee.
+- IM = Entry Price notional / leverage + estimated taker closing fee.
 - MM = Mark Price notional × selected MMR − selected mmDeduction
   + estimated taker closing fee.
 - Estimated closing fee uses entry notional and the direction factor:
@@ -236,14 +236,21 @@ until the focused and full pytest suites pass in CI and the resulting commit
 is reviewed.
 
 
-### IM basis correction (2026-12-05)
+### Correction of the isolated IM basis (2026-12-05)
 
-The current Bybit Help Center article for USDT perpetual Initial Margin
-specifies Mark Price notional divided by leverage for position IM; the
-estimated closing fee is separately based on average entry price. The
-implementation and LONG/SHORT reference tests were corrected to match this
-documented basis. Source checked 2026-12-05:
-https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
+A previous note incorrectly applied the generic Initial Margin article's
+Mark Price basis to Isolated Margin. The margin-mode-specific Bybit article
+states that for USDT/USDC Isolated Margin, position IM remains based on Entry
+Price; position MM is based on Mark Price. The source also confirms that the
+estimated closing taker fee is based on average entry price and differs by
+LONG/SHORT direction. The implementation and reference tests now calculate
+`IM = quantity * entry_price / leverage + estimated_close_fee`. Risk tier
+selection and MM continue to use current Mark Price notional. The 35-tier
+regression now uses different entry and mark prices to detect accidental
+basis substitution.
+
+Official source checked 2026-12-05 (article last updated 2026-06-18):
+https://www.bybit.com/en/help-center/article/Understanding-the-Adjustment-and-Impact-of-the-New-Margin-Calculation
 
 
 ## Full 35-tier regression coverage added (2026-12-05)
@@ -258,3 +265,6 @@ before future experiments; it is not treated as a timeless constant.
 
 Stage 3 remains open until CI passes and formula assumptions are re-reviewed
 against the current official exchange documentation.
+
+
+**Stage 3 formula correction:** the isolated IM basis correction is implemented and requires focused/full CI verification. Stage 3 remains open until those checks pass.
