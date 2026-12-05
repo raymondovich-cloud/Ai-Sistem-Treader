@@ -1,3 +1,4 @@
+import argparse
 from decimal import Decimal
 
 import httpx
@@ -237,7 +238,7 @@ def test_bundle_refuses_missing_funding_after_valid_paired_series(tmp_path):
 def test_parse_utc_ms_requires_timezone_and_millisecond_precision():
     assert parse_utc_ms("1970-01-01T00:00:01.234Z") == 1234
     assert parse_utc_ms("1970-01-01T03:00:01.234+03:00") == 1234
-    with pytest.raises(Exception, match="timezone"):
+    with pytest.raises(argparse.ArgumentTypeError, match="timezone"):
         parse_utc_ms("2026-09-06T14:00:00")
-    with pytest.raises(Exception, match="milliseconds"):
+    with pytest.raises(argparse.ArgumentTypeError, match="milliseconds"):
         parse_utc_ms("2026-09-06T14:00:00.000001Z")
