@@ -198,12 +198,22 @@ def test_bundle_persistence_writes_hash_manifest_and_separate_series(tmp_path):
     assert (tmp_path / "BTCUSDT_funding_rate.csv").exists()
 
 
-def test_bundle_refuses_unpaired_series_or_missing_funding(tmp_path):
-    last = {"15m": (last_bar(0),), "1h": (last_bar(0),)}
-    mark = {"15m": (mark_bar(0),), "1h": (mark_bar(0),)}
-    with pytest.raises(ValueError, match="paired candle history"):
+def test_bundle_refuses_missing_funding_after_valid_paired_series(tmp_path):
+    last = {
+        "15m": tuple(last_bar(index * 900_000) for index in range(4)),
+        "1h": (Candle(
+            symbol="BTCUSDT", interval="1h", open_time_ms=0,
+            open=Decimal("100"), high=Decimal("102"), low=Decimal("99"),
+            close=Decimal("101"), base_volume=Decimal("5"), quote_volume=Decimal("500"),
+        ),),
+    }
+    mark = {
+        "15m": tuple(mark_bar(index * 900_000) for index in range(4)),
+        "1h": (mark_bar(0),),
+    }
+    with pytest.raises(ValueError, match="funding history"):
         write_history_bundle(
-            last, mark, (FundingRateEvent("BTCUSDT", 1, Decimal("0")),),
-            tmp_path, start_time_ms=0, end_time_ms_exclusive=900_000,
+            last, mark, (), tmp_path,
+            start_time_ms=0, end_time_ms_exclusive=3_600_000,
             funding_interval_minutes=480,
         )
