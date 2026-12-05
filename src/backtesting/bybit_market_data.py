@@ -60,6 +60,7 @@ class RiskLimitTier:
     initial_margin_rate: Decimal
     maintenance_margin_deduction: Decimal
     max_leverage: Decimal
+    is_lowest_risk: bool
 
 
 def _decimal(value: Any, field: str) -> Decimal:
@@ -285,7 +286,7 @@ def fetch_instrument_metadata(
 def fetch_risk_limit_tiers(
     symbol: str = "BTCUSDT", *, client: httpx.Client | None = None
 ) -> tuple[RiskLimitTier, ...]:
-    """Fetch all tiers; Bybit returns IM/MM rates as percentages, normalized to fractions."""
+    """Fetch Bybit V5 Risk Limit tiers; API IM/MM rates are already fractions."""
     if symbol != "BTCUSDT":
         raise ValueError("this research adapter currently permits BTCUSDT only")
     own_client = client is None
@@ -299,19 +300,30 @@ def fetch_risk_limit_tiers(
             if cursor:
                 params["cursor"] = cursor
             result = _request(session, "/v5/market/risk-limit", params)
+            if result.get("category") != "linear":
+                raise ValueError("Bybit risk-limit response category mismatch")
             items = result.get("list")
             if not isinstance(items, list):
                 raise ValueError("Bybit risk-limit response has no result.list")
             for item in items:
-                if item.get("symbol") != symbol:
-                    continue
+                if not isinstance(item, dict) or item.get("symbol") != symbol:
+                    raise ValueError("Bybit risk-limit response contains an invalid symbol row")
+                is_lowest_risk = item.get("isLowestRisk") == 1
+                raw_deduction = item.get("mmDeduction")
+                if raw_deduction in (None, ""):
+                    if not is_lowest_risk:
+                        raise ValueError("Bybit mmDeduction is empty outside the lowest risk tier")
+                    deduction = Decimal("0")
+                else:
+                    deduction = _decimal(raw_deduction, "mmDeduction")
                 tier = RiskLimitTier(
                     risk_id=int(item["id"]),
                     risk_limit_value=_decimal(item["riskLimitValue"], "riskLimitValue"),
-                    maintenance_margin_rate=_decimal(item["maintenanceMargin"], "maintenanceMargin") / Decimal("100"),
-                    initial_margin_rate=_decimal(item["initialMargin"], "initialMargin") / Decimal("100"),
-                    maintenance_margin_deduction=_decimal(item["mmDeduction"], "mmDeduction"),
+                    maintenance_margin_rate=_decimal(item["maintenanceMargin"], "maintenanceMargin"),
+                    initial_margin_rate=_decimal(item["initialMargin"], "initialMargin"),
+                    maintenance_margin_deduction=deduction,
                     max_leverage=_decimal(item["maxLeverage"], "maxLeverage"),
+                    is_lowest_risk=is_lowest_risk,
                 )
                 if tier.risk_id in tiers and tiers[tier.risk_id] != tier:
                     raise ValueError(f"conflicting duplicate risk tier {tier.risk_id}")
@@ -327,15 +339,33 @@ def fetch_risk_limit_tiers(
         if not ordered:
             raise ValueError(f"Bybit returned no risk-limit tiers for {symbol}")
         if any(
-            tier.risk_limit_value <= 0
-            or tier.maintenance_margin_rate < 0
+            tier.risk_id <= 0
+            or tier.risk_limit_value <= 0
+            or tier.maintenance_margin_rate <= 0
             or tier.initial_margin_rate <= 0
             or tier.max_leverage <= 0
+            or tier.maintenance_margin_rate >= tier.initial_margin_rate
             for tier in ordered
         ):
             raise ValueError("invalid Bybit risk-limit tier values")
         if len({tier.risk_limit_value for tier in ordered}) != len(ordered):
             raise ValueError("duplicate Bybit risk-limit thresholds")
+        if len({tier.risk_id for tier in ordered}) != len(ordered):
+            raise ValueError("duplicate Bybit risk-limit identifiers")
+        if sum(tier.is_lowest_risk for tier in ordered) != 1 or not ordered[0].is_lowest_risk:
+            raise ValueError("Bybit risk-limit response must have exactly one lowest tier")
+        for previous, current in zip(ordered, ordered[1:]):
+            expected_deduction = (
+                previous.risk_limit_value
+                * (current.maintenance_margin_rate - previous.maintenance_margin_rate)
+                + previous.maintenance_margin_deduction
+            )
+            if current.maintenance_margin_rate < previous.maintenance_margin_rate:
+                raise ValueError("Bybit maintenance margin rates must not decrease across tiers")
+            if current.maintenance_margin_deduction != expected_deduction:
+                raise ValueError(
+                    f"inconsistent Bybit mmDeduction for risk tier {current.risk_id}"
+                )
         return ordered
     finally:
         if own_client:
