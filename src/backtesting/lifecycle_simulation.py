@@ -294,10 +294,7 @@ def run_unified_lifecycle_simulation(
                 entry_expired = True
             else:
                 instrument = ledger_config.instrument
-                if (
-                    entry_remaining < instrument.min_order_qty
-                    or entry_remaining * row.last_price.open < instrument.min_notional_value
-                ):
+                if entry_remaining < instrument.min_order_qty:
                     entry_cancelled = True
                 else:
                     fill_result = simulate_partial_fills(
@@ -473,14 +470,7 @@ def run_unified_lifecycle_simulation(
             for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
                 if funding_event.event_id in processed_funding_ids:
                     raise ValueError("funding event would be processed more than once")
-                if any(
-                    isinstance(existing, (MarkPriceEvent,))
-                    and existing.timestamp_ms == funding_event.timestamp_ms
-                    for existing in events
-                ):
-                    # A candle boundary is already represented by the prior close;
-                    # a same-timestamp fill/funding ambiguity is checked by replay.
-                    pass
+                # replay_ledger rejects any same-timestamp fill/funding ambiguity.
                 events.append(funding_event)
                 processed_funding.append(funding_event.event_id)
                 processed_funding_ids.add(funding_event.event_id)
