@@ -115,3 +115,8 @@ Immediate work:
 ## 11. Non-negotiable safety rule
 
 Until Gates A–E pass and separate explicit authorization is given, the system must not place real orders. `ENABLE_LIVE_TRADING=false` remains the required default. A configuration flag alone is not proof that live execution is implemented or safe.
+
+
+## 12. Implementation status update (2026-12-05)
+
+The repository now includes a read-only Bybit adapter in `src/backtesting/bybit_market_data.py` for historical Mark Price Klines, BTCUSDT instrument metadata, and Risk Limit tiers. Focused mocked tests are in `tests/test_bybit_market_data.py`. These are data-access foundations only: the current backtest has not yet integrated these series and metadata into its calculations. Initial/Maintenance Margin, liquidation price, and intrabar Mark Price liquidation remain subsequent implementation gates. See [audit-findings.md](audit-findings.md) for the evidence-based status and remaining blockers.
