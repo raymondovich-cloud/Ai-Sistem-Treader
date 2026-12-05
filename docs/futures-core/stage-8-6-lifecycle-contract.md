@@ -166,8 +166,8 @@ Implement in small reviewable increments:
 2. **Implemented:** unified lifecycle result/state contract and one event loop using existing primitives; no duplicate margin, liquidation or ledger formulas.
 3. **Implemented:** synthetic LONG/SHORT, partial-entry, protective-carry, IOC-survival/takeover, arbitration, funding-boundary and end-of-data tests.
 4. **Implemented:** Stage 8.5 real-history SHORT and LONG scenarios now execute through the unified runner.
-5. **Implemented:** optional validated 1m refinement, funding settlement during an unfilled carried protective order, and ledger ordering checks for same-bucket entry/liquidation events.
-6. **Complete:** both Python workflows passed with 541 tests each on the latest code head; complete PR diff reviewed; README, architecture and audit findings reconciled. No local pytest run is claimed.
+5. **Implemented:** optional validated 1m event-order refinement (parent-candle fill cadence preserved), funding settlement during an unfilled carried protective order, and ledger ordering checks for same-bucket entry/liquidation events.
+6. **Pending:** run both Python workflows on the latest branch head after the parent-interval 1m-arbitration correction; complete final PR diff review and reconcile final CI evidence in README, architecture and audit findings. No local pytest run is claimed.
 
 Stage 8.6 is complete only when one runner passes the full synthetic and real-history matrix and every ledger invariant is checked. Until then, Stage 9 strategy research must not start.
 
