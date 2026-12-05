@@ -781,12 +781,19 @@ documented. GitHub Actions on commit
 - Offline Python unit workflow: **511 passed in 0.91s**.
 - GitHub Pages build/deployment: success.
 
-A subsequent CLI timestamp precision test and code-revision manifest change
-are in later commits; their CI result must be checked before declaring this
-increment verified. No local test run is claimed.
+The later CLI timestamp-precision and code-revision manifest changes
+passed on commit `cb298ca2196c527d91ca4ce217d1bb5f7eb417c3`:
+- Full Python workflow: **512 passed in 1.32s**.
+- Offline Python unit workflow: **512 passed in 1.12s**.
 
-**Data validation is not yet closed:** no real 90-day Last Price + Mark Price +
-Funding bundle has been downloaded and audited by this increment. The CLI
-must be run against the public Bybit endpoints, then the manifest, exact
-15m/1h row counts, funding coverage, and hashes must be reviewed. Do not mark
-Stage 8 point 4 complete based only on mocked tests.
+A manual-only GitHub Actions workflow,
+`.github/workflows/bybit-history-bundle-check.yml`, is active. It downloads
+the selected range from public Bybit V5 endpoints, validates the complete
+bundle, and uploads one ZIP artifact containing the CSVs and manifest
+(retention: 14 days). It requires no secrets and does not place orders.
+
+**Data validation is not yet closed:** the manual real-data workflow has not
+yet been run. No real 90-day Last Price + Mark Price + Funding bundle has
+therefore been inspected. Run the workflow, then review the manifest, exact
+15m/1h row counts, funding coverage, and hashes. Do not mark Stage 8 point 4
+complete based only on mocked tests. No local test run is claimed.
