@@ -198,4 +198,4 @@ Run focused tests: `pytest -q tests/test_bitunix_history.py`. Full suite: `pytes
 
 ## Инструкции для AI-разработки
 
-Перед изменением Python-кода агент обязан прочитать [AGENTS.md](../blob/main/AGENTS.md), [docs/agent.md](docs/agent.md) и подходящие инструкции из [docs/agent-skill/](docs/agent-skill/README.md). Проект использует Python 3.11+ (CI — Python 3.12), pytest и зависимости из `requirements.txt`. Основные финансовые вычисления выполняются через `Decimal`; Bybit API-адаптеры остаются read-only. Порядок разработки и ограничения по марже/ликвидации определены в этих документах.
+Перед изменением Python-кода агент обязан прочитать [AGENTS.md](AGENTS.md), [docs/agent.md](docs/agent.md) и подходящие инструкции из [docs/agent-skill/](docs/agent-skill/README.md). Проект использует Python 3.11+ (CI — Python 3.12), pytest и зависимости из `requirements.txt`. Основные финансовые вычисления выполняются через `Decimal`; Bybit API-адаптеры остаются read-only. Порядок разработки и ограничения по марже/ликвидации определены в этих документах.
