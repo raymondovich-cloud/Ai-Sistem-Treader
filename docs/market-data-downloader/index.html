@@ -116,7 +116,7 @@ async function createShare(datasets,days){
  $("shareStatus").className="note";
  $("retryShare").disabled=true;
  try{
-  const payload={days,generated_at:new Date().toISOString(),datasets};
+  const payload={schema_version:1,source:"Bybit V5 public linear market API",days,generated_at:new Date().toISOString(),datasets};
   const response=await fetch(SHARE_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   let result;
   try{result=await response.json()}catch{throw new Error("Сервис вернул некорректный ответ (HTTP "+response.status+")")}
