@@ -280,3 +280,22 @@ Official Bybit Help Center materials checked 2026-12-05:
 The user-provided 35-tier BTCUSDT Risk Limit snapshot timestamped
 2026-12-05T14:25:49.323Z is used by regression fixtures; it is not a permanent
 exchange constant and must be refreshed for future experiments.
+
+
+### IM basis correction after current official-document review (2026-12-05)
+
+A review against the current Bybit Help Center article "Initial Margin (USDT
+Perpetual and Expiry Contracts)" (last updated 2026-04-30) found that position
+IM uses Mark Price notional, not entry-price notional:
+
+`Position IM = (quantity × Mark Price) / leverage + estimated fee to close`.
+
+The closing-fee estimate remains based on average entry price and direction:
+LONG `Q × Entry × (1 − 1/L) × taker_fee`; SHORT
+`Q × Entry × (1 + 1/L) × taker_fee`.
+
+The implementation and hand-calculated LONG/SHORT vectors were corrected
+accordingly. This is a material correction: position IM changes as Mark Price
+changes, even while quantity, entry price, and leverage remain constant.
+Official source checked 2026-12-05:
+https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
