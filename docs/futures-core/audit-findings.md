@@ -479,3 +479,33 @@ documented assumptions. It is not integrated into the baseline backtester.
 The ledger can record a supplied liquidation fill/fee but does not model the
 actual liquidation process or invent an unverified liquidation fee. Stage 8
 remains open: integrate and regression-test the analytical core as a whole.
+
+
+## Stage 8 — first integration slice (2026-12-05)
+
+Added `src/backtesting/integrated_simulation.py` and
+`tests/test_integrated_simulation.py`.
+
+**Integrated and covered by the new tests:**
+- Signal-close to next-candle-open timing and continuous paired market data.
+- Last Price partial entry fills with carry/cancel policies.
+- Exact actual fill quantity, price, and fee passed to the ledger.
+- Mark Price updates, ledger IM/MM recalculation, and liquidation-price
+  estimate based on actual filled position state.
+- Mark Price high/low liquidation trigger checks for LONG and SHORT.
+- Explicit funding settlements and equity/balance reconciliation.
+- Fail-closed handling for gaps, out-of-range funding, and ambiguous funding
+  versus liquidation in the same candle.
+
+**Not integrated / not claimed:**
+- Strategy signal generation.
+- Protective stop-loss and take-profit orders or their collision arbitration.
+- Actual liquidation execution, liquidation fee, or post-liquidation balance.
+- Automated funding retrieval/provenance validation.
+- Full dataset bundle loading/provenance enforcement.
+- Migration or replacement of the legacy float-based `engine.py`.
+
+A liquidation touch is a halt/observation, not a closing fill. The open
+position remains in the returned ledger snapshot. Stage 8 remains in progress
+until protective exits, full event-ordering regression, real-data bundle
+validation, and the complete CI suite are addressed.

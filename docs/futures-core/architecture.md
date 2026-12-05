@@ -599,3 +599,38 @@ opening fee and initial balance 1,000 USDT:
 - At entry, Stage 3 IM reserve is
   `0.010 × 50,000 / 10 + 0.45 = 50.45 USDT` (tier 1 and
   0.001 taker close-fee assumption). It is reserved, not debited again.
+
+
+## 24. Stage 8 — first integrated simulation contour
+
+Added `src/backtesting/integrated_simulation.py` as a first vertical integration
+slice. It accepts an explicit, externally generated entry intent; it does not
+generate strategy signals.
+
+The contour performs the following sequence:
+1. Requires continuous, timestamp-aligned Last Price OHLCV and Mark Price OHLC
+   candles beginning at the candle immediately after the signal candle.
+2. Simulates entry fills at Last Price opens using the Stage 6 partial-fill
+   primitive, one candle at a time. This allows risk checks between carried
+   slices and preserves the actual fill quantity, execution price, and fee.
+3. Posts Mark Price updates and actual fills to the Stage 7 Decimal ledger.
+4. Uses the ledger's actual position quantity and weighted average entry price
+   to recalculate isolated IM/MM and the Stage 4 liquidation-price estimate.
+5. Checks each Mark Price candle's high/low with the Stage 5 intrabar detector.
+6. Posts only explicitly supplied historical funding settlement events and
+   Mark Price close updates to the ledger.
+
+The contour uses the established model: Bybit V5 BTCUSDT USDT linear,
+Isolated Margin, One-Way, fixed 10x in the reference tests, Auto Add Margin
+disabled, no added margin, Mark Price for margin/liquidation and Last Price
+for simulated execution. Leverage, fees, metadata, risk tiers, execution
+participation, spread, impact, and funding events are explicit inputs.
+
+**Important boundary:** a liquidation touch halts the contour and returns the
+trigger observation plus the ledger state immediately before any hypothetical
+liquidation execution. It does not create a liquidation fill, bankruptcy
+price, liquidation fee, or final post-liquidation balance. Protective
+stop/target execution and strategy signal generation are not yet integrated.
+A liquidation touch and funding settlement in the same candle is rejected
+because OHLC cannot establish their order. This first slice is not a complete
+Stage 8 closure and does not replace the legacy float-based baseline engine.
