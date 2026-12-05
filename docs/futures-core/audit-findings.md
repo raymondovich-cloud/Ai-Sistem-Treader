@@ -381,5 +381,7 @@ candle, liquidation must take precedence as the conservative worst-case
 classification. Stop/target collision handling and backtester integration
 are not implemented in this stage.
 
-Stage 5 focused and full CI verification are pending for the implementation
-commit. Stage 4 remains closed and unchanged.
+Stage 5 focused and full Python CI passed on commit
+`b9f67ac7a3a7cc355f9835dfd9c2f8136900bd8a`: 408 tests in each workflow.
+Stage 4 remains closed and unchanged. The detector is tested as a separate
+primitive; it is not integrated into the baseline backtester.
