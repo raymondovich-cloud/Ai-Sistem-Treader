@@ -853,3 +853,44 @@ hypotheses, LONG/SHORT/NO_TRADE decisions, chronological train/validation/
 test splits, walk-forward analysis, and net expectancy after fees, funding
 and slippage plus drawdown. Stage 8.6 completion does not establish strategy
 profitability or readiness for paper/live execution.
+
+
+## Bybit BTCUSDT metadata snapshots — refreshed capture (2026-12-05 20:47 UTC)
+
+Two successful user-supplied Bybit V5 public API responses were archived under
+`docs/futures-core/bybit-snapshots/2026-12-05/`:
+
+- `instrument-info.json`: `GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT`,
+  exchange timestamp `1796503643959` = `2026-12-05T20:47:23.959Z`, one BTCUSDT
+  LinearPerpetual instrument row, `retCode=0`.
+- `risk-limit.json`: `GET /v5/market/risk-limit?category=linear&symbol=BTCUSDT`,
+  exchange timestamp `1796503664672` = `2026-12-05T20:47:44.672Z`, 35 BTCUSDT
+  Risk Limit tiers, `retCode=0`, empty `nextPageCursor`.
+- `manifest.json` records endpoint, exchange timestamps, row counts, source-capture
+  caveat, limitations, and SHA-256 hashes of both stored JSON files.
+
+SHA-256 (stored UTF-8 JSON files):
+
+| File | SHA-256 |
+|---|---|
+| `instrument-info.json` | `1c5cc3081a2b80c642121eb6234ce91da3571fdeeb761796cd8915b4b4bf26db` |
+| `risk-limit.json` | `419d50c4052975fb6346862c57a59e012af8a60f06f44348ed7f917b3878f2d7` |
+
+The files are reconstructed from the JSON values pasted by the user and
+pretty-serialized for storage. Therefore, these hashes identify the repository
+artifacts, **not** byte-for-byte original HTTP response bodies. The user-supplied
+responses report success from the official public Bybit V5 endpoints; this
+capture was not independently re-fetched by the repository runner.
+
+**Current values only:** Instrument Info reports `tickSize=0.10`,
+`qtyStep=0.001`, `minOrderQty=0.001`, `minNotionalValue=5`,
+`maxLeverage=150.00`, and `fundingInterval=480` minutes. The Risk Limit response
+contains 35 tiers from 300,000 to 1,200,000,000 USDT. These snapshots do not
+prove that filters, funding interval, tier thresholds, MMR, IMR, or deductions
+were unchanged over the preceding 365 days. In particular, the current
+8-hour funding interval cannot establish the historical funding schedule.
+
+The existing parser contract remains unchanged: Bybit IM/MM rates are already
+fractional values; the empty `mmDeduction` is accepted only for the lowest tier
+and normalized to zero by the parser. The snapshots are evidence artifacts,
+not a claim that the historical parameter history has been reconstructed.
