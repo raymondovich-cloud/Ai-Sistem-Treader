@@ -99,3 +99,9 @@ def test_time_boundary_validation():
     with pytest.raises(ValueError, match="align"):
         asyncio.run(download_bitunix_history("BTCUSDT", "15m", 1, STEP,
             client=MockClient(lambda p, n: MockResponse(ok([])))))
+
+
+def test_gap_detection_reports_missing_open_times():
+    from src.market_data.timeframes import find_missing_candles
+    candles = parse_bitunix_klines([row(0), row(2 * STEP)], "SOLUSDT", "15m")
+    assert find_missing_candles(candles, "15m", 0, 3 * STEP) == [STEP]
