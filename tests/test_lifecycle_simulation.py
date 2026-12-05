@@ -194,6 +194,37 @@ def test_mark_price_liquidation_executes_bankruptcy_takeover():
     assert result.final_position_quantity == D("0")
 
 
+def test_liquidation_ioc_can_restore_safety_and_keep_position_open():
+    rows = (
+        market_bar(
+            last_low="49600", last_high="50100", last_close="50000",
+            volume="10", mark_low="49680", mark_high="50100", mark_close="50000",
+        ),
+        market_bar(
+            2 * INTERVAL, last_open="50000", last_high="50100",
+            last_low="49900", last_close="50000", volume="10",
+            mark_open="50000", mark_high="50100", mark_low="49900",
+            mark_close="50000",
+        ),
+    )
+    result = run(
+        quantity="10",
+        leverage="100",
+        bars=rows,
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("1900000"), take_profit_source="last_price"
+        ),
+    )
+    assert result.status == "open_at_end"
+    assert len(result.liquidation_results) == 1
+    liquidation_result = result.liquidation_results[0]
+    assert liquidation_result.status == "position_reduced"
+    assert liquidation_result.ioc_filled_quantity == D("3.961")
+    assert liquidation_result.remaining_quantity == D("6.039")
+    assert result.final_position_quantity == D("6.039")
+    assert result.ledger.final.liquidated_quantity == D("0")
+
+
 def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
     result = run(
         funding=(FundingSettlementEvent("funding-1", 450_000, D("0.001"), D("50000")),),
