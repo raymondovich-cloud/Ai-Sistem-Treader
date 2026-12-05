@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Base reviewed:** `main` at `2e614ea245ed647718dd2e307411eb9c2d033367`  
-**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 has started at the contract/specification gate; its implementation and tests are not yet present. The repository is still a research/simulation system; no private order execution or live trading is implemented.
+**Status:** Stage 8.5 is implemented, regression-tested in GitHub Actions and merged into `main`. Stage 8.6 is in progress: its lifecycle contract and shared adjusted isolated liquidation-price helper are implemented; the helper tests pass in both Python CI workflows. The unified lifecycle runner and its end-to-end tests remain outstanding. The repository is still a research/simulation system; no private order execution or live trading is implemented.
 
 ## Current implementation state
 
