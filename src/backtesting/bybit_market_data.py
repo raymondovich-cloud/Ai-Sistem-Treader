@@ -1,0 +1,240 @@
+"""Read-only Bybit V5 market metadata and historical mark-price candles.
+
+This module deliberately does not place orders or infer margin tiers. It fetches
+exchange-published inputs; consumers must validate coverage before simulation.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+import time
+from typing import Any
+
+import httpx
+
+BYBIT_BASE_URL = "https://api.bybit.com"
+_INTERVAL_MINUTES = {"1": 1, "3": 3, "5": 5, "15": 15, "30": 30, "60": 60,
+                     "120": 120, "240": 240, "360": 360, "720": 720}
+
+
+@dataclass(frozen=True, slots=True)
+class MarkPriceBar:
+    timestamp_ms: int
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class InstrumentMetadata:
+    symbol: str
+    status: str
+    tick_size: Decimal
+    qty_step: Decimal
+    min_order_qty: Decimal
+    min_notional_value: Decimal
+    max_leverage: Decimal
+    leverage_step: Decimal
+    funding_interval_minutes: int
+
+
+@dataclass(frozen=True, slots=True)
+class RiskLimitTier:
+    risk_id: int
+    risk_limit_value: Decimal
+    maintenance_margin_rate: Decimal
+    initial_margin_rate: Decimal
+    maintenance_margin_deduction: Decimal
+    max_leverage: Decimal
+
+
+def _decimal(value: Any, field: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"invalid Bybit {field}: {value!r}") from exc
+    if not result.is_finite():
+        raise ValueError(f"non-finite Bybit {field}")
+    return result
+
+
+def _request(
+    client: httpx.Client, path: str, params: dict[str, Any]
+) -> dict[str, Any]:
+    response = client.get(f"{BYBIT_BASE_URL}{path}", params=params)
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("retCode") != 0:
+        code = payload.get("retCode") if isinstance(payload, dict) else "invalid"
+        message = payload.get("retMsg") if isinstance(payload, dict) else "invalid JSON"
+        raise RuntimeError(f"Bybit {path} failed ({code}): {message}")
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        raise ValueError(f"Bybit {path} response has no result object")
+    return result
+
+
+def fetch_mark_price_klines(
+    symbol: str,
+    interval: str,
+    start_timestamp_ms: int,
+    end_timestamp_ms: int,
+    *,
+    client: httpx.Client | None = None,
+    require_complete: bool = True,
+) -> tuple[MarkPriceBar, ...]:
+    """Fetch ascending historical Mark Price candles for a closed time range."""
+    if symbol != "BTCUSDT":
+        raise ValueError("this research adapter currently permits BTCUSDT only")
+    if interval not in _INTERVAL_MINUTES:
+        raise ValueError("unsupported Bybit mark-price interval")
+    interval_ms = _INTERVAL_MINUTES[interval] * 60_000
+    if start_timestamp_ms < 0 or end_timestamp_ms < start_timestamp_ms:
+        raise ValueError("invalid mark-price time range")
+    if start_timestamp_ms % interval_ms or end_timestamp_ms % interval_ms:
+        raise ValueError("mark-price range must align to candle boundaries")
+
+    own_client = client is None
+    session = client or httpx.Client(timeout=30.0)
+    try:
+        rows: dict[int, MarkPriceBar] = {}
+        cursor = start_timestamp_ms
+        while cursor <= end_timestamp_ms:
+            result = _request(session, "/v5/market/mark-price-kline", {
+                "category": "linear", "symbol": symbol, "interval": interval,
+                "start": cursor, "end": end_timestamp_ms, "limit": 1000,
+            })
+            page = result.get("list")
+            if not isinstance(page, list):
+                raise ValueError("Bybit mark-price response has no result.list")
+            if not page:
+                break
+            page_rows = []
+            for item in page:
+                if not isinstance(item, list) or len(item) < 5:
+                    raise ValueError("malformed Bybit mark-price candle")
+                timestamp = int(item[0])
+                if timestamp < start_timestamp_ms or timestamp > end_timestamp_ms:
+                    continue
+                bar = MarkPriceBar(
+                    timestamp, *(_decimal(item[i], f"mark candle[{i}]") for i in range(1, 5))
+                )
+                if min(bar.open, bar.high, bar.low, bar.close) <= 0:
+                    raise ValueError("non-positive mark-price candle")
+                if bar.high < max(bar.open, bar.close, bar.low) or bar.low > min(bar.open, bar.close):
+                    raise ValueError("invalid mark-price OHLC")
+                previous = rows.get(timestamp)
+                if previous is not None and previous != bar:
+                    raise ValueError(f"conflicting duplicate mark candle at {timestamp}")
+                rows[timestamp] = bar
+                page_rows.append(timestamp)
+            if not page_rows:
+                break
+            next_cursor = max(page_rows) + interval_ms
+            if next_cursor <= cursor:
+                raise ValueError("Bybit mark-price pagination did not advance")
+            cursor = next_cursor
+            if len(page) < 1000:
+                break
+        ordered = tuple(rows[key] for key in sorted(rows))
+        expected = tuple(range(start_timestamp_ms, end_timestamp_ms + 1, interval_ms))
+        actual = tuple(bar.timestamp_ms for bar in ordered)
+        if require_complete and actual != expected:
+            missing = sorted(set(expected) - set(actual))
+            raise ValueError(f"incomplete mark-price history: {len(missing)} missing candles")
+        return ordered
+    finally:
+        if own_client:
+            session.close()
+
+
+def fetch_instrument_metadata(
+    symbol: str = "BTCUSDT", *, client: httpx.Client | None = None
+) -> InstrumentMetadata:
+    if symbol != "BTCUSDT":
+        raise ValueError("this research adapter currently permits BTCUSDT only")
+    own_client = client is None
+    session = client or httpx.Client(timeout=30.0)
+    try:
+        result = _request(session, "/v5/market/instruments-info", {
+            "category": "linear", "symbol": symbol,
+        })
+        items = result.get("list")
+        if not isinstance(items, list) or len(items) != 1 or items[0].get("symbol") != symbol:
+            raise ValueError(f"Bybit did not return exactly one {symbol} instrument")
+        item = items[0]
+        if item.get("status") != "Trading" or item.get("contractType") != "LinearPerpetual":
+            raise ValueError(f"{symbol} is not an active linear perpetual")
+        price, lot, leverage = item["priceFilter"], item["lotSizeFilter"], item["leverageFilter"]
+        funding_interval = int(item["fundingInterval"])
+        if funding_interval <= 0:
+            raise ValueError("invalid instrument funding interval")
+        return InstrumentMetadata(
+            symbol=symbol, status=item["status"],
+            tick_size=_decimal(price["tickSize"], "tickSize"),
+            qty_step=_decimal(lot["qtyStep"], "qtyStep"),
+            min_order_qty=_decimal(lot["minOrderQty"], "minOrderQty"),
+            min_notional_value=_decimal(lot["minNotionalValue"], "minNotionalValue"),
+            max_leverage=_decimal(leverage["maxLeverage"], "maxLeverage"),
+            leverage_step=_decimal(leverage["leverageStep"], "leverageStep"),
+            funding_interval_minutes=funding_interval,
+        )
+    finally:
+        if own_client:
+            session.close()
+
+
+def fetch_risk_limit_tiers(
+    symbol: str = "BTCUSDT", *, client: httpx.Client | None = None
+) -> tuple[RiskLimitTier, ...]:
+    """Fetch every Bybit risk-limit tier; missing or duplicate tiers fail closed."""
+    if symbol != "BTCUSDT":
+        raise ValueError("this research adapter currently permits BTCUSDT only")
+    own_client = client is None
+    session = client or httpx.Client(timeout=30.0)
+    try:
+        cursor = ""
+        tiers: dict[int, RiskLimitTier] = {}
+        seen_cursors: set[str] = set()
+        while True:
+            params: dict[str, Any] = {"category": "linear", "symbol": symbol}
+            if cursor:
+                params["cursor"] = cursor
+            result = _request(session, "/v5/market/risk-limit", params)
+            items = result.get("list")
+            if not isinstance(items, list):
+                raise ValueError("Bybit risk-limit response has no result.list")
+            for item in items:
+                if item.get("symbol") != symbol:
+                    continue
+                tier = RiskLimitTier(
+                    risk_id=int(item["id"]),
+                    risk_limit_value=_decimal(item["riskLimitValue"], "riskLimitValue"),
+                    maintenance_margin_rate=_decimal(item["maintenanceMargin"], "maintenanceMargin"),
+                    initial_margin_rate=_decimal(item["initialMargin"], "initialMargin"),
+                    maintenance_margin_deduction=_decimal(item["mmDeduction"], "mmDeduction"),
+                    max_leverage=_decimal(item["maxLeverage"], "maxLeverage"),
+                )
+                if tier.risk_id in tiers and tiers[tier.risk_id] != tier:
+                    raise ValueError(f"conflicting duplicate risk tier {tier.risk_id}")
+                tiers[tier.risk_id] = tier
+            next_cursor = result.get("nextPageCursor") or ""
+            if not next_cursor:
+                break
+            if next_cursor in seen_cursors:
+                raise ValueError("Bybit risk-limit pagination cursor repeated")
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
+        ordered = tuple(sorted(tiers.values(), key=lambda tier: tier.risk_limit_value))
+        if not ordered:
+            raise ValueError(f"Bybit returned no risk-limit tiers for {symbol}")
+        if any(t.risk_limit_value <= 0 or t.maintenance_margin_rate < 0
+               or t.initial_margin_rate <= 0 or t.max_leverage <= 0 for t in ordered):
+            raise ValueError("invalid Bybit risk-limit tier values")
+        if len({t.risk_limit_value for t in ordered}) != len(ordered):
+            raise ValueError("duplicate Bybit risk-limit thresholds")
+        return ordered
+    finally:
+        if own_client:
+            session.close()
