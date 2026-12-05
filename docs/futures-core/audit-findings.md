@@ -3,51 +3,64 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Branch:** main  
-**Status:** Research simulator only; not execution-ready
+**Status:** Research simulator; read-only Bybit metadata adapters exist, but the complete margin/liquidation model is not integrated.
 
 ## Confirmed implementation state
 
-- The backtest consumes OHLC candles whose timestamps are candle open times.
-- Those OHLC values are last-traded-price candles. The normalized current ticker model carries both last and mark price, but historical mark-price candles are not currently part of the backtest input.
-- The Bybit public client currently exposes public klines and ticker snapshots. No historical mark-price candle adapter or instrument margin-tier adapter is wired into the backtest.
+### Market data
+
+- The existing general-purpose Bybit historical Kline downloader handles traded-price (Last Price) candles.
+- `src/backtesting/bybit_market_data.py` now contains read-only adapters for:
+  - Historical Mark Price Klines via `/v5/market/mark-price-kline`.
+  - BTCUSDT instrument metadata via `/v5/market/instruments-info`.
+  - BTCUSDT Risk Limit tiers via `/v5/market/risk-limit`.
+- `tests/test_bybit_market_data.py` contains mocked tests for basic Mark Price parsing/order, incomplete history rejection, range/symbol validation, instrument filter parsing, risk-tier sorting, percentage normalization, empty tiers, and API error handling.
+- These adapters are not yet evidence that Mark Price and metadata are consumed by the backtest engine. The backtest still uses the existing Last Price OHLC input path.
+- The current Mark Price adapter returns OHLC only; it does not provide volume, trade events, or tick-level intrabar order.
+- Instrument and tier adapters return normalized values but do not yet establish a versioned historical metadata store or effective-time snapshots.
+
+### Backtest and accounting
+
+- The backtest consumes OHLC candles whose timestamps are candle-open times. Its established input path is Last Price OHLC.
 - Position sizing caps gross notional using `equity * max_leverage`. This is a notional/leverage ceiling, not a complete initial-margin, maintenance-margin, or liquidation model.
-- The engine does not model Bybit maintenance-margin tiers, maintenance-margin deductions, isolated wallet balance, extra margin, liquidation fees, or mark-price-triggered liquidation.
-- The trade record contains one aggregate entry and exit fill. Partial fills, per-fill timestamps/prices/fees, maker/taker distinctions, rejects, and cancellations are not represented.
-- The configured fee is one flat rate. It is not a verified account fee tier or an order-type-specific maker/taker model.
-- At end of available data, an open position is synthetically closed at the final candle close with configured exit slippage and fee. This is a dataset-boundary convention, not an exchange liquidation or a guaranteed executable fill.
+- The engine does not yet integrate Bybit maintenance-margin tiers, `mmDeduction`, isolated wallet balance, extra margin, liquidation fees, or Mark Price-triggered liquidation.
+- The trade record contains aggregate entry and exit fills. Partial fills, per-fill timestamps/prices/fees, maker/taker distinctions, rejects, and cancellations are not represented.
+- The configured fee is a flat assumption, not a verified account fee tier or an order-type-specific maker/taker model.
+- At end of available data, an open position is synthetically closed at the final candle close with configured exit slippage and fee. This is a dataset-boundary convention, not exchange liquidation or a guaranteed executable fill.
 - Pending signals that have no following candle are not executed.
 
-## Corrected finding: funding settlement within a candle
+### Funding
 
-Bybit candle timestamps represent candle start times. Funding settlements can occur between candle starts. The previous backtest comparison only included funding events with timestamps less than or equal to the current candle's start, so it could omit a settlement that occurred during a candle in which the position remained open.
+Funding settlement handling was updated to evaluate events through the candle end. When stop/target exit timing is ambiguous inside the same OHLC candle, adverse funding payments are included conservatively and uncertain favorable credits are suppressed.
+Historical funding price remains a one-minute candle-open proxy, not a tick-exact settlement snapshot. Funding rates/history must be verified before decision-grade performance analysis.
 
-The engine now evaluates funding through the candle end. When a stop/target exit occurs inside that same candle and OHLC cannot determine whether settlement preceded the exit, it conservatively includes adverse funding payments and suppresses uncertain favorable credits. Settlements in earlier candles remain fully accounted. A position carried through the candle, including the explicit end-of-data close at candle close, receives the full applicable cashflow.
+## Ordered implementation gates and remaining blockers
 
-Historical mark price used by funding remains the documented one-minute candle-open proxy, not a tick-exact settlement snapshot.
+The project must progress in this order; an adapter being present does not close an integration gate.
 
-## Decision-grade blockers
+1. **Historical Mark Price:** adapter and focused mocked tests exist. Remaining: verify current official endpoint semantics, strengthen pagination/edge-case tests, validate real requested-range coverage, and persist/source-label the series without confusing it with Last Price.
+2. **BTCUSDT instrument metadata:** read-only parser and basic tests exist. Remaining: verify all required exchange filters and refresh/provenance policy; persist or snapshot metadata for reproducible experiments.
+3. **Initial and Maintenance Margin:** risk-tier parser and percentage normalization tests exist. Remaining: independently verify current API units/field semantics and implement tier selection, IM/MM, and deduction behavior with hand-calculated vectors.
+4. **Liquidation Price:** not implemented as an exchange-validated model. Requires explicit margin mode, position mode, wallet/position margin, fee assumptions, tier behavior, and authoritative formula verification.
+5. **Intrabar liquidation:** not integrated. Must use Mark Price high/low and document conservative ordering when OHLC cannot establish event order.
+6. **Partial fills:** not implemented in the simulator.
+7. **Ledger:** existing aggregate PnL/funding reconciliation tests are not a full event-based fill ledger.
+8. **Comprehensive analytical-core tests:** not complete until the preceding model and accounting gates are integrated and tested together.
 
 Do not describe the current simulator as liquidation-aware, margin-accurate, partial-fill-aware, or exchange-execution-accurate.
-
-Before implementing those claims, add and validate:
-1. Historical mark-price candles aligned to the same decision/fill timeline as last-price candles.
-2. Current Bybit instrument metadata and maintenance-margin risk-limit tiers for BTCUSDT, with effective dates/versioning where applicable.
-3. An isolated-margin accounting contract that explicitly defines initial margin, maintenance margin, margin balance, liquidation fees, and the exchange liquidation-price formula.
-4. Conservative liquidation checks driven by mark price, not last-price OHLC.
-5. A fill-event ledger supporting partial fills, per-fill fee rates, order state transitions, and quantity reconciliation.
-6. Explicit end-of-data reporting that distinguishes synthetic liquidation of the dataset from normal strategy exits.
-
-Do not hardcode a maintenance-margin rate or liquidation formula from an unverified example. If required historical inputs or instrument parameters are unavailable, fail closed or mark the backtest incomplete.
 
 ## Accounting invariants
 
 For the current single-fill simulator:
 - Each closed trade must satisfy `net_pnl = gross_pnl - fees - funding`.
 - Final realized equity must satisfy `final_equity = initial_equity + sum(trade.net_pnl)`.
-- Open-position unrealized equity marks are estimates based on last-price candle extremes and must not be presented as exchange mark-price equity.
+- Open-position unrealized equity marks are estimates based on Last Price candle data and must not be presented as exchange Mark Price equity.
 
-Regression tests now cover the realized ledger identity and funding settlements within candle intervals.
+A future full ledger must additionally reconcile `equity = balance + unrealized_pnl` and every posting/event.
 
 ## Safety status
 
-No private order execution was added. No live orders were sent. The application setting `enable_live_trading` remains `false` by default and `trading_mode` remains `signals`.
+- No private order execution is implemented in the reviewed Python exchange adapters.
+- Public Bybit adapters are read-only.
+- `enable_live_trading` remains `false` by default and `trading_mode` remains `signals`.
+- No live order placement is authorized by this document.
