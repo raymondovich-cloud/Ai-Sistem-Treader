@@ -42,22 +42,67 @@ def test_mark_price_rejects_unaligned_range_and_invalid_symbol():
         fetch_mark_price_klines("ETHUSDT", "15", 0, 0)
 
 
-def test_instrument_metadata_parses_exchange_filters():
+def test_instrument_metadata_parses_live_btcusdt_response_snapshot():
     def handler(request):
         assert request.url.path == "/v5/market/instruments-info"
-        return httpx.Response(200, json={"retCode": 0, "result": {"list": [{
-            "symbol": "BTCUSDT", "status": "Trading", "contractType": "LinearPerpetual",
-            "priceFilter": {"tickSize": "0.1"},
-            "lotSizeFilter": {"qtyStep": "0.001", "minOrderQty": "0.001", "minNotionalValue": "5"},
-            "leverageFilter": {"maxLeverage": "100", "leverageStep": "0.01"},
-            "fundingInterval": 480,
-        }]}})
+        assert dict(request.url.params) == {"category": "linear", "symbol": "BTCUSDT"}
+        return httpx.Response(200, json={
+            "retCode": 0, "retMsg": "OK",
+            "result": {"category": "linear", "list": [{
+                "symbol": "BTCUSDT", "contractType": "LinearPerpetual",
+                "status": "Trading", "baseCoin": "BTC", "quoteCoin": "USDT",
+                "settleCoin": "USDT",
+                "leverageFilter": {"minLeverage": "1", "maxLeverage": "150.00", "leverageStep": "0.01"},
+                "priceFilter": {"minPrice": "0.10", "maxPrice": "1999999.80", "tickSize": "0.10"},
+                "lotSizeFilter": {
+                    "maxOrderQty": "1500.000", "minOrderQty": "0.001",
+                    "qtyStep": "0.001", "maxMktOrderQty": "150.000",
+                    "minNotionalValue": "5",
+                },
+                "unifiedMarginTrade": True, "fundingInterval": 480,
+                "upperFundingRate": "0.00333", "lowerFundingRate": "-0.00333",
+            }], "nextPageCursor": ""},
+            "time": 1796479999453,
+        })
     with client_for(handler) as client:
         meta = fetch_instrument_metadata(client=client)
-    assert meta.tick_size == Decimal("0.1")
+    assert meta.contract_type == "LinearPerpetual"
+    assert (meta.base_coin, meta.quote_coin, meta.settle_coin) == ("BTC", "USDT", "USDT")
+    assert meta.min_price == Decimal("0.10")
+    assert meta.max_price == Decimal("1999999.80")
+    assert meta.tick_size == Decimal("0.10")
+    assert meta.min_order_qty == Decimal("0.001")
+    assert meta.max_order_qty == Decimal("1500.000")
+    assert meta.max_market_order_qty == Decimal("150.000")
     assert meta.qty_step == Decimal("0.001")
-    assert meta.max_leverage == Decimal("100")
+    assert meta.min_notional_value == Decimal("5")
+    assert meta.min_leverage == Decimal("1")
+    assert meta.max_leverage == Decimal("150.00")
+    assert meta.leverage_step == Decimal("0.01")
     assert meta.funding_interval_minutes == 480
+    assert meta.upper_funding_rate == Decimal("0.00333")
+    assert meta.lower_funding_rate == Decimal("-0.00333")
+    assert meta.unified_margin_trade is True
+    assert meta.exchange_time_ms == 1796479999453
+
+
+def test_instrument_metadata_rejects_inconsistent_exchange_filters():
+    def handler(request):
+        return httpx.Response(200, json={"retCode": 0, "result": {
+            "category": "linear", "list": [{
+                "symbol": "BTCUSDT", "status": "Trading", "contractType": "LinearPerpetual",
+                "baseCoin": "BTC", "quoteCoin": "USDT", "settleCoin": "USDT",
+                "priceFilter": {"minPrice": "10", "maxPrice": "1", "tickSize": "0.1"},
+                "lotSizeFilter": {"minOrderQty": "0.001", "maxOrderQty": "1",
+                    "maxMktOrderQty": "1", "qtyStep": "0.001", "minNotionalValue": "5"},
+                "leverageFilter": {"minLeverage": "1", "maxLeverage": "100", "leverageStep": "0.01"},
+                "fundingInterval": 480, "upperFundingRate": "0.01",
+                "lowerFundingRate": "-0.01", "unifiedMarginTrade": True,
+            }], "nextPageCursor": "",
+        }, "time": 1000})
+    with client_for(handler) as client:
+        with pytest.raises(ValueError, match="price bounds"):
+            fetch_instrument_metadata(client=client)
 
 
 def test_instrument_metadata_rejects_non_trading_contract():
