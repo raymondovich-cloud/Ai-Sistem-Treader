@@ -8,7 +8,7 @@
 
 В Stage 8.5 используются явные допущения Isolated / One-Way, тестовые instrument filters и Risk Limit tiers, taker fee 0.001, нулевые spread/impact для этих тестовых векторов и Mark Price 15m open как proxy цены funding settlement. Исторический fixture содержит 61 парную 15m свечу Last/Mark и два funding-события; это не исторический снимок параметров аккаунта и не доказательство доходности.
 
-**Текущий следующий шаг — подготовка Stage 8.6:** интеграционный аудит и объединение entry, позиции, IM/MM, protective exits, liquidation settlement и Decimal ledger в согласованный полный цикл. Stage 8.6 ещё не реализован и не протестирован. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
+**Stage 8.6 начат — определён контракт единого симуляционного жизненного цикла.** Зафиксированы state machine, порядок событий, правила funding/liquidation arbitration, ledger-инварианты и матрица синтетических и real-history тестов: [Stage 8.6 lifecycle contract](docs/futures-core/stage-8-6-lifecycle-contract.md). Код единого runner ещё не реализован; формулы и orchestration предстоит интегрировать и покрыть тестами. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
