@@ -23,7 +23,7 @@ def make_bar(open_: str, high: str, low: str, close: str) -> MarkPriceBar:
 )
 def test_detects_long_and_short_intrabar_touches(bar, side, expected_observed, at_open):
     touch = detect_intrabar_liquidation(
-        bar=bar, side=side, liquidation_price=D("98")
+        bar=bar, side=side, liquidation_price=D("98") if side == "LONG" else D("103")
     )
     assert touch is not None
     assert touch.side == side
