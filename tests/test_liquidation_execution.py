@@ -160,6 +160,20 @@ def test_adjusted_liquidation_price_rejects_invalid_inputs(
         calculate_adjusted_isolated_liquidation_price(**values)
 
 
+def test_ledger_rejects_liquidation_ioc_fill_after_same_timestamp_settlement(config):
+    with pytest.raises(ValueError, match="fills cannot follow liquidation settlement"):
+        replay_ledger(config, (
+            MarkPriceEvent("entry-mark", 1000, D("50000")),
+            FillEvent("entry", 1000, "BUY", D("0.010"), D("50000"), D("0.50"), "entry"),
+            MarkPriceEvent("liquidation-mark", 2000, D("45000")),
+            LiquidationSettlementEvent("settlement", 2000, D("45000")),
+            FillEvent(
+                "late-ioc", 2000, "SELL", D("0.001"), D("45000"),
+                D("0.045"), "liquidation_ioc"
+            ),
+        ))
+
+
 def test_ledger_allocates_and_releases_isolated_position_margin(config):
     result = replay_ledger(config, (
         MarkPriceEvent("m1", 1000, "50000"),
