@@ -216,7 +216,7 @@ The selected tier is the first inclusive `riskLimitValue` covering
 Leverage above that tier's `maxLeverage` is rejected.
 
 Formula contract (official Bybit Help Center checked 2026-12-05):
-- IM = entry notional / leverage + estimated taker closing fee.
+- IM = Mark Price notional / leverage + estimated taker closing fee.
 - MM = Mark Price notional × selected MMR − selected mmDeduction
   + estimated taker closing fee.
 - Estimated closing fee uses entry notional and the direction factor:
@@ -234,3 +234,13 @@ tests. The module does not calculate liquidation price, bankruptcy price,
 wallet equity, funding, liquidation fees, or fills. Stage 3 is not closed
 until the focused and full pytest suites pass in CI and the resulting commit
 is reviewed.
+
+
+### IM basis correction (2026-12-05)
+
+The current Bybit Help Center article for USDT perpetual Initial Margin
+specifies Mark Price notional divided by leverage for position IM; the
+estimated closing fee is separately based on average entry price. The
+implementation and LONG/SHORT reference tests were corrected to match this
+documented basis. Source checked 2026-12-05:
+https://www.bybit.com/en/help-center/article/Initial-Margin-USDT-Contract
