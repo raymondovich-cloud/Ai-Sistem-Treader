@@ -46,6 +46,8 @@ The next implementation task is not strategy coding. It is to acquire and audit 
 
 Bybit V5 Kline and Mark Price Kline document a maximum of 1,000 rows per page; Funding Rate History documents a maximum of 200 events per page. These are pagination limits, not guarantees of historical retention. Actual endpoint coverage must be measured. The official Funding Rate History page does not specify a guaranteed retention period.
 
+**Historical log note:** entries below this current-status section preserve implementation history and may describe earlier stage states, sample sizes, or PR states. They are historical snapshots, not the current repository status above.
+
 ## Accounting invariants
 
 - Each closed trade must reconcile gross PnL, fees and funding to net PnL.
