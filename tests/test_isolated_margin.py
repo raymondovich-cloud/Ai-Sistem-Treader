@@ -71,7 +71,7 @@ def test_tier_two_maintenance_margin_includes_deduction(tiers):
 def test_rejects_leverage_above_selected_tier_maximum(tiers):
     with pytest.raises(ValueError, match="exceeds risk tier"):
         calculate_isolated_margin(
-            side="LONG", quantity=D("6"), entry_price=D("50000"),
+            side="LONG", quantity=D("6.1"), entry_price=D("50000"),
             mark_price=D("50000"), leverage=D("101"), tiers=tiers,
             taker_fee_rate=D("0.001"),
         )
