@@ -201,3 +201,36 @@ corrected and covered by tests, but IM/MM formula implementation is not
 complete. Tier selection and calculation still require a declared margin
 mode, position mode, leverage policy, and fee treatment. Do not treat this
 parser correction as completion of Stage 3.
+
+
+## Isolated IM/MM calculation implementation (2026-12-05)
+
+Implemented `src/backtesting/isolated_margin.py` for the user-confirmed
+Bybit BTCUSDT USDT linear perpetual assumptions: Isolated Margin, One-Way,
+Auto Add Margin off, constant leverage, and Mark Price-based risk-tier
+selection. The pure calculation accepts the normalized Risk Limit tier
+sequence and performs no exchange or filesystem I/O.
+
+The selected tier is the first inclusive `riskLimitValue` covering
+`quantity × Mark Price`; positions above the highest tier fail closed.
+Leverage above that tier's `maxLeverage` is rejected.
+
+Formula contract (official Bybit Help Center checked 2026-12-05):
+- IM = entry notional / leverage + estimated taker closing fee.
+- MM = Mark Price notional × selected MMR − selected mmDeduction
+  + estimated taker closing fee.
+- Estimated closing fee uses entry notional and the direction factor:
+  LONG `(1 − 1/leverage)`; SHORT `(1 + 1/leverage)`.
+
+The user's displayed standard-crypto futures tariff is recorded as maker
+0.036% and taker 0.1%. The position margin estimate uses taker 0.1% for the
+estimated close fee because Bybit's published position IM/MM formulas specify
+the taker closing fee. Maker is not used for this reserve. Actual realized
+execution fees remain outside this module.
+
+Added offline hand-calculated LONG/SHORT tests, tier boundary and deduction
+tests, maximum-leverage rejection, highest-tier rejection, and invalid-input
+tests. The module does not calculate liquidation price, bankruptcy price,
+wallet equity, funding, liquidation fees, or fills. Stage 3 is not closed
+until the focused and full pytest suites pass in CI and the resulting commit
+is reviewed.
