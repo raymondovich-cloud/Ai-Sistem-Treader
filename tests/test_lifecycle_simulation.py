@@ -74,7 +74,7 @@ def market_bar(
 
 
 def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
-        partial=None, leverage="10", funding=(), liquidation=None):
+        partial=None, leverage="10", funding=(), liquidation=None, policy=None):
     rows = bars or (market_bar(),)
     return run_unified_lifecycle_simulation(
         intent=EntryIntent(0, side, D(quantity)),
@@ -90,7 +90,7 @@ def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
             fixed_spread_bps=D("0"),
             impact_bps_at_full_participation=D("0"),
         ),
-        arbitration_policy=IntrabarArbitrationPolicy(),
+        arbitration_policy=policy or IntrabarArbitrationPolicy(),
         funding_events=funding,
     )
 
@@ -168,9 +168,9 @@ def test_configured_protective_tie_break_is_applied():
         ),
         bars=(market_bar(last_high="52000", last_low="48000",
                          mark_high="52000", mark_low="48000"),),
-        # Replaced below with an explicit policy through the direct call.
+        policy=IntrabarArbitrationPolicy("take_profit_first"),
     )
-    assert result.protective_reason == "stop_loss"
+    assert result.protective_reason == "take_profit"
 
 
 def test_liquidation_wins_same_candle_conflict_with_protective_exit():
