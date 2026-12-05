@@ -354,6 +354,93 @@ def test_one_minute_refinement_changes_arbitration_without_changing_carry_cadenc
     assert coarse.protective_reason == "stop_loss"
 
 
+def test_liquidation_reduction_continues_to_next_candle_protective_exit():
+    rows = (
+        market_bar(
+            last_low="49600", last_high="50100", last_close="50000",
+            volume="10", mark_low="49680", mark_high="50100", mark_close="50000",
+        ),
+        market_bar(
+            2 * INTERVAL, last_open="50000", last_high="50100",
+            last_low="49900", last_close="50000", volume="10",
+            mark_open="50000", mark_high="50100", mark_low="49900",
+            mark_close="50000",
+        ),
+        market_bar(
+            3 * INTERVAL, last_open="50000", last_high="52000",
+            last_low="49900", last_close="51000", volume="10",
+            mark_open="50000", mark_high="52000", mark_low="49900",
+            mark_close="51000",
+        ),
+    )
+    result = run(
+        quantity="10",
+        leverage="100",
+        bars=rows,
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("51000"), take_profit_source="last_price"
+        ),
+    )
+    assert result.status == "closed"
+    assert result.liquidation_results[0].status == "position_reduced"
+    assert result.liquidation_results[0].remaining_quantity == D("6.039")
+    assert result.protective_reason == "take_profit"
+    assert result.protective_fills[0].quantity == D("6.039")
+    assert result.final_position_quantity == D("0")
+
+
+def test_partial_entry_cancel_policy_keeps_only_filled_exposure():
+    partial = PartialFillConfig(
+        entry_participation_rate=D("1"),
+        stop_exit_participation_rate=D("1"),
+        policy="cancel",
+        max_candles=3,
+        fixed_spread_bps=D("0"),
+        impact_bps_at_full_participation=D("0"),
+        fee_rate=D("0.001"),
+    )
+    result = run(
+        quantity="0.010",
+        partial=partial,
+        bars=(market_bar(volume="0.005"),),
+    )
+    assert result.status == "open_at_end"
+    assert result.entry_order_status == "cancelled"
+    assert result.filled_entry_quantity == D("0.005")
+    assert result.unfilled_entry_quantity == D("0.005")
+    assert result.final_position_quantity == D("0.005")
+
+
+def test_flat_funding_event_is_recorded_with_zero_cashflow():
+    result = run(
+        bars=(market_bar(volume="0"),),
+        funding=(FundingSettlementEvent(
+            "flat-funding", 450_000, D("0.001"), D("50000")
+        ),),
+    )
+    assert result.status == "expired"
+    assert result.funding_event_ids == ("flat-funding",)
+    assert result.ledger.final.funding_cashflow == D("0")
+
+
+def test_duplicate_funding_event_ids_fail_closed():
+    with pytest.raises(ValueError, match="funding event IDs must be non-empty and unique"):
+        run(funding=(
+            FundingSettlementEvent("duplicate", 450_000, D("0.001"), D("50000")),
+            FundingSettlementEvent("duplicate", 500_000, D("0.001"), D("50000")),
+        ))
+
+
+def test_missing_parent_candle_fails_closed():
+    with pytest.raises(ValueError, match="market candles must be continuous"):
+        run(bars=(market_bar(), market_bar(3 * INTERVAL)))
+
+
+def test_incomplete_one_minute_refinement_fails_closed():
+    with pytest.raises(ValueError, match="1m mapping must cover every parent candle"):
+        run(bars=(market_bar(),), one_minute={})
+
+
 def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
     result = run(
         funding=(FundingSettlementEvent("funding-1", 450_000, D("0.001"), D("50000")),),
