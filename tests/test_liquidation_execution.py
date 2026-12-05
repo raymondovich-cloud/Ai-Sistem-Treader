@@ -157,7 +157,10 @@ def test_ioc_unfilled_remainder_is_cancelled_not_carried(config):
 def test_short_lowest_tier_uses_bankruptcy_price_rounded_down(config):
     result = simulate_liquidation_execution(
         side="SHORT",
-        market_bar=bar(last_low="54900", last_high="55100", mark_low="54900", mark_high="56000"),
+        market_bar=ExecutionMarketBar(
+            LastPriceExecutionBar(2000, "BTCUSDT", D("55000"), D("55100"), D("54900"), D("55000"), D("10"), None),
+            MarkPriceBar(2000, D("55000"), D("56000"), D("54900"), D("55000")),
+        ),
         ledger_config=config, prior_events=opened(side="SELL"),
         execution_config=cfg(),
     )
@@ -170,7 +173,10 @@ def test_short_lowest_tier_uses_bankruptcy_price_rounded_down(config):
 def test_non_triggered_mark_price_fails_closed(config):
     with pytest.raises(ValueError, match="has not reached"):
         simulate_liquidation_execution(
-            side="LONG", market_bar=bar(mark_low="49000"),
+            side="LONG", market_bar=ExecutionMarketBar(
+                LastPriceExecutionBar(2000, "BTCUSDT", D("50000"), D("50100"), D("49900"), D("50000"), D("10"), None),
+                MarkPriceBar(2000, D("50000"), D("50100"), D("49000"), D("50000")),
+            ),
             ledger_config=config, prior_events=opened(), execution_config=cfg(),
         )
 
