@@ -894,3 +894,29 @@ The existing parser contract remains unchanged: Bybit IM/MM rates are already
 fractional values; the empty `mmDeduction` is accepted only for the lowest tier
 and normalized to zero by the parser. The snapshots are evidence artifacts,
 not a claim that the historical parameter history has been reconstructed.
+
+
+### 365-day bundle manifest integration (2026-12-05)
+
+The refreshed Instrument Info and Risk Limit JSON snapshots were also added to
+the user's 365-day historical ZIP. The archive's top-level
+`BTCUSDT_historical_bundle_manifest.json` now references both snapshot files,
+their endpoints, exchange timestamps, record counts, SHA-256 values, and the
+historical-coverage limitations. The updated archive is
+`BTCUSDT_historical_bundle_with_metadata.zip`; SHA-256:
+`0ab415a9bb31f59cbfca931159e3bf812af8070d13cd859d05932f8b1669978e`.
+
+The updated archive was re-opened and checked: all five original CSV hashes
+still match their dataset manifests; 15m/1h Last and Mark grids are strictly
+ascending and gap-free at 35,040/8,760 rows; Last/Mark timestamps align at
+both intervals; 1h OHLC (and Last Price volumes) match aggregation of four
+15m bars numerically using Decimal; Funding contains 1,095 strictly ascending
+events with 8-hour spacing in this observed sample. Both metadata JSON hashes
+match the top-level bundle manifest. These checks validate internal package
+consistency and the supplied data's structural properties; they do not
+cryptographically authenticate the original exchange HTTP responses.
+
+**Stage 9.0 remains open:** the 365-day five-series bundle passes the
+structural and integrity checks, but the next data gate is the 24-month
+extension. Historical changes to funding interval and Risk Limit tiers remain
+unproven; current metadata snapshots must not be projected backward.
