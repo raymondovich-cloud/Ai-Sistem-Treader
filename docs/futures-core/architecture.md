@@ -103,11 +103,43 @@ A gate requires documented evidence and passing tests; code merely running is in
 
 ## 10. Current repository baseline and immediate next work
 
-As of 2026-12-05, the Stage 8.5 real-history regression changes are integrated into `main` (merge commit `fb742a8105dc93f56b33ad02b032a48792af4313`). The PR-head Python CI workflows both passed with 515 tests. The repository has separate tested components for entry simulation, protective exits, same-candle arbitration, liquidation settlement, and Decimal ledger accounting, plus a real-history regression fixture.
+As of 2026-12-05, Stage 8.6 is implemented and integrated into `main`
+through PR #3. Merge commit:
+`10ddbcff685a972d64f4e323af9b94807d37678d`.
 
-**Important integration boundary:** Stage 8.5 exercises real-history scenarios across these components, but it does not prove that every event path is orchestrated by one unified production runner. The legacy float-based `engine.py` has not been replaced. No private order execution exists.
+The unified runner is
+`src/backtesting/lifecycle_simulation.py`,
+`run_unified_lifecycle_simulation(...)`. It owns one deterministic event
+loop and ordered Decimal-ledger history, composing next-candle partial
+entries, Mark Price liquidation checks, SL/TP arbitration and partial exits,
+isolated liquidation IOC reduction / Bankruptcy Price takeover, explicit
+funding settlements, and ledger replay. Synthetic lifecycle cases and the
+Stage 8.5 real-history SHORT/LONG regression scenarios run through this
+single runner. Optional complete 1m data refines event ordering only;
+execution fills, volume participation and `max_candles` remain on the parent
+interval. The runner fails closed on ambiguous funding/event boundaries and
+checks ledger invariants.
 
-**Stage 8.6 implementation is in progress.** The unified runner now lives in `src/backtesting/lifecycle_simulation.py` as `run_unified_lifecycle_simulation(...)`. It owns one event loop and ordered ledger history while composing the existing entry-fill, adjusted liquidation-price, arbitration, protective-exit, liquidation-execution and ledger primitives. Synthetic tests cover LONG/SHORT exits, partial entry cancellation, carried protective fills, liquidation takeover and IOC survival, same-candle arbitration, funding ambiguity, and end-of-data behavior. The Stage 8.5 61-candle fixture now also exercises SHORT protective-exit and LONG liquidation scenarios through this runner. Optional complete 1m refinements are validated and used only to refine event arbitration; entry/protective/liquidation fill cadence, volume and `max_candles` remain on the declared parent interval. The ledger permits a candle-open entry fill to precede a same-bucket liquidation settlement, but rejects any fill after that settlement. The last completed CI on code head `7b70e57afc16c716a67467ee922780408901161e` passed **541 tests** in each Python workflow. Subsequent changes preserve parent-candle fill cadence when using 1m arbitration and update its regression test; latest-head CI and final diff review are pending. The work remains on PR #3 and is not integrated into `main`; do not start Stage 9 before the PR is explicitly merged and the post-merge state is checked. Strategy research (Gate B onward) must wait until then.
+Post-merge GitHub Actions on the current `main` commit
+`10ddbcff685a972d64f4e323af9b94807d37678d` completed successfully on
+2026-12-05:
+- Python tests: success.
+- Python unit tests: success.
+- GitHub Pages build: success.
+- GitHub Pages deployment: success.
+
+Stage 8.6 is closed for its documented Isolated / One-Way BTCUSDT model
+scope. This is not a claim of tick-level exchange execution fidelity or
+strategy profitability. The legacy float-based `engine.py` has not been
+replaced. Cross Margin, Hedge Mode, private account state, and live order
+execution remain out of scope.
+
+**Next engineering gate: Stage 9 — strategy research.** It must begin with
+falsifiable hypotheses and deterministic LONG/SHORT/NO_TRADE signals,
+chronological train/validation/test separation, walk-forward evaluation,
+and net metrics including fees, funding, slippage, expectancy and drawdown.
+Do not proceed to paper trading or live execution based only on Stage 8.6
+simulation tests.
 
 ## 11. Non-negotiable safety rule
 
