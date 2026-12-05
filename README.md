@@ -4,7 +4,7 @@
 
 ## Текущий этап
 
-Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно добавлен multi-candle Stop Loss / Take Profit simulator с выбором Last/Mark trigger, Last Price execution, partial fills и ledger replay. Арбитраж с Liquidation и объединение защитных выходов с полным entry lifecycle ещё не завершены. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
+Текущий статус — Stage 8 в работе. Добавлен первый интеграционный контур entry → частичные исполнения → IM/MM и Liquidation Price → intrabar trigger → Decimal ledger. Отдельно реализованы multi-candle Stop Loss / Take Profit exits с выбором Last/Mark trigger, Last Price execution и partial fills, а также арбитраж SL / TP / Liquidation: консервативный SL-first, приоритет ликвидации в неразрешимом конфликте и уточнение последовательности по проверенным 1m свечам. Следующие незавершённые пункты — политика фактического исполнения ликвидации, проверенная полная история Last Price + Mark Price + Funding и end-to-end регрессии на реальных данных. Полный entry-to-exit lifecycle пока не объединён в один вызов. Старый float-based baseline engine не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
