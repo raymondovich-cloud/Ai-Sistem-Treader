@@ -8,7 +8,7 @@
 
 В Stage 8.5 используются явные допущения Isolated / One-Way, тестовые instrument filters и Risk Limit tiers, taker fee 0.001, нулевые spread/impact для этих тестовых векторов и Mark Price 15m open как proxy цены funding settlement. Исторический fixture содержит 61 парную 15m свечу Last/Mark и два funding-события; это не исторический снимок параметров аккаунта и не доказательство доходности.
 
-**Stage 8.6 начат — определён контракт единого симуляционного жизненного цикла.** Зафиксированы state machine, порядок событий, правила funding/liquidation arbitration, ledger-инварианты и матрица синтетических и real-history тестов: [Stage 8.6 lifecycle contract](docs/futures-core/stage-8-6-lifecycle-contract.md). Общий adjusted liquidation-price helper реализован и проверен CI; единый runner и его сквозная orchestration ещё не реализованы. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
+**Stage 8.6 в работе — единый runner реализован в `src/backtesting/lifecycle_simulation.py`.** Он объединяет next-candle entry, частичные fills, общий adjusted liquidation threshold, SL/TP arbitration, liquidation IOC/takeover, funding и Decimal ledger в одном event loop. Добавлены синтетические LONG/SHORT сценарии, same-candle arbitration, funding-boundary проверки, 1m refinement и real-history регрессии через тот же runner. Полное подтверждение CI для последнего набора изменений ожидается; Stage 8.6 пока не закрыт. Legacy float-based `engine.py` не заменён. Реальное размещение и отмена ордеров не реализованы.
 
 ## Основная биржа и инструменты
 
@@ -28,7 +28,7 @@
 
 ## Актуальная последовательность разработки
 
-1. **Stage 8.6 — интеграция полного симуляционного цикла.** Объединить уже реализованные компоненты и доказать корректность их взаимодействия сквозными тестами. Контракт определён; общий adjusted liquidation-price helper реализован и покрыт тестами. Реализация единого runner и его сквозные тесты остаются следующими.
+1. **Stage 8.6 — интеграция полного симуляционного цикла.** Единый runner и synthetic/real-history сквозные тесты добавлены. Остаются итоговая CI-проверка актуального head, ревью diff и закрытие оставшихся тестовых пробелов.
 2. **Stage 9 — Strategy Research.** Только после закрытия Stage 8.6: формализовать рыночные режимы и проверяемые гипотезы, сравнить LONG / SHORT / NO-TRADE, обеспечить train / validation / test и walk-forward оценку.
 3. **Stage 10 — Paper Trading.** Только после подтверждения качества модели на out-of-sample данных; исполнение остаётся симулированным.
 
