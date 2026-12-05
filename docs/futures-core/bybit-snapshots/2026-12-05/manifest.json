@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "snapshot_set": "bybit-btcusdt-metadata-2026-12-05",
+  "exchange": "Bybit",
+  "api_version": "V5",
+  "category": "linear",
+  "symbol": "BTCUSDT",
+  "source_capture": "User-pasted successful public API responses in ChatGPT. JSON files are reconstructed from the supplied response values and pretty-serialized for repository storage. Hashes cover these stored UTF-8 files, not original HTTP wire bytes.",
+  "snapshots": [
+    {
+      "file": "instrument-info.json",
+      "endpoint": "GET /v5/market/instruments-info?category=linear&symbol=BTCUSDT",
+      "retrieved_at_utc": "2026-12-05T20:47:23.959Z",
+      "exchange_time_ms": 1796503643959,
+      "exchange_time_utc": "2026-12-05T20:47:23.959Z",
+      "ret_code": 0,
+      "record_count": 1,
+      "sha256": "1c5cc3081a2b80c642121eb6234ce91da3571fdeeb761796cd8915b4b4bf26db"
+    },
+    {
+      "file": "risk-limit.json",
+      "endpoint": "GET /v5/market/risk-limit?category=linear&symbol=BTCUSDT",
+      "retrieved_at_utc": "2026-12-05T20:47:44.672Z",
+      "exchange_time_ms": 1796503664672,
+      "exchange_time_utc": "2026-12-05T20:47:44.672Z",
+      "ret_code": 0,
+      "record_count": 35,
+      "sha256": "419d50c4052975fb6346862c57a59e012af8a60f06f44348ed7f917b3878f2d7"
+    }
+  ],
+  "limitations": [
+    "These are point-in-time current snapshots; they do not prove historical instrument metadata or Risk Limit tiers during the preceding 365 days.",
+    "Instrument fundingInterval=480 minutes is a current setting only; historical funding-interval changes cannot be inferred from this snapshot.",
+    "The pasted response text is not an original byte-for-byte HTTP capture. SHA-256 values identify the normalized JSON files stored in this repository."
+  ]
+}
