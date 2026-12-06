@@ -28,6 +28,42 @@
 - The legacy float-based `src/backtesting/engine.py` remains and is not the Stage 8.6 Decimal lifecycle runner.
 - No Cross Margin, Hedge Mode, private account reconciliation, testnet order execution, or live order execution is included.
 
+
+
+### Engine consolidation — approved and in progress (2026-12-06)
+
+The user approved the execution contract in
+`docs/futures-core/engine-consolidation-step-0.md`. The first contract slice
+is implemented: `src/backtesting/strategy_contract.py` defines a normalized
+completed-candle decision, and the H1/H2 Validation runners convert their
+existing signal records through it before creating the lifecycle's
+`EntryIntent`. This is a boundary/interface change only; it does not change
+signal rules, sizing, fills, costs, funding, liquidation, ledger accounting,
+or any historical research result. H2 has not been run on historical data.
+
+The legacy path remains un-consolidated and must not be mistaken for the
+canonical lifecycle:
+
+- `src/backtesting/engine.py` still performs strategy, sizing, execution and
+  accounting in binary floating point. It has no paired Mark Price risk input
+  and is not suitable as a second Stage 9 execution model.
+- `src/backtesting/cli.py` still imports that engine and currently passes
+  `funding_rate_per_8h` to `BacktestConfig`, although that field does not exist;
+  the CLI therefore fails at configuration construction rather than providing
+  a valid supported run.
+- `src/backtesting/bundle_cli.py` and
+  `.github/workflows/backtest-six-datasets.yml` also call the legacy engine.
+  The six-dataset bundle is BTC/ETH/SOL Last Price OHLCV, not the paired
+  Last/Mark + explicit Funding + metadata contract required by the lifecycle.
+  Its one-minute Mark Price proxy used for Funding is not full Mark OHLC.
+
+These CLI/workflow paths must be disabled or migrated only after their input
+contracts are corrected. Do not feed Last-only data into the lifecycle or
+synthesize Mark candles. The EMA/ATR signal logic is to be extracted and
+parity-tested separately from legacy execution. The legacy engine remains
+present until callers and regression coverage are safely migrated; physical
+deletion remains separately gated.
+
 ### Stage 8.6 verification
 
 - Stage 8.6 merged through PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`.
