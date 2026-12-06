@@ -23,12 +23,12 @@ def _instrument():
     )
 
 
-def _dataset(*, bars=5, funding=()):
+def _dataset(*, bars=5, funding=(), start_timestamp_ms=0):
     paired = []
     last = []
     marks = []
     for index in range(bars):
-        timestamp = index * INTERVAL
+        timestamp = start_timestamp_ms + index * INTERVAL
         last_bar = LastPriceExecutionBar(
             timestamp, "BTCUSDT", D("50000"), D("50100"), D("49900"),
             D("50000"), D("100"), D("5000000"),
@@ -45,8 +45,8 @@ def _dataset(*, bars=5, funding=()):
         reference_id="TEST_REFERENCE",
         archive_sha256="a" * 64,
         bundle_manifest_sha256="b" * 64,
-        start_time_ms=0,
-        end_time_ms_exclusive=bars * INTERVAL,
+        start_time_ms=start_timestamp_ms,
+        end_time_ms_exclusive=start_timestamp_ms + bars * INTERVAL,
         last_price_15m=(),
         last_price_1h=(),
         mark_price_15m=tuple(marks),
@@ -118,3 +118,22 @@ def test_random_entry_rejects_sample_size_larger_than_candidate_universe():
             path_count=1,
             sample_size_per_path=1000,
         )
+
+
+
+def test_random_entry_maps_epoch_timestamps_relative_to_dataset_start():
+    start = 1_733_443_200_000
+    dataset = _dataset(bars=5, start_timestamp_ms=start)
+    result = run_random_entry_control(
+        dataset,
+        code_revision="test-revision",
+        path_count=2,
+        master_seed=20261206,
+        sample_size_per_path=4,
+    )
+    assert result["status"] == "COMPLETED"
+    assert all(path["status"] == "completed" for path in result["paths"])
+    assert all(
+        path["selected_timestamps_ms"][0] >= start
+        for path in result["paths"]
+    )
