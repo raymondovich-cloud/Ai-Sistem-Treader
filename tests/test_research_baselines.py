@@ -113,3 +113,12 @@ def test_buy_and_hold_rejects_gaps_and_non_finite_prices():
     )
     with pytest.raises(ValueError, match="finite positive Decimal"):
         run_buy_and_hold_baseline((bad, candle(900_000, "100", "102", "99", "100")))
+
+
+
+def test_buy_and_hold_rejects_unaligned_timestamps():
+    with pytest.raises(ValueError, match="align to 15m boundaries"):
+        run_buy_and_hold_baseline((
+            candle(1, "100", "102", "99", "100"),
+            candle(900_001, "100", "102", "99", "100"),
+        ))

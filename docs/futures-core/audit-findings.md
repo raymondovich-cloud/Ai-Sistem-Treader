@@ -60,9 +60,24 @@ GitHub Actions on commit ff71eeb591126052c5237e3c97ac256b1eca3b4c:
 - Pages build and deployment: success.
 
 Local pytest was not run because the execution environment could not clone
-GitHub. This checkpoint does not implement or run the NO_TRADE, Buy & Hold, or
-1,000-path Random Entry baselines. Stage 9.3 remains open, and H1 remains
-blocked.
+GitHub. Commit da320a5bf0d5323667a32d01492b7a46d4a6c0de adds
+src/backtesting/research_baselines.py with Decimal-only NO_TRADE and descriptive
+unleveraged Buy & Hold calculations. It also adds hand-calculated cost/return
+tests and drawdown/exposure/turnover reporting. Commit
+ccc86ccb365b667c2c830ad10969ad875703d7f0 adds 15m continuity validation and
+additional baseline metrics; commit
+11f1a5963065cbb5025d5b54a1f712f6e82cec37 separates unordered timestamps from
+gapped series in fail-closed validation.
+
+GitHub Actions on commit 11f1a5963065cbb5025d5b54a1f712f6e82cec37:
+- Python tests: 571 passed.
+- Python unit tests: 571 passed.
+- Pages build and deployment: success.
+
+The two baseline calculation functions are not yet run against the frozen
+730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
+Random Entry lifecycle runner remain outstanding. Stage 9.3 remains open,
+and H1 remains blocked.
 
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**

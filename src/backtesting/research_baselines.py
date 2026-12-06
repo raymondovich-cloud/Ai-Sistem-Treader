@@ -130,6 +130,8 @@ def run_buy_and_hold_baseline(
             or row.open_time_ms < 0
         ):
             raise ValueError("Buy & Hold candle timestamp must be a non-negative integer")
+        if row.open_time_ms % 900_000:
+            raise ValueError("Buy & Hold candle timestamps must align to 15m boundaries")
         if previous >= 0 and row.open_time_ms <= previous:
             raise ValueError("Buy & Hold candles must be strictly timestamp-ordered")
         if previous >= 0 and row.open_time_ms - previous != 900_000:
