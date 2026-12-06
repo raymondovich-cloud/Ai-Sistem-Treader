@@ -9,7 +9,7 @@
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 now formalizes falsifiable hypotheses, deterministic LONG/SHORT/NO_TRADE rules, and numeric acceptance/rejection criteria. No strategy implementation or parameter search is authorized until the Stage 9.1 specification is explicitly approved. Paper trading, testnet execution, and live execution remain outside Stage 9.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 must freeze the exact dataset artifact and Stage 9.3 must establish control baselines before Stage 9.4 strategy implementation and performance testing. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
 
 ## 2. Research scope and fixed model boundary
 
@@ -96,7 +96,7 @@ Each signal record must include strategy ID/version, decision timestamp, source 
 
 ## 6. Hypothesis register — candidates, not approved strategies
 
-No candidate below is selected or endorsed yet. Before implementation, each hypothesis must be written in falsifiable form with:
+H1 (trend continuation after pullback) is the approved primary research hypothesis, specified in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Any additional hypothesis remains unapproved and must be registered before testing. Each candidate must be written in falsifiable form with:
 
 - market mechanism being tested;
 - exact feature and signal definitions;
@@ -113,7 +113,7 @@ Candidate families for later review:
 3. Range breakout with volatility/volume confirmation.
 4. A transparent trend/momentum baseline.
 
-The existing EMA 20/50 + ATR stop + 2R implementation is a software baseline only. It is not a validated strategy and must not be assumed profitable.
+The existing EMA 20/50 + ATR stop + 2R implementation is a software baseline only. It is not H1, is not a validated strategy, and must not be assumed profitable.
 
 ## 7. Experiment design and leakage controls
 
