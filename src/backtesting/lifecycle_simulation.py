@@ -7,7 +7,7 @@ matching-engine replica.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from typing import Literal, Mapping, Sequence
 
 from src.backtesting.bybit_market_data import InstrumentMetadata
