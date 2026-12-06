@@ -117,7 +117,12 @@ def run_h1_validation_backtest(
     market_series = ValidatedExecutionMarketSeries(
         paired[:end_index], INTERVAL_15M_MS
     )
-    funding_series = ValidatedFundingSeries(dataset.funding_events)
+    # Evaluation windows are half-open. In particular, do not consume the
+    # funding event at Validation/Test or walk-forward fold end boundaries.
+    funding_series = ValidatedFundingSeries(tuple(
+        event for event in dataset.funding_events
+        if event.timestamp_ms < evaluation_end_ms
+    ))
     assumptions = stage_93_execution_assumptions()
     partial_fill = assumptions.partial_fill_config(stressed=stressed_costs)
     liquidation = assumptions.liquidation_config(stressed=stressed_costs)
@@ -146,7 +151,7 @@ def run_h1_validation_backtest(
         "fixed_impact_bps_per_fill": str(impact_bps),
         "stressed_costs": stressed_costs,
         "end_of_data_policy": assumptions.end_of_data_policy,
-        "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+        "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
         "evaluation_start_ms": evaluation_start_ms,
         "evaluation_end_ms_exclusive": evaluation_end_ms,
         "signal_execution": "close_N_then_open_N_plus_1",
