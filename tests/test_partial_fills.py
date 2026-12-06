@@ -373,3 +373,29 @@ def test_mark_price_is_required_but_never_used_as_execution_price():
         config=config(policy="cancel", fee="0"),
     )
     assert result.average_fill_price == D("50000.0")
+
+
+
+def test_fixed_impact_is_constant_per_fill_and_separate_from_spread():
+    result = simulate_partial_fills(
+        order_quantity="0.1",
+        order_side="BUY",
+        order_kind="entry",
+        signal_candle_open_ms=0,
+        interval_ms=300_000,
+        market_bars=(paired_bar(300_000, open_price="50000", volume="1"),),
+        instrument=instrument(),
+        config=PartialFillConfig(
+            entry_participation_rate=D("1"),
+            stop_exit_participation_rate=D("1"),
+            policy="cancel",
+            max_candles=1,
+            fixed_spread_bps=D("1"),
+            impact_bps_at_full_participation=D("99"),
+            fee_rate=D("0"),
+            fixed_impact_bps=D("1"),
+        ),
+    )
+    assert result.fills[0].participation_rate == D("0.1")
+    assert result.fills[0].slippage_bps == D("2")
+    assert result.fills[0].execution_price == D("50010.0")

@@ -115,6 +115,7 @@ class PartialFillConfig:
     fixed_spread_bps: NumericInput
     impact_bps_at_full_participation: NumericInput
     fee_rate: NumericInput
+    fixed_impact_bps: NumericInput | None = None
 
     def __post_init__(self) -> None:
         for field in (
@@ -125,6 +126,10 @@ class PartialFillConfig:
             "fee_rate",
         ):
             object.__setattr__(self, field, _decimal(getattr(self, field), field))
+        if self.fixed_impact_bps is not None:
+            object.__setattr__(
+                self, "fixed_impact_bps", _decimal(self.fixed_impact_bps, "fixed_impact_bps")
+            )
         for field in ("entry_participation_rate", "stop_exit_participation_rate"):
             rate = getattr(self, field)
             if not Decimal("0") < rate <= Decimal("1"):
@@ -133,7 +138,11 @@ class PartialFillConfig:
             raise ValueError("policy must be 'carry' or 'cancel'")
         if not isinstance(self.max_candles, int) or self.max_candles < 1:
             raise ValueError("max_candles must be a positive integer")
-        if self.fixed_spread_bps < 0 or self.impact_bps_at_full_participation < 0:
+        if (
+            self.fixed_spread_bps < 0
+            or self.impact_bps_at_full_participation < 0
+            or (self.fixed_impact_bps is not None and self.fixed_impact_bps < 0)
+        ):
             raise ValueError("slippage components must be non-negative")
         if not Decimal("0") <= self.fee_rate < Decimal("1"):
             raise ValueError("fee_rate must be in [0, 1)")
@@ -295,10 +304,12 @@ def simulate_partial_fills(
             continue
 
         participation = slice_quantity / bar.volume_base if bar.volume_base > 0 else Decimal("0")
-        slippage_bps = (
-            config.fixed_spread_bps
-            + config.impact_bps_at_full_participation * participation
+        impact_bps = (
+            config.fixed_impact_bps
+            if config.fixed_impact_bps is not None
+            else config.impact_bps_at_full_participation * participation
         )
+        slippage_bps = config.fixed_spread_bps + impact_bps
         slippage_fraction = slippage_bps / _BPS
         raw_price = reference * (
             Decimal("1") + slippage_fraction

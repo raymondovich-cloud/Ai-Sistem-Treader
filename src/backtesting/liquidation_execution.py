@@ -100,15 +100,24 @@ class LiquidationExecutionConfig:
     ioc_participation_rate: Decimal
     fixed_spread_bps: Decimal
     impact_bps_at_full_participation: Decimal
+    fixed_impact_bps: Decimal | None = None
 
     def __post_init__(self) -> None:
         for name in ("ioc_participation_rate", "fixed_spread_bps", "impact_bps_at_full_participation"):
             value = getattr(self, name)
             if not isinstance(value, Decimal) or not value.is_finite():
                 raise ValueError(f"{name} must be a finite Decimal")
+        if self.fixed_impact_bps is not None and (
+            not isinstance(self.fixed_impact_bps, Decimal) or not self.fixed_impact_bps.is_finite()
+        ):
+            raise ValueError("fixed_impact_bps must be a finite Decimal")
         if not _ZERO < self.ioc_participation_rate <= _ONE:
             raise ValueError("ioc_participation_rate must be in (0, 1]")
-        if self.fixed_spread_bps < _ZERO or self.impact_bps_at_full_participation < _ZERO:
+        if (
+            self.fixed_spread_bps < _ZERO
+            or self.impact_bps_at_full_participation < _ZERO
+            or (self.fixed_impact_bps is not None and self.fixed_impact_bps < _ZERO)
+        ):
             raise ValueError("slippage components must be non-negative")
 
 
@@ -204,9 +213,12 @@ def simulate_liquidation_execution(
                                instrument.qty_step)
         if fill_qty >= instrument.min_order_qty and fill_qty * reference >= instrument.min_notional_value:
             participation = fill_qty / last.volume_base if last.volume_base > _ZERO else _ZERO
-            slip_bps = execution_config.fixed_spread_bps + (
-                execution_config.impact_bps_at_full_participation * participation
+            impact_bps = (
+                execution_config.fixed_impact_bps
+                if execution_config.fixed_impact_bps is not None
+                else execution_config.impact_bps_at_full_participation * participation
             )
+            slip_bps = execution_config.fixed_spread_bps + impact_bps
             fraction = slip_bps / _BPS
             raw = reference * (_ONE + fraction if order_side == "BUY" else _ONE - fraction)
             if raw <= _ZERO:

@@ -30,8 +30,8 @@ Three controls are required:
 | Entry fee | 0.055% | Taker |
 | Exit fee | 0.055% | Taker |
 | Spread | 1 bp per execution | Adverse half-spread/slippage charge applied per fill |
-| Market impact | 1 bp per execution | Additional adverse execution cost per fill |
-| Stress case | +50% spread and impact | 1.5 bp spread and 1.5 bp impact per execution |
+| Market impact | 1 bp per execution | Additional fixed adverse execution cost per actual fill; independent of participation |
+| Stress case | +50% spread and impact | 1.5 bp spread and 1.5 bp fixed impact per actual fill |
 | Funding | Frozen dataset events only | No interpolation or inferred events |
 | Funding settlement price | Mark Price 15m Open at exact event timestamp | If exact timestamp mapping is unavailable, fail closed; do not substitute a nearby candle |
 | Price for simulated fills | Last Price | Mark Price remains the risk/liquidation input |
@@ -50,7 +50,7 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 - Risk quantity is calculated from 0.5% of current pre-entry equity and the stop distance, then constrained by 2x notional leverage and current instrument filters.
 - Reject a candidate entry if the stop is not protective relative to the next-candle executable entry, the rounded stop distance is zero/nonpositive, quantity is below minimum, or required risk metadata is unavailable.
 - The Stage 8.6 conservative intrabar arbitration applies. If stop and target are both touched in an unresolved candle, use the conservative outcome; liquidation priority remains as defined by the lifecycle runner.
-- Apply taker fees, spread and impact to every actual fill, including partial fills. Do not apply costs to unfilled quantity.
+- Apply taker fees, 1 bp spread and 1 bp fixed impact independently to every actual fill, including partial fills and liquidation IOC fills. Both costs are per actual fill and are not multiplied by participation. Do not apply costs to unfilled quantity.
 - Apply only explicit historical funding events while a position is open. Do not infer the historical configured funding interval from the observed 8-hour event cadence.
 - At the end of the evaluation window, close any remaining position using the documented end-of-data execution convention; record the convention and costs. Do not silently mark an open position as realized cash.
 - Every run must preserve trade/event-level output and reconcile the Decimal ledger.
@@ -72,13 +72,51 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 - Do not apply perpetual funding or futures liquidation to this spot-like descriptive benchmark.
 - Do not compare its raw return directly with leveraged perpetual results; display its instrument/exposure distinction prominently.
 
+### 4.3.1 Frozen Random Entry selection algorithm
+
+The control uses a repository-owned, runtime-independent PRNG implementation:
+**SplitMix64 v1** (splitmix64-v1). It does not use Python's random module or
+NumPy RNG APIs.
+
+- Master seed: unsigned 64-bit integer 20261206.
+- Path i seed: (master_seed + i * 0x9E3779B97F4A7C15) modulo 2**64,
+  with path indices starting at zero.
+- SplitMix64 state transition: add 0x9E3779B97F4A7C15 modulo 2**64;
+  apply the xor-shift/multiply sequence with constants 0xBF58476D1CE4E5B9
+  and 0x94D049BB133111EB; final xor-shift by 31.
+- Bounded integers use rejection sampling, not a biased direct modulo.
+- Candidate timestamps are all verified 15m signal-candle opens for which the
+  following 15m execution candle exists. No EMA warm-up is required because
+  this control does not calculate indicators. Candidate universe is sorted,
+  unique, and frozen before path generation.
+- Each path makes one descending Fisher-Yates shuffle of that timestamp list.
+  The simulator consumes this permutation in order. A candidate at or before
+  the previous trade's exit-candle open is skipped; selected entries therefore
+  cannot move backward in market time. There is no preset trade count and
+  no unapproved entry probability.
+- Stop geometry and risk filters are checked only after a timestamp has been
+  selected, using the signal candle and the next candle's executable open.
+  A failed candidate is recorded with its rejection reason and consumes its
+  timestamp; no future return or future candle range is used to choose the
+  timestamp or side.
+- For each otherwise valid candidate, choose a side randomly when LONG/SHORT
+  counts are equal; otherwise choose the currently underrepresented side.
+  Counts change only for accepted entries. This keeps path side counts within
+  one trade without consulting future market outcomes.
+- Store the path seed, PRNG version, candidate order, rejected timestamps,
+  accepted timestamps, side sequence, code revision and config hash in the
+  experiment artifact. Include PRNG and Fisher-Yates reference-vector tests.
+
+This is a deliberately randomized control only. H1 remains fully deterministic
+and never imports or calls this module.
+
 ### 4.3 Random Entry
 
 - Build the eligible entry-time universe from the frozen reference data after all data-quality, warm-up, stop-validity, next-candle availability and risk-precondition checks.
 - Randomly select entry timestamps from the frozen eligible universe without replacement within each path. The selected timestamps must be processed in strictly increasing market-time order; the simulator must never move backward in time. A path may enter only while flat, and must ignore/skip candidate timestamps while a position is open. There is no preset trade count per path: the realized count is an output of the randomized selection and non-overlap rules.
 - Select LONG/SHORT independently of market outcomes using the frozen pseudo-random generator. Target a 50/50 side balance per path; record any unavoidable one-trade imbalance. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
 - Random timestamp/side selection is confined to this control. It must not be reused by H1 or alter H1's deterministic EMA-based signal rules.
-- Freeze the exact timestamp-sampling algorithm, PRNG algorithm/version, seed handling, and path independence before implementation. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
+- The timestamp permutation, PRNG, path-seed derivation, and side-balancing algorithm are frozen in section 4.3.1 and implemented in src/backtesting/random_entry.py. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
 - Use the selected signal candle's low as the LONG stop and high as the SHORT stop; use a fixed 2R target measured from the actual simulated entry, matching the common H1 exit geometry but not H1's EMA signal filters.
 - If the stop is not protective relative to next-candle entry or cannot survive tick rounding, reject that timestamp and draw another eligible timestamp without replacement. Record rejected samples and reasons.
 - Ignore new random selections while a position is open. No overlapping trades.

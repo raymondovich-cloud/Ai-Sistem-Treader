@@ -300,3 +300,21 @@ def test_liquidation_settlement_and_funding_same_timestamp_is_rejected(config):
             LiquidationSettlementEvent("takeover", 2000, "45000"),
             FundingSettlementEvent("funding", 2000, "0.001", "45000"),
         ))
+
+
+
+def test_liquidation_ioc_supports_fixed_impact_per_execution(config):
+    result = simulate_liquidation_execution(
+        side="LONG",
+        market_bar=bar(),
+        ledger_config=config,
+        prior_events=opened(qty="9"),
+        execution_config=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("1"),
+            impact_bps_at_full_participation=D("99"),
+            fixed_impact_bps=D("1"),
+        ),
+    )
+    assert result.fills
+    assert result.fills[0].slippage_bps == D("2")
