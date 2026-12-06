@@ -1773,7 +1773,7 @@ The post-dynamic-stop Stage 9.3 Random Entry semantic regression is now **comple
 
 H1 Validation and six walk-forward folds remain byte-for-byte reproducible after the dynamic-stop lifecycle change (run 47673109858), with the original rejected disposition and financial metrics unchanged. H2 historical Validation and final-Test access remain untouched.
 
-Full engine consolidation is still incomplete: the legacy float engine has no paired Mark risk/liquidation model, no partial-fill lifecycle, and a different funding/cost model. It remains only as a parity-test reference; physical deletion is separately gated.
+Historical status at the time of this earlier note: full runtime consolidation was still in progress. This is superseded by the completed runtime-boundary audit and disposition in the section below. The legacy float engine's model limitations remain relevant to the parity scope.
 
 
 ### Functional runtime engine consolidation closed (2026-12-06)
