@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "hypothesis_id": "H2",
+  "hypothesis_version": "1.0.0",
+  "title": "Donchian breakout with volume confirmation",
+  "status": "REGISTERED_NOT_IMPLEMENTED",
+  "approval": {
+    "status": "USER_APPROVED",
+    "approved_on_utc_date": "2026-12-06",
+    "scope": "Registration and implementation planning only; no backtest, Validation, Test access, optimization, paper trading, testnet, or live execution authorized."
+  },
+  "protocol_version": "0.2.0",
+  "registered_on_utc_date": "2026-12-06",
+  "reference_dataset": {
+    "reference_id": "BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1",
+    "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+    "range_start_utc": "2024-12-06T00:00:00Z",
+    "range_end_utc_exclusive": "2026-12-06T00:00:00Z"
+  },
+  "provenance": {
+    "registration_base_revision": "b4494cd579e798a94bad0bc5c6ecf87988965103",
+    "implementation_revision": null,
+    "configuration_sha256": "687035a88eeb08e443276ea79aa41bba544229787a604257a9f9d70ccaa2d38b",
+    "validation_report_path": null,
+    "final_test_report_path": null
+  },
+  "configuration": {
+    "hypothesis_id": "H2",
+    "hypothesis_version": "1.0.0",
+    "symbol": "BTCUSDT",
+    "category": "linear",
+    "timeframe": "15m",
+    "signal_source": "Last Price OHLCV",
+    "donchian_lookback_closed_candles": 32,
+    "volume_lookback_closed_candles": 20,
+    "minimum_volume_multiple": "1.50",
+    "long_close_location_min": "0.75",
+    "short_close_location_max": "0.25",
+    "long_breakout": "close_N > max(high of prior 32 closed candles)",
+    "short_breakout": "close_N < min(low of prior 32 closed candles)",
+    "entry": "next 15m candle open, never signal candle",
+    "stop": "signal candle low for LONG; signal candle high for SHORT",
+    "target": "2R from simulated average entry",
+    "position_policy": "one position maximum; no pyramiding or reversal",
+    "risk_model": "inherit frozen Stage 9.3 Decimal sizing and unified lifecycle",
+    "capital_usdt": "10000",
+    "risk_budget_fraction": "0.005",
+    "max_leverage": "2",
+    "taker_fee_per_fill": "0.00055",
+    "spread_per_execution_bps": "1",
+    "adverse_impact_per_execution_bps": "1",
+    "stress_multiplier_spread_and_impact": "1.5",
+    "funding": "explicit frozen events; existing Mark Price 15m Open settlement convention and boundary ordering",
+    "margin_mode": "isolated",
+    "position_mode": "one-way",
+    "validation_expectancy_gate": "strictly positive net expectancy",
+    "walk_forward_gate": "at least 5 of 6 positive folds",
+    "final_test_min_completed_trades": 100,
+    "final_test_profit_factor_min": "1.10",
+    "final_test_max_drawdown_max": "0.20",
+    "final_test_stress_expectancy": "strictly positive at +50% spread and impact",
+    "no_lookahead": "signal at close N; execution no earlier than open N+1"
+  },
+  "evaluation": {
+    "train": [
+      "2024-12-06T00:00:00Z",
+      "2025-12-06T00:00:00Z"
+    ],
+    "validation": [
+      "2025-12-06T00:00:00Z",
+      "2026-06-06T00:00:00Z"
+    ],
+    "test": [
+      "2026-06-06T00:00:00Z",
+      "2026-12-06T00:00:00Z"
+    ],
+    "walk_forward_folds": 6,
+    "required_positive_folds": 5,
+    "test_opened": false
+  },
+  "multiple_testing": {
+    "family_id": "STAGE9-730D-CANDIDATES-2026-12-06",
+    "family_members": [
+      "H1-v1.0.0",
+      "H2-v1.0.0"
+    ],
+    "family_wise_error_rate": "0.05",
+    "method": "Bonferroni",
+    "comparisons": 2,
+    "per_hypothesis_two_sided_alpha": "0.025",
+    "per_hypothesis_confidence_level": "0.975",
+    "bootstrap_percentiles": [
+      "1.25",
+      "98.75"
+    ],
+    "acceptance": "Bonferroni-adjusted lower confidence bound must be strictly greater than zero",
+    "bootstrap_replicates": 10000,
+    "block_length_calendar_days": 7,
+    "seed": 20261206,
+    "notes": "H1 remains counted despite rejection on Validation and unopened Test. This adjustment is applied to H2 final-Test inference only; H1 reports and calculations are not modified. Any additional candidate intended to share this untouched Test family must be included before Test access and the multiplicity plan recalculated prospectively."
+  },
+  "controls": [
+    "NO_TRADE",
+    "Buy & Hold (descriptive; not perpetual-equivalent)",
+    "Random Entry baseline"
+  ],
+  "limitations": [
+    "Current Instrument Metadata and Risk Limit snapshots are not historical records.",
+    "Observed Funding event spacing does not prove historical configured Funding interval.",
+    "Manifest hashes establish internal byte consistency, not cryptographic authenticity of original Bybit responses.",
+    "Spread, impact and taker fee are frozen scenario assumptions, not measured historical order-book execution or account-specific fee evidence."
+  ],
+  "not_authorized": [
+    "backtest execution",
+    "parameter search or optimization",
+    "Validation run",
+    "final Test access",
+    "paper trading",
+    "testnet",
+    "live trading"
+  ]
+}
