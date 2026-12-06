@@ -16,6 +16,8 @@ from src.backtesting.protective_exits import ProtectiveExitConfig
 from src.backtesting.lifecycle_simulation import (
     _dynamic_take_profit_config,
     _funding_in_bucket,
+    ValidatedExecutionMarketSeries,
+    ValidatedFundingSeries,
     run_unified_lifecycle_simulation,
 )
 
