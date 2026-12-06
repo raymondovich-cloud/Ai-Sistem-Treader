@@ -399,6 +399,105 @@
     }
   ],
   "schema_version": 1,
+  "stage_9_0_audit": {
+    "data_quality_status": "PASS",
+    "datasets": {
+      "BTCUSDT_funding_rate_funding.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": null,
+        "first_timestamp_ms": 1764892800000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796486400000,
+        "missing_rows": null,
+        "out_of_range_rows": 0,
+        "rows": 1098
+      },
+      "BTCUSDT_last_price_15m.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": 35136,
+        "first_timestamp_ms": 1764892800000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796514300000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 35136
+      },
+      "BTCUSDT_last_price_1h.csv": {
+        "aggregation_mismatches": 0,
+        "duplicates_in_csv": 0,
+        "expected_rows": 8784,
+        "first_timestamp_ms": 1764892800000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796511600000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 8784
+      },
+      "BTCUSDT_mark_price_15m.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": 35136,
+        "first_timestamp_ms": 1764892800000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796514300000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 35136
+      },
+      "BTCUSDT_mark_price_1h.csv": {
+        "aggregation_mismatches": 0,
+        "duplicates_in_csv": 0,
+        "expected_rows": 8784,
+        "first_timestamp_ms": 1764892800000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796511600000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 8784
+      }
+    },
+    "duration_days": 366,
+    "errors": [],
+    "funding": {
+      "events": 1098,
+      "historical_interval_proven": false,
+      "maximum_interval_hours": "8",
+      "minimum_interval_hours": "8",
+      "observed_interval_hours_distribution": {
+        "8": 1097
+      }
+    },
+    "last_mark_alignment": {
+      "15m": true,
+      "1h": true
+    },
+    "limitations": [
+      "Instrument Metadata and Risk Limit are current retrieval-time snapshots, not historical values.",
+      "Observed funding timestamps do not prove the historical funding interval configured by the exchange.",
+      "SHA-256 agreement proves internal byte consistency, not authenticity of the original Bybit responses."
+    ],
+    "range_utc": {
+      "end": "2026-12-06T00:00:00Z",
+      "end_date_selection": "inclusive UTC calendar date; stored end is exclusive",
+      "semantics": "[start,end)",
+      "start": "2025-12-05T00:00:00Z"
+    },
+    "snapshots": {
+      "instrument-metadata.json": {
+        "historical_values_for_requested_range": false,
+        "raw_pages": 1,
+        "retrieved_at": "2026-12-06T05:06:24.065Z",
+        "rows": 1
+      },
+      "risk-limit.json": {
+        "historical_values_for_requested_range": false,
+        "raw_pages": 1,
+        "retrieved_at": "2026-12-06T05:06:24.421Z",
+        "rows": 35
+      }
+    },
+    "status": "PASS_WITH_LIMITATIONS",
+    "symbol": "BTCUSDT"
+  },
   "status": "INTAKE_OK",
   "warnings": [],
   "zip_integrity": "passed"
