@@ -1217,3 +1217,36 @@ market snapshots consumed by an already inactive order. Validated funding
 series are windowed by binary search without re-copying/revalidating all
 2,190 events for every simulated trade. Random Entry path metrics include
 partial-entry trades and maximum drawdown duration.
+
+
+### Stage 9.3 Random Entry full-run result — INCOMPLETE
+
+The first frozen-reference run was executed by GitHub Actions and committed
+in `research-results/baselines/stage-9.3-control-baselines.v2.json`.
+It used dataset
+`BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`, archive SHA-256
+`8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`,
+70,079 eligible candidate timestamps, 1,000 unique sampled timestamps per
+path, 1,000 paths, and master seed 20261206.
+
+Result: `RANDOM_ENTRY.status=INCOMPLETE`, 0/1,000 paths completed and
+1,000/1,000 paths failed. Each path completed a varying number of trades
+before encountering an ambiguous funding/exit event. The recurring failures
+are:
+- funding settlement and intrabar protective exit share a candle;
+- fill and funding settlement share an exact timestamp.
+
+The lifecycle intentionally fails closed rather than inventing event order.
+The path-level artifact is
+`research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz`,
+SHA-256
+`e3f20cdee00c8bfc773f686bb89529010ed378496f7db20b6ad32411b95dd4d1`.
+The report's aggregate Random Entry distributions are null because no path
+completed. Partial per-path PnL is diagnostic only and must not be interpreted
+as Random Entry expectancy or performance.
+
+Next blocker: approve a deterministic funding-boundary ordering convention
+for funding events aligned to 15m candle opens. Events strictly inside a
+15m candle must remain fail-closed unless finer chronology is supplied.
+Until this convention is approved, do not rerun or publish performance
+conclusions. Stage 9.3 remains open; H1 remains blocked.
