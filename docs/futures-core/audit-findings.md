@@ -1379,8 +1379,10 @@ boundary T, the lifecycle order is:
 4. Process next-candle entry fills and any liquidation checks/settlements at T.
 
 A new position filled after funding at T is excluded from that funding
-cashflow. If the lifecycle slice begins at T, funding is still posted before
-the first supplied Mark Price open and before any fill. Duplicate processing
+cashflow. If a per-trade lifecycle slice begins at T, the caller must supply
+the actual preceding signal candle Mark Price close. The lifecycle records
+that close first, then funding, then the first supplied Mark Price open and
+any fill. Missing preceding-close data fails closed. Duplicate processing
 of a boundary event on the following loop iteration is prevented by event ID.
 Funding timestamps strictly inside a 15m candle remain fail-closed.
 
@@ -1393,8 +1395,10 @@ substitution is permitted.
 Implementation: `src/backtesting/lifecycle_simulation.py` and the ledger's
 same-timestamp funding-before-fill/ liquidation-settlement invariant.
 Regression coverage includes prior-close < funding < next-open < entry fill,
-funding at the first supplied execution open, funding after a same-candle
-protective exit or liquidation, and exact settlement Mark Price propagation.
+funding at the first supplied execution open with an explicit prior-close
+value, fail-closed behavior when that close is missing, funding after a
+same-candle protective exit or liquidation, and exact settlement Mark Price
+propagation.
 
 Implementation commit: `ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`.
 Latest verified Python test commit at documentation review:
