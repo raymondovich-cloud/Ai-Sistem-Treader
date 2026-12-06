@@ -196,6 +196,8 @@ def run_h1_validation_backtest(
             decision_timestamp_ms=signal.decision_timestamp_ms,
             reason_code=signal.reason_code,
         )
+        if decision.stop_distance is not None:
+            raise RuntimeError("frozen H1 v1 must retain its signal-candle-extreme Stop Loss")
         if decision.decision == "NO_TRADE":
             no_trade_reasons[decision.reason_code] = no_trade_reasons.get(decision.reason_code, 0) + 1
             index += 1
