@@ -158,3 +158,18 @@ def test_selected_timestamp_hash_matches_exact_sorted_selection():
     plan = build_random_entry_path_plan(list(range(1000, 11000, 1000)), master_seed=20261206, path_index=0, sample_size=5)
     expected = sha256(b"".join(x.to_bytes(8, "big") for x in plan.candidate_order_ms)).hexdigest()
     assert plan.selected_timestamps_sha256 == expected
+
+
+
+def test_sampling_is_not_systematically_biased_to_late_timestamps():
+    candidates = tuple(range(10_000, 20_000, 1_000))
+    counts = {timestamp: 0 for timestamp in candidates}
+    for path_index in range(1000):
+        plan = build_random_entry_path_plan(
+            candidates,
+            master_seed=20261206,
+            path_index=path_index,
+            sample_size=1,
+        )
+        counts[plan.candidate_order_ms[0]] += 1
+    assert all(70 <= count <= 130 for count in counts.values())
