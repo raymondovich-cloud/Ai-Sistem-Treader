@@ -1,0 +1,504 @@
+{
+  "archive": "research-results/inbox/BTCUSDT_historical_bundle 2.zip",
+  "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+  "archive_size_bytes": 20324470,
+  "entries": [
+    {
+      "csv_data_rows": 70080,
+      "csv_header": [
+        "timestamp",
+        "timestamp_ms",
+        "symbol",
+        "interval",
+        "price_type",
+        "open",
+        "high",
+        "low",
+        "close",
+        "base_volume",
+        "quote_volume",
+        "ohlc_valid",
+        "quality_status"
+      ],
+      "path": "BTCUSDT_last_price_15m.csv",
+      "sha256": "906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5",
+      "size_bytes": 8667713
+    },
+    {
+      "path": "BTCUSDT_last_price_15m-manifest.json",
+      "sha256": "1dd24e13e4a6b9a870f51830a97e4598b1889762350f62eea52977f4a2815b91",
+      "size_bytes": 647
+    },
+    {
+      "csv_data_rows": 17520,
+      "csv_header": [
+        "timestamp",
+        "timestamp_ms",
+        "symbol",
+        "interval",
+        "price_type",
+        "open",
+        "high",
+        "low",
+        "close",
+        "base_volume",
+        "quote_volume",
+        "aggregation_valid",
+        "ohlc_valid",
+        "quality_status"
+      ],
+      "path": "BTCUSDT_last_price_1h.csv",
+      "sha256": "350ef9a8e8fc18f283ed6e39da6312c1821ae94a1265276971b2b9390edcdd98",
+      "size_bytes": 2259847
+    },
+    {
+      "path": "BTCUSDT_last_price_1h-manifest.json",
+      "sha256": "533d7378393c842626a2ebc53a0b1f57a3793f6dfb775f270f77685cc2c8e3c2",
+      "size_bytes": 646
+    },
+    {
+      "csv_data_rows": 70080,
+      "csv_header": [
+        "timestamp",
+        "timestamp_ms",
+        "symbol",
+        "interval",
+        "price_type",
+        "open",
+        "high",
+        "low",
+        "close",
+        "ohlc_valid",
+        "quality_status"
+      ],
+      "path": "BTCUSDT_mark_price_15m.csv",
+      "sha256": "a1018039611f3d4c3cb9b6412956722a898ea9727cd9da797f89cd2a5ab1cc2c",
+      "size_bytes": 7301278
+    },
+    {
+      "path": "BTCUSDT_mark_price_15m-manifest.json",
+      "sha256": "358a098da0012b2c9e6c06c5184666d7153f6f388dec88aada523da2b3e99886",
+      "size_bytes": 658
+    },
+    {
+      "csv_data_rows": 17520,
+      "csv_header": [
+        "timestamp",
+        "timestamp_ms",
+        "symbol",
+        "interval",
+        "price_type",
+        "open",
+        "high",
+        "low",
+        "close",
+        "aggregation_valid",
+        "ohlc_valid",
+        "quality_status"
+      ],
+      "path": "BTCUSDT_mark_price_1h.csv",
+      "sha256": "f47828046f2b83f6a5fcc4af66d2f195ca91638615feaeeded7cae2922f635dd",
+      "size_bytes": 1895241
+    },
+    {
+      "path": "BTCUSDT_mark_price_1h-manifest.json",
+      "sha256": "1779bd66e4ca11251ebf3802370741759745a618955dee81ab33b8747cfd4547",
+      "size_bytes": 657
+    },
+    {
+      "csv_data_rows": 2190,
+      "csv_header": [
+        "timestamp",
+        "timestamp_ms",
+        "symbol",
+        "funding_rate",
+        "rate_valid"
+      ],
+      "path": "BTCUSDT_funding_rate_funding.csv",
+      "sha256": "f8a3945cc6e294560b9298d3ca66b92d519879ae816c17f21e4475f3099d80d9",
+      "size_bytes": 130223
+    },
+    {
+      "path": "BTCUSDT_funding_rate_funding-manifest.json",
+      "sha256": "884f0c5007f2dae96e208e97523d10681f3aa661e8dea44293ac4d84b69e8381",
+      "size_bytes": 15998
+    },
+    {
+      "path": "instrument-metadata.json",
+      "sha256": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "size_bytes": 2473
+    },
+    {
+      "path": "risk-limit.json",
+      "sha256": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "size_bytes": 11487
+    },
+    {
+      "path": "BTCUSDT_historical_bundle_manifest.json",
+      "sha256": "331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74",
+      "size_bytes": 35800
+    }
+  ],
+  "errors": [],
+  "hash_checks": [
+    {
+      "actual": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "expected": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "instrument-metadata.json"
+    },
+    {
+      "actual": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "expected": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "risk-limit.json"
+    },
+    {
+      "actual": "906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5",
+      "expected": "906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_last_price_15m.csv"
+    },
+    {
+      "actual": "1dd24e13e4a6b9a870f51830a97e4598b1889762350f62eea52977f4a2815b91",
+      "expected": "1dd24e13e4a6b9a870f51830a97e4598b1889762350f62eea52977f4a2815b91",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_last_price_15m-manifest.json"
+    },
+    {
+      "actual": "350ef9a8e8fc18f283ed6e39da6312c1821ae94a1265276971b2b9390edcdd98",
+      "expected": "350ef9a8e8fc18f283ed6e39da6312c1821ae94a1265276971b2b9390edcdd98",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_last_price_1h.csv"
+    },
+    {
+      "actual": "533d7378393c842626a2ebc53a0b1f57a3793f6dfb775f270f77685cc2c8e3c2",
+      "expected": "533d7378393c842626a2ebc53a0b1f57a3793f6dfb775f270f77685cc2c8e3c2",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_last_price_1h-manifest.json"
+    },
+    {
+      "actual": "a1018039611f3d4c3cb9b6412956722a898ea9727cd9da797f89cd2a5ab1cc2c",
+      "expected": "a1018039611f3d4c3cb9b6412956722a898ea9727cd9da797f89cd2a5ab1cc2c",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_mark_price_15m.csv"
+    },
+    {
+      "actual": "358a098da0012b2c9e6c06c5184666d7153f6f388dec88aada523da2b3e99886",
+      "expected": "358a098da0012b2c9e6c06c5184666d7153f6f388dec88aada523da2b3e99886",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_mark_price_15m-manifest.json"
+    },
+    {
+      "actual": "f47828046f2b83f6a5fcc4af66d2f195ca91638615feaeeded7cae2922f635dd",
+      "expected": "f47828046f2b83f6a5fcc4af66d2f195ca91638615feaeeded7cae2922f635dd",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_mark_price_1h.csv"
+    },
+    {
+      "actual": "1779bd66e4ca11251ebf3802370741759745a618955dee81ab33b8747cfd4547",
+      "expected": "1779bd66e4ca11251ebf3802370741759745a618955dee81ab33b8747cfd4547",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_mark_price_1h-manifest.json"
+    },
+    {
+      "actual": "f8a3945cc6e294560b9298d3ca66b92d519879ae816c17f21e4475f3099d80d9",
+      "expected": "f8a3945cc6e294560b9298d3ca66b92d519879ae816c17f21e4475f3099d80d9",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_funding_rate_funding.csv"
+    },
+    {
+      "actual": "884f0c5007f2dae96e208e97523d10681f3aa661e8dea44293ac4d84b69e8381",
+      "expected": "884f0c5007f2dae96e208e97523d10681f3aa661e8dea44293ac4d84b69e8381",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "BTCUSDT_funding_rate_funding-manifest.json"
+    },
+    {
+      "actual": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "expected": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "instrument-metadata.json"
+    },
+    {
+      "actual": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "expected": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "manifest": "BTCUSDT_historical_bundle_manifest.json",
+      "status": "passed",
+      "target": "risk-limit.json"
+    }
+  ],
+  "json_documents": [
+    {
+      "path": "BTCUSDT_last_price_15m-manifest.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "csv_sha256",
+        "endpoint",
+        "exchange",
+        "interval",
+        "price_type",
+        "quality",
+        "range_semantics",
+        "requested_end",
+        "requested_start",
+        "retrieved_at",
+        "row_count",
+        "schema_version",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "BTCUSDT_last_price_1h-manifest.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "csv_sha256",
+        "endpoint",
+        "exchange",
+        "interval",
+        "price_type",
+        "quality",
+        "range_semantics",
+        "requested_end",
+        "requested_start",
+        "retrieved_at",
+        "row_count",
+        "schema_version",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "BTCUSDT_mark_price_15m-manifest.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "csv_sha256",
+        "endpoint",
+        "exchange",
+        "interval",
+        "price_type",
+        "quality",
+        "range_semantics",
+        "requested_end",
+        "requested_start",
+        "retrieved_at",
+        "row_count",
+        "schema_version",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "BTCUSDT_mark_price_1h-manifest.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "csv_sha256",
+        "endpoint",
+        "exchange",
+        "interval",
+        "price_type",
+        "quality",
+        "range_semantics",
+        "requested_end",
+        "requested_start",
+        "retrieved_at",
+        "row_count",
+        "schema_version",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "BTCUSDT_funding_rate_funding-manifest.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "csv_sha256",
+        "endpoint",
+        "exchange",
+        "interval",
+        "observed_interval_hours",
+        "price_type",
+        "quality",
+        "range_semantics",
+        "requested_end",
+        "requested_start",
+        "retrieved_at",
+        "row_count",
+        "schema_version",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "instrument-metadata.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "endpoint",
+        "exchange",
+        "historical_values_for_requested_range",
+        "pages",
+        "requested_range_is_not_supported_by_endpoint",
+        "retrieved_at",
+        "schema_version",
+        "snapshot_type",
+        "symbol",
+        "warning"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "risk-limit.json",
+      "top_level_keys": [
+        "api_version",
+        "category",
+        "endpoint",
+        "exchange",
+        "historical_values_for_requested_range",
+        "pages",
+        "requested_range_is_not_supported_by_endpoint",
+        "retrieved_at",
+        "schema_version",
+        "snapshot_type",
+        "symbol",
+        "warning"
+      ],
+      "top_level_type": "dict"
+    },
+    {
+      "path": "BTCUSDT_historical_bundle_manifest.json",
+      "top_level_keys": [
+        "datasets",
+        "files",
+        "last_mark_timestamp_alignment",
+        "range",
+        "retrieved_at",
+        "schema_version",
+        "snapshots",
+        "symbol"
+      ],
+      "top_level_type": "dict"
+    }
+  ],
+  "schema_version": 1,
+  "stage_9_0_audit": {
+    "data_quality_status": "PASS",
+    "datasets": {
+      "BTCUSDT_funding_rate_funding.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": null,
+        "first_timestamp_ms": 1733443200000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796486400000,
+        "missing_rows": null,
+        "out_of_range_rows": 0,
+        "rows": 2190
+      },
+      "BTCUSDT_last_price_15m.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": 70080,
+        "first_timestamp_ms": 1733443200000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796514300000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 70080
+      },
+      "BTCUSDT_last_price_1h.csv": {
+        "aggregation_mismatches": 0,
+        "duplicates_in_csv": 0,
+        "expected_rows": 17520,
+        "first_timestamp_ms": 1733443200000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796511600000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 17520
+      },
+      "BTCUSDT_mark_price_15m.csv": {
+        "duplicates_in_csv": 0,
+        "expected_rows": 70080,
+        "first_timestamp_ms": 1733443200000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796514300000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 70080
+      },
+      "BTCUSDT_mark_price_1h.csv": {
+        "aggregation_mismatches": 0,
+        "duplicates_in_csv": 0,
+        "expected_rows": 17520,
+        "first_timestamp_ms": 1733443200000,
+        "invalid_rows": 0,
+        "last_timestamp_ms": 1796511600000,
+        "missing_rows": 0,
+        "out_of_range_rows": 0,
+        "rows": 17520
+      }
+    },
+    "duration_days": 730,
+    "errors": [],
+    "funding": {
+      "events": 2190,
+      "historical_interval_proven": false,
+      "maximum_interval_hours": "8",
+      "minimum_interval_hours": "8",
+      "observed_interval_hours_distribution": {
+        "8": 2189
+      }
+    },
+    "last_mark_alignment": {
+      "15m": true,
+      "1h": true
+    },
+    "limitations": [
+      "Instrument Metadata and Risk Limit are current retrieval-time snapshots, not historical values.",
+      "Observed funding timestamps do not prove the historical funding interval configured by the exchange.",
+      "SHA-256 agreement proves internal byte consistency, not authenticity of the original Bybit responses."
+    ],
+    "range_utc": {
+      "end": "2026-12-06T00:00:00Z",
+      "end_date_selection": "inclusive UTC calendar date; stored end is exclusive",
+      "semantics": "[start,end)",
+      "start": "2024-12-06T00:00:00Z"
+    },
+    "snapshots": {
+      "instrument-metadata.json": {
+        "historical_values_for_requested_range": false,
+        "raw_pages": 1,
+        "retrieved_at": "2026-12-06T05:24:36.019Z",
+        "rows": 1
+      },
+      "risk-limit.json": {
+        "historical_values_for_requested_range": false,
+        "raw_pages": 1,
+        "retrieved_at": "2026-12-06T05:24:36.463Z",
+        "rows": 35
+      }
+    },
+    "status": "PASS_WITH_LIMITATIONS",
+    "symbol": "BTCUSDT"
+  },
+  "status": "INTAKE_OK",
+  "warnings": [],
+  "zip_integrity": "passed"
+}
