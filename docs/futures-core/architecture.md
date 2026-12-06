@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved and Stage 9.2 dataset freeze complete; Stage 9.3 baselines next; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 baseline specification frozen and implementation in progress; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -164,11 +164,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Next engineering gate: Stage 9.3 — control baselines.** Freeze experiment
-assumptions before evaluating NO_TRADE, buy-and-hold, and random-entry controls
-on comparable eligible timestamps and cost/risk assumptions. H1 strategy
-implementation and performance testing remain blocked until Stage 9.3 is
-complete. No paper trading, testnet, or live execution follows from dataset
+**Current engineering gate: Stage 9.3 — control baselines IN PROGRESS.** The user approved the baseline assumptions, now frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). Implement and verify NO_TRADE, descriptive unleveraged Buy & Hold, and 1,000 reproducible Random Entry paths. H1 strategy implementation and performance testing remain blocked until Stage 9.3 is complete. No paper trading, testnet, or live execution follows from dataset
 freeze alone.
 
 ## 11. Non-negotiable safety rule
@@ -965,3 +961,4 @@ strategy profitability, tick-level event ordering, or a unified production
 runner.
 
 Stage 8.6 implementation is present on PR #3 and passed both Python workflows (541 tests each) on code head `7b70e57afc16c716a67467ee922780408901161e`. It remains unmerged; the merge decision is separate. This PR does not replace legacy `engine.py` and does not add live execution.
+\n\n## Stage 9.3 baseline assumptions (2026-12-06)\n\nThe approved baseline package freezes 10,000 USDT initial capital, 0.5% equity risk per trade, 2x maximum leverage, Isolated / One-Way, 0.055% taker fee on entry and exit, 1 bp spread and 1 bp impact per execution, and a +50% spread/impact stress scenario. Funding uses only explicit events from the frozen reference bundle and Mark Price 15m Open at the exact event timestamp. Random Entry comprises 1,000 reproducible paths with seed 20261206. Full semantics, cost treatment, controls, outputs and limitations are specified in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). These are approved research assumptions, not measured historical spread/impact or account-specific fee data. Stage 9.3 is not complete until implementation, tests, and reproducible control outputs are committed.\n
