@@ -1,0 +1,121 @@
+name: Stage 9.4 H1 Validation
+
+concurrency:
+  group: stage-9-4-h1-validation
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/backtesting/h1_strategy.py"
+      - "src/backtesting/h1_backtest.py"
+      - "src/backtesting/risk_sizing.py"
+      - "tools/research_results/run_h1_validation.py"
+      - ".github/workflows/stage-9-4-h1-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run frozen H1 Validation and six walk-forward folds
+        run: |
+          set -euo pipefail
+          CODE_REVISION="$(git rev-parse HEAD)"
+          echo "Calculation source revision: ${CODE_REVISION}"
+          python -m tools.research_results.run_h1_validation \
+            --archive "research-results/inbox/BTCUSDT_historical_bundle 2.zip" \
+            --output "research-results/validation/stage-9.4-h1-validation-v1.json" \
+            --code-revision "${CODE_REVISION}"
+
+      - name: Verify report integrity and frozen partition boundaries
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path(
+              "research-results/validation/stage-9.4-h1-validation-v1.json"
+          ).read_text(encoding="utf-8"))
+          expected = [
+              1764979200000, 1767657600000, 1770336000000,
+              1772755200000, 1775433600000, 1778025600000,
+              1780704000000,
+          ]
+          folds = report["walk_forward"]["folds"]
+          actual = [folds[0]["evaluation_start_ms"]] + [
+              fold["evaluation_end_ms_exclusive"] for fold in folds
+          ]
+          if report["status"] != "COMPLETED" or len(folds) != 6:
+              raise SystemExit("H1 Validation report is incomplete")
+          if actual != expected:
+              raise SystemExit(f"Walk-forward boundaries mismatch: {actual!r}")
+          if report["final_test_opened"] is not False:
+              raise SystemExit("Final Test must remain unopened")
+          if report["reference_dataset"]["archive_sha256"] != (
+              "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf"
+          ):
+              raise SystemExit("Frozen dataset SHA-256 mismatch")
+          print("Validation report structurally verified.")
+          print("Completed trades:", report["validation"]["completed_trades"])
+          print("Net expectancy:", report["validation"]["net_expectancy_per_completed_trade"])
+          print("Positive walk-forward folds:", report["walk_forward"]["positive_expectancy_folds"], "/ 6")
+          print("Consistency pass:", report["walk_forward"]["consistency_pass"])
+          print("Performance gates are reported, not used to suppress negative results.")
+          PY
+
+      - name: Upload full Validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-9-4-h1-validation-v1
+          path: research-results/validation/stage-9.4-h1-validation-v1.json
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Commit reproducible Validation report
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'research-results/validation/stage-9.4-h1-validation-v1.json';
+            const content = fs.readFileSync(path);
+            let sha;
+            try {
+              const existing = await github.rest.repos.getContent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                path,
+                ref: 'main'
+              });
+              if (!Array.isArray(existing.data)) sha = existing.data.sha;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              message: 'research: record frozen H1 Validation and walk-forward results',
+              content: content.toString('base64'),
+              branch: 'main',
+              ...(sha ? { sha } : {})
+            });
