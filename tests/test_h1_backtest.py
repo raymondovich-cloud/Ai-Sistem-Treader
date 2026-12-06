@@ -133,6 +133,8 @@ def test_h1_validation_runner_executes_only_at_next_candle_open_and_reconciles()
     assert result == repeated
     assert result["status"] == "COMPLETED"
     assert result["completed_trades"] == 1
+    assert result["winning_trades"] + result["losing_trades"] + result["breakeven_trades"] == 1
+    assert result["profit_factor_status"] in {"DEFINED", "NO_LOSING_TRADES"}
     trade = result["trades"][0]
     assert trade["side"] == "LONG"
     assert trade["signal_timestamp_ms"] == VALIDATION_START
