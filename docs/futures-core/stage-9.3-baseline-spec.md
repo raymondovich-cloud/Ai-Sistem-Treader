@@ -176,7 +176,7 @@ signal-candle timestamps from the frozen 730-day 15m dataset, samples 1,000
 unique timestamps without replacement per path, sorts each sample
 chronologically, and processes 1,000 independently seeded paths. Each path
 records its sample hash, decisions, trades, fills, and lifecycle transitions.
-The full 1,000 × 1,000 reference-dataset evaluation is pending GitHub Actions completion;
+The first full 1,000 × 1,000 reference-dataset evaluation completed INCOMPLETE (0/1,000 paths completed; all paths failed closed on funding/fill/exit ambiguity);
 no Random Entry performance result is accepted until its artifacts and hashes are committed. Dynamic 2R-from-average-fill
 and synthetic end-of-data settlement are integrated into the unified lifecycle
 runner. Stage 9.3
