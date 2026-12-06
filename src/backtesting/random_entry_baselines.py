@@ -156,9 +156,8 @@ def _max_drawdown_duration_ms(points: Sequence[tuple[int, Decimal]]) -> int:
             if drawdown_start_ms is not None:
                 maximum_duration = max(maximum_duration, timestamp - drawdown_start_ms)
                 drawdown_start_ms = None
-            if equity > peak_equity:
-                peak_equity = equity
-                peak_timestamp = timestamp
+            peak_equity = equity
+            peak_timestamp = timestamp
         previous_timestamp = timestamp
     if drawdown_start_ms is not None:
         maximum_duration = max(
