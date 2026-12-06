@@ -51,6 +51,12 @@ Testnet и live execution не входят в текущий этап и тре
 - `TRADING_MODE=signals`
 - `ENABLE_LIVE_TRADING=false`
 
+## Загрузка исследовательских ZIP-архивов
+
+После скачивания bundle с сайта загрузи ZIP в [research-results/inbox/](research-results/inbox/README.md) и сделай commit в `main`. GitHub Actions автоматически проверит целостность архива и манифесты, затем сохранит JSON-отчёт в `research-results/reports/`. После этого напиши в ChatGPT: **«Загрузил»**.
+
+Подробный порядок и ограничения: [Research results intake](docs/futures-core/research-results-ingestion.md). Это первичная проверка архива; полный аудит Stage 9.0 выполняется отдельно. Загружай каждый архив под новым именем. GitHub web upload имеет ограничения размера, а ZIP в Git увеличивают историю репозитория.
+
 ## Исторические данные
 
 Загрузчик принимает полуоткрытый UTC-интервал `[start, end)`. Обе границы должны быть выровнены по выбранному таймфрейму.
