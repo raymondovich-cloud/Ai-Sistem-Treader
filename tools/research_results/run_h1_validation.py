@@ -38,7 +38,7 @@ def build_validation_report(
     )
     folds: list[dict[str, Any]] = []
     for index, (start, end) in enumerate(
-        zip(FOLD_BOUNDARIES_MS, FOLD_BOUNDARIES_MS[1:], strict=True),
+        zip(FOLD_BOUNDARIES_MS[:-1], FOLD_BOUNDARIES_MS[1:], strict=True),
         start=1,
     ):
         result = run_h1_validation_backtest(
