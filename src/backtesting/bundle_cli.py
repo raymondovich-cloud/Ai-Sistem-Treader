@@ -158,116 +158,19 @@ def parse_dataset(item: dict) -> list[Bar]:
 
 
 def run_bundle(args: argparse.Namespace) -> dict:
-    parsed_url = urlparse(args.share_url)
-    if (
-        parsed_url.scheme != "https"
-        or parsed_url.hostname != "ai-sistem-treader-share.shkeltinsh-b-r.workers.dev"
-        or not parsed_url.path.startswith("/share/")
-        or len(parsed_url.path.split("/")) != 3
-    ):
-        raise ValueError("share_url must be an HTTPS Cloudflare market-data share URL")
-    response = httpx.get(args.share_url, timeout=60.0, follow_redirects=True)
-    response.raise_for_status()
-    bundle = response.json()
-    if bundle.get("schema_version") != 1:
-        raise ValueError("Unsupported shared bundle schema_version")
-    if bundle.get("source") != "Bybit V5 public linear market API":
-        raise ValueError("Bundle source is not the expected Bybit V5 linear source")
-    datasets = bundle.get("datasets")
-    if not isinstance(datasets, list) or len(datasets) != 6:
-        raise ValueError("Shared bundle must contain exactly six datasets")
-
-    actual = {(item.get("symbol"), item.get("interval")) for item in datasets}
-    if actual != EXPECTED:
-        raise ValueError(f"Dataset matrix mismatch: {sorted(actual)}")
-
-    config = BacktestConfig(
-        initial_equity=args.equity,
-        risk_per_trade=args.risk,
-        max_leverage=args.leverage,
-        fee_rate=args.fee,
-        slippage_rate=args.slippage,
+    """Reject the legacy bundle runner until its market-data contract is complete."""
+    raise RuntimeError(
+        "Legacy six-dataset backtest is disabled: the bundle contains Last-only "
+        "OHLCV and a minute Mark proxy for Funding, not paired Last/Mark OHLC, "
+        "explicit Funding events, and complete instrument/risk metadata."
     )
-    results = {}
-    funding_cache: dict[tuple[str, int, int], tuple[FundingEvent, ...]] = {}
-    for item in sorted(datasets, key=lambda x: (x["symbol"], x["interval"])):
-        key = f"{item['symbol']}_{item['interval']}"
-        bars = parse_dataset(item)
-        interval_ms = {"15m": 900_000, "1h": 3_600_000}[item["interval"]]
-        funding_end_ms = bars[-1].timestamp_ms + interval_ms - 1
-        funding_key = (item["symbol"], bars[0].timestamp_ms, funding_end_ms)
-        if funding_key not in funding_cache:
-            funding_cache[funding_key] = fetch_historical_funding_events(
-                item["symbol"], bars[0].timestamp_ms, funding_end_ms
-            )
-        dataset_config = BacktestConfig(
-            initial_equity=config.initial_equity,
-            risk_per_trade=config.risk_per_trade,
-            max_leverage=config.max_leverage,
-            fee_rate=config.fee_rate,
-            slippage_rate=config.slippage_rate,
-            atr_period=config.atr_period,
-            stop_atr_multiple=config.stop_atr_multiple,
-            reward_risk=config.reward_risk,
-            fast_ema=config.fast_ema,
-            slow_ema=config.slow_ema,
-            funding_events=funding_cache[funding_key],
-        )
-        results[key] = result_to_dict(run_backtest(bars, dataset_config))
-
-    return {
-        "report_version": 1,
-        "created_at": bundle.get("created_at"),
-        "source": bundle.get("source"),
-        "share_days": bundle.get("days"),
-        "strategy": {
-            "name": "EMA crossover baseline",
-            "fast_ema": config.fast_ema,
-            "slow_ema": config.slow_ema,
-            "atr_period": config.atr_period,
-            "stop_atr_multiple": config.stop_atr_multiple,
-            "reward_risk": config.reward_risk,
-        },
-        "assumptions": {
-            "initial_equity_per_dataset": config.initial_equity,
-            "risk_per_trade": config.risk_per_trade,
-            "max_leverage": config.max_leverage,
-            "fee_per_side": config.fee_rate,
-            "slippage_per_side": config.slippage_rate,
-            "funding_source": "Bybit V5 /v5/market/funding/history",
-            "funding_mark_price_source": "Bybit V5 /v5/market/mark-price-kline, one-minute candle open at settlement timestamp",
-            "funding_mark_price_precision_note": "Minute-resolution proxy; not a tick-exact settlement mark-price snapshot.",
-            "execution": "Signal on close, fill next candle open; stop wins if stop and target touch in same candle.",
-        },
-        "results": results,
-    }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Backtest all six datasets in a Bybit share bundle")
-    parser.add_argument("--share-url", required=True)
-    parser.add_argument("--equity", type=float, default=10_000.0)
-    parser.add_argument("--risk", type=float, default=0.005)
-    parser.add_argument("--leverage", type=float, default=3.0)
-    parser.add_argument("--fee", type=float, default=0.00055)
-    parser.add_argument("--slippage", type=float, default=0.0002)
-    parser.add_argument("--output", default="backtest-six-datasets.json")
-    args = parser.parse_args()
-    report = run_bundle(args)
-    Path(args.output).write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    print(json.dumps({
-        key: {
-            "net_return_pct": value["net_return_pct"],
-            "max_drawdown_pct": value["max_drawdown_pct"],
-            "trade_count": value["trade_count"],
-            "win_rate_pct": value["win_rate_pct"],
-            "profit_factor": value["profit_factor"],
-            "expectancy": value["expectancy"],
-        }
-        for key, value in report["results"].items()
-    }, indent=2, ensure_ascii=False, allow_nan=False))
-    print(f"Full report: {args.output}")
-
+    raise SystemExit(
+        "Legacy six-dataset workflow is disabled: its Last-only bundle does not "
+        "satisfy the paired Last/Mark/Funding/instrument/risk data contract."
+    )
 
 if __name__ == "__main__":
     main()
