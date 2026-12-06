@@ -310,10 +310,14 @@ the approved boundary-ordering rule, the frozen-reference run completed
 −93.14%, mean net expectancy −9.797 USDT per completed trade, and mean maximum
 drawdown 93.12%. The full event-level archive is stored as a GitHub Actions
 Artifact, not in Git. Its SHA-256 and exact run metadata are recorded in the
-audit findings. The workflow's artifact upload succeeded, but committing the
-large gzip through the GitHub Contents API failed with HTTP 504. A repeat run
-with the same simulation-code revision is required for byte-for-byte
-reproducibility confirmation.
+audit findings. In the initial run, artifact upload succeeded, but committing
+the large gzip through the GitHub Contents API failed with HTTP 504. The
+workflow has been corrected to retain the detailed archive as a 90-day
+Actions Artifact and commit only the compact JSON summary. Deterministic
+repeat run #38 (47638208735) is executing with the same simulation-code
+revision. A checksum assertion for the expected path-archive SHA-256 has also
+been added to the workflow; final reproducibility acceptance remains pending
+until the repeated output is downloaded and verified.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
