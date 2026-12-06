@@ -31,7 +31,7 @@ These are scope boundaries, not claims that the legacy float-based CLI is equiva
 ### 3.1 Target windows
 
 - Verified research dataset: 730 consecutive UTC days, `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`.
-- This is the frozen candidate data horizon for Stage 9.1 planning; Stage 9.2 must separately freeze the exact dataset artifact and hash as the experiment input.
+- The exact artifact, archive SHA-256, Git blob identity, top-level manifest, payload hashes, and audit evidence are frozen in [the Stage 9.2 reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). This is the only approved reference dataset for the current experiment version.
 - The end boundary must be the latest fully closed 15m candle boundary common to all required series at acquisition time.
 - Use one explicit half-open UTC range `[start, end)` for every candle dataset and funding-event query.
 - Both boundaries must align to the 15m grid; 1h alignment must also be exact.
