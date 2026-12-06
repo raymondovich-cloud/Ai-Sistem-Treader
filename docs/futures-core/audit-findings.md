@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Base reviewed:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d`  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 historical data acquisition and semantic quality audit is complete for 730 days, with documented limitations. The next gate is Stage 9.1 research protocol approval. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 historical data acquisition and semantic quality audit is complete for 730 days, with documented limitations. Stage 9.1 hypothesis specification is in progress; no strategy code is authorized before explicit approval. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -36,7 +36,7 @@
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
 
-The Stage 9.0 data gate is closed on the complete 730-day bundle. The next gate is Stage 9.1: approve a falsifiable hypothesis, deterministic LONG/SHORT/NO_TRADE rules, and numeric acceptance/rejection criteria before implementing strategy logic. The research protocol is [stage-9-research-protocol.md](stage-9-research-protocol.md). The user confirmed the 12-month target with a 24-month extension if all required series were complete; the 730-day extension has now passed.
+The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is now in progress: prepare and approve a falsifiable hypothesis, deterministic LONG/SHORT/NO_TRADE rules, and numeric acceptance/rejection criteria before implementing strategy logic. The governing protocol is [stage-9-research-protocol.md](stage-9-research-protocol.md). The user confirmed the 12-month target with a 24-month extension if all required series were complete; the 730-day extension has now passed.
 
 No strategy code is part of Stage 9.0. Before Stage 9.1 implementation, retain the following data limitations explicitly:
 - Last Price 15m and 1h;
