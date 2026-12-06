@@ -4,7 +4,7 @@
 
 ## Текущий этап
 
-**Stage 9.2 — фиксация эталонного датасета (следующий незакрытый gate).** Stage 9.0 закрыт: 730-дневная база BTCUSDT прошла семантический аудит с результатом `PASS_WITH_LIMITATIONS`. Stage 9.1 также закрыт: пользователь утвердил H1, правила LONG/SHORT/NO_TRADE, стоп за экстремум сигнальной свечи, цель 2R и численные критерии приёмки. Сейчас необходимо закрепить точный ZIP, диапазон UTC, manifest и SHA-256; затем Stage 9.3 — контрольные ориентиры. Подробности — в [протоколе Stage 9](docs/futures-core/stage-9-research-protocol.md) и [спецификации H1](docs/futures-core/stage-9.1-hypothesis-spec.md).
+**Stage 9.2 — COMPLETE: эталонный датасет зафиксирован.** Эталон `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`: Bybit V5 BTCUSDT linear, `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`, ZIP SHA-256 `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`. Зафиксированы ZIP, Git blob SHA, bundle manifest, все пять CSV, пять dataset manifests, два metadata snapshots и аудит-отчёт. [Машиночитаемая запись эталона](research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). **Следующий этап — Stage 9.3: контрольные ориентиры** NO_TRADE, buy-and-hold и random-entry. До закрытия 9.3 реализация H1 и performance backtest запрещены. См. [протокол Stage 9](docs/futures-core/stage-9-research-protocol.md).
 
 **Завершённая базовая модель Stage 8.6:** единый runner `src/backtesting/lifecycle_simulation.py` реализует моделируемый жизненный цикл позиции с частичными входами/выходами, Mark Price risk/liquidation checks, арбитражем SL/TP, liquidation IOC / Bankruptcy Price takeover, явным funding и Decimal ledger replay. Stage 8.6 закрыт и объединён в `main` (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`).
 
@@ -37,8 +37,8 @@ Paper trading возможен только после закрытия Stage 9 
 1. **Stage 8.6 — закрыт.** Единый Decimal lifecycle runner интегрирован в `main`; synthetic и real-history LONG/SHORT сценарии проходят через него. Ограничения модели зафиксированы выше.
 2. **Stage 9.0 — закрыт.** 730-дневная база прошла проверку покрытия, дублей, синхронизации Last/Mark, Decimal-агрегации и SHA-256. Ограничения исторических Funding interval и Risk Limit зафиксированы.
 3. **Stage 9.1 — закрыт.** H1 и численные критерии утверждены пользователем. [Утверждённая спецификация](docs/futures-core/stage-9.1-hypothesis-spec.md).
-4. **Stage 9.2 — следующий.** Зафиксировать точный эталонный датасет: диапазон, ZIP, manifest и SHA-256.
-5. **Stage 9.3.** Рассчитать NO_TRADE, buy-and-hold и random-entry ориентиры с сопоставимыми издержками.
+4. **Stage 9.2 — закрыт.** Эталонный датасет V1 закреплён в [reference record](research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json): точный UTC диапазон, ZIP SHA-256, Git blob SHA, bundle manifest и payload hashes.
+5. **Stage 9.3 — следующий.** Зафиксировать допущения и построить NO_TRADE, buy-and-hold и random-entry ориентиры с сопоставимыми издержками.
 6. **Stage 9.4–9.10.** Реализация и бэктест без lookahead, хронологические выборки, walk-forward, чувствительность к издержкам, статистика и каталог гипотез — строго по протоколу.
 7. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
 
