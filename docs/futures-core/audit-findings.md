@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner is implemented and synthetic-dataset tested; the full 1,000 × 1,000 frozen-dataset evaluation remains pending. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -1182,3 +1182,29 @@ candidate-universe SHA-256 and selected-timestamp SHA-256.
 This closes only the timestamp-selection primitive. The integrated
 1,000-path lifecycle runner has not yet been implemented or executed.
 Stage 9.3 remains open and H1 remains blocked.
+
+
+### Stage 9.3 — Random Entry lifecycle integration
+
+The corrected sample design is implemented in
+`src/backtesting/random_entry.py`: partial Fisher-Yates samples exactly
+1,000 unique timestamps without replacement from the 70,079 eligible signal
+candle opens; each sample is sorted chronologically. Samples are independent
+between paths and may overlap across different paths. SplitMix64-v1 state
+continues from sampling into balanced LONG/SHORT assignment.
+
+`src/backtesting/random_entry_baselines.py` integrates the sampled
+candidates with the unified Decimal lifecycle. It applies the approved
+0.5%-equity stop-distance risk budget, 2x notional cap, Isolated/One-Way
+ledger, 2R from actual average fills, partial fills, explicit historical
+funding, Mark Price liquidation, adverse fees/spread/fixed impact, and
+synthetic terminal close. Candidates skipped due to an open-position/exit
+candle overlap are explicitly recorded. Market orders are capped by the
+frozen instrument `max_market_order_qty`.
+
+The baseline CLI now produces a v2 summary report and a deterministic gzip
+JSON file containing full path-level details. GitHub Actions timeout is
+120 minutes and commits both artifacts after the run. Python tests passed on
+implementation commit `ebb523adf16fac9d680222b6a1ffb23b13755e94`; the
+full 1,000 × 1,000 reference-data run is pending and no performance conclusion
+has been produced. Stage 9.3 remains open; H1 remains blocked.
