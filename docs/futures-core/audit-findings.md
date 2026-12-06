@@ -1761,3 +1761,16 @@ A controlled synthetic one-trade test now compares the legacy float engine with 
 CI on commit 221222fbd8ebef82c6688b71d3b9bd31f971e173: Python tests 693 passed (run 47675054118); Python unit tests 693 passed (run 47675054174). Local pytest was not run because the environment could not resolve GitHub for a clone. H2 Validation and final-Test access remain untouched.
 
 The post-dynamic-stop Stage 9.3 Random Entry semantic regression is still pending: run 47673337441 remained in progress at last inspection and run 47674664972 was cancelled. Do not treat the earlier frozen semantic SHA report as post-change evidence.
+
+
+### Superseding verification — fee parity and Stage 9.3 semantic repeat (2026-12-06)
+
+The controlled one-trade legacy/lifecycle test now runs two accounting vectors: zero taker fee and 0.00055 taker fee per side. Both use zero spread, zero impact, zero Funding, full fills and no liquidation. The test reconciles entry/exit event timestamps and prices, quantity, gross PnL, fees and final balance. The independent Decimal risk-sizing helper matches legacy quantity on the zero-fee vector; the nonzero-fee vector holds the same legacy quantity fixed to isolate fee posting. This remains a synthetic narrow-scope comparison.
+
+CI on commit d62cc29c5e3afffe5a3a35b48ac5fb94b21df378 passed 694 tests in each Python workflow (runs 47675500773 and 47675500745).
+
+The post-dynamic-stop Stage 9.3 Random Entry semantic regression is now **complete and passed**. Workflow run 47673337441 used code revision 87fbb119ca23513d80ceac9169cd46bc0b2a9b77. All 1,000/1,000 paths completed, zero failed, and semantic SHA-256 exactly matched the frozen approved value ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73. The compact report is committed in research-results/baselines/stage-9.3-control-baselines.v2.json; detailed artifact ID 15998617112. This closes the lifecycle-dependency semantic regression gate, not a strategy performance gate.
+
+H1 Validation and six walk-forward folds remain byte-for-byte reproducible after the dynamic-stop lifecycle change (run 47673109858), with the original rejected disposition and financial metrics unchanged. H2 historical Validation and final-Test access remain untouched.
+
+Full engine consolidation is still incomplete: the legacy float engine has no paired Mark risk/liquidation model, no partial-fill lifecycle, and a different funding/cost model. It remains only as a parity-test reference; physical deletion is separately gated.
