@@ -16,6 +16,8 @@
 
 Paper trading возможен только после закрытия Stage 9 и отдельного решения пользователя. Testnet и live execution также требуют отдельных явных решений и допусков; положительный backtest сам по себе не является разрешением на исполнение.
 
+**Engine consolidation update (2026-12-06):** EMA/ATR signal extraction now feeds the shared Decimal strategy contract and unified lifecycle; dynamic ATR stops are anchored to actual average fill and reanchored after partial fills. Stage 9.3 Random Entry semantic repeat passed (1,000/1,000 paths; semantic SHA-256 unchanged). Latest main commit `d4f98871c610ba0e3b6025eade3fafbddd749f7b` passed **694 Python tests** and **694 unit tests**. The legacy float engine and its CLI/workflow are not valid Stage 9 research paths: the CLI has a stale config argument, while the six-dataset workflow lacks paired Mark OHLC and complete Funding/instrument/risk metadata. Full consolidation is still open; do not run the legacy paths or substitute Last for Mark.
+
 ## Основная биржа и инструменты
 
 - Биржа: Bybit.
