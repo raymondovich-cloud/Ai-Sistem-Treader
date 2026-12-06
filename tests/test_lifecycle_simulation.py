@@ -4,6 +4,7 @@ import pytest
 
 from src.backtesting.bybit_market_data import InstrumentMetadata, MarkPriceBar, RiskLimitTier
 from src.backtesting.integrated_simulation import EntryIntent
+from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
 from src.backtesting.intrabar_arbitration import IntrabarArbitrationPolicy
 from src.backtesting.ledger import FundingSettlementEvent, LedgerConfig
 from src.backtesting.liquidation_execution import LiquidationExecutionConfig
@@ -13,6 +14,7 @@ from src.backtesting.partial_fills import (
     PartialFillConfig,
 )
 from src.backtesting.protective_exits import ProtectiveExitConfig
+from src.market_data.models import Candle
 from src.backtesting.lifecycle_simulation import (
     _dynamic_take_profit_config,
     _funding_in_bucket,
@@ -989,3 +991,54 @@ def test_dynamic_stop_distance_rejects_conflicting_static_stop():
             ),
             take_profit_r_multiple=D("2"),
         )
+
+
+def test_decimal_ema_atr_signal_runs_through_shared_contract_and_lifecycle():
+    closes = [
+        D(value) for value in (
+            "50000", "50100", "50200", "50300", "50400",
+            "50300", "50200", "50100", "50000", "49900",
+            "49800", "49900", "50000", "50100", "50200",
+        )
+    ]
+    candles = tuple(Candle(
+        symbol="BTCUSDT", interval="5m", open_time_ms=index * INTERVAL,
+        open=close, high=close + D("100"), low=close - D("100"),
+        close=close, base_volume=D("1"), quote_volume=D("50000"),
+    ) for index, close in enumerate(closes))
+    decisions = generate_ema_atr_decisions(
+        candles, interval_ms=INTERVAL, fast_ema=2, slow_ema=3,
+        atr_period=2, stop_atr_multiple=D("2"),
+    )
+    assert decisions
+    decision = decisions[-1]
+    assert decision.stop_distance is not None
+    intent = decision.to_entry_intent(
+        interval_ms=INTERVAL, quantity=D("0.010")
+    )
+    assert intent.stop_distance == decision.stop_distance
+
+    entry_open_ms = decision.source_candle_open_ms + INTERVAL
+    result = run_unified_lifecycle_simulation(
+        intent=intent,
+        market_bars=(market_bar(
+            timestamp=entry_open_ms,
+            last_open="50000", last_high="52000", last_low="48000",
+            last_close="50000", mark_open="50000", mark_high="52000",
+            mark_low="48000", mark_close="50000",
+        ),),
+        interval_ms=INTERVAL,
+        ledger_config=ledger_config(),
+        partial_fill=partial_config(),
+        protective=ProtectiveExitConfig(allow_empty=True),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"), fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+        take_profit_r_multiple=D("2"),
+    )
+    assert result.status == "closed"
+    assert result.protective_reason == "stop_loss"
+    assert result.protective_fills
+    assert result.final_position_quantity == D("0")
+    assert result.ledger.final.equity == result.ledger.final.balance
