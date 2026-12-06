@@ -25,6 +25,7 @@ class StrategyDecision:
     source_candle_open_ms: int
     decision_timestamp_ms: int
     reason_code: str
+    stop_distance: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.strategy_id, str) or not self.strategy_id.strip():
@@ -41,6 +42,11 @@ class StrategyDecision:
             raise ValueError("decision timestamp must follow the source candle open")
         if not isinstance(self.reason_code, str) or not self.reason_code.strip():
             raise ValueError("reason_code must be a non-empty string")
+        if self.stop_distance is not None:
+            if not isinstance(self.stop_distance, Decimal) or not self.stop_distance.is_finite() or self.stop_distance <= Decimal("0"):
+                raise ValueError("stop_distance must be a positive finite Decimal when provided")
+            if self.decision == "NO_TRADE":
+                raise ValueError("NO_TRADE decisions cannot carry a stop_distance")
 
     def to_entry_intent(
         self,
