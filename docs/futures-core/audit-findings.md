@@ -1802,9 +1802,11 @@ cases cover supported import spellings and non-violating imports.
 
 This remains a static-import guard: it does not prove the absence of dynamic
 `importlib`, `__import__`, or reflective loading. It also does not establish
-financial parity or authorize physical deletion of `engine.py`. The updated
-guard is awaiting CI verification on branch
-`stage-9-4-ast-legacy-import-guard`.
+financial parity or authorize physical deletion of `engine.py`. The updated guard and the accompanying Bitunix CLI syntax repair passed
+697 Python tests and 697 unit tests on PR head
+`cc630d6661b05ea2a19c677f2e138676938ce1db` (runs `47677486438` and
+`47677486444`). The follow-up remains in draft PR #8; local pytest and the
+Bitunix CLI network behavior were not run.
 
 
 ### Source syntax defect found by AST audit (2026-12-06)
