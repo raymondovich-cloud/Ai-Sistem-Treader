@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** proposed protocol; data-horizon decision confirmed, remaining research choices require explicit approval  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis specification in progress and awaiting explicit approval  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.1.0  
 **Prepared:** 2026-12-05
@@ -9,9 +9,7 @@
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9 starts with protocol and data verification. No strategy implementation, parameter search, paper trading, testnet execution, or live execution is authorized by this document alone.
-
-The agreed historical-data target is **12 months**, with extension to **24 months** only if Bybit provides a complete, internally consistent, aligned dataset. A shorter or incomplete period must be reported as a data limitation; it must not be silently treated as the agreed sample.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 now formalizes falsifiable hypotheses, deterministic LONG/SHORT/NO_TRADE rules, and numeric acceptance/rejection criteria. No strategy implementation or parameter search is authorized until the Stage 9.1 specification is explicitly approved. Paper trading, testnet execution, and live execution remain outside Stage 9.
 
 ## 2. Research scope and fixed model boundary
 
@@ -32,8 +30,8 @@ These are scope boundaries, not claims that the legacy float-based CLI is equiva
 
 ### 3.1 Target windows
 
-- Primary target: 365 consecutive UTC days.
-- Extension target: up to 730 consecutive UTC days.
+- Verified research dataset: 730 consecutive UTC days, `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`.
+- This is the frozen candidate data horizon for Stage 9.1 planning; Stage 9.2 must separately freeze the exact dataset artifact and hash as the experiment input.
 - The end boundary must be the latest fully closed 15m candle boundary common to all required series at acquisition time.
 - Use one explicit half-open UTC range `[start, end)` for every candle dataset and funding-event query.
 - Both boundaries must align to the 15m grid; 1h alignment must also be exact.
@@ -56,9 +54,7 @@ Every dataset must preserve endpoint, API version, category, symbol, price type,
 
 ### 3.3 Acquisition feasibility — not yet established
 
-Bybit V5 Get Kline and Get Mark Price Kline document a maximum page size of 1,000 rows and reverse chronological response ordering. Get Funding Rate History documents a maximum of 200 events per response. The repository loader paginates these endpoints and splits capped funding windows, but endpoint page limits do **not** prove that the exchange retains or returns the full requested 12–24 month history.
-
-The official Funding Rate History contract does not state a guaranteed historical-retention period. Therefore 12 months is a target to verify, not a promise. The first data task is an actual acquisition and coverage audit. Do not infer availability from current API documentation or from the already verified 90-day Mark Price-only bundle.
+Bybit V5 Get Kline and Get Mark Price Kline document a maximum page size of 1,000 rows; Get Funding Rate History documents a maximum of 200 events per response. These limits do not guarantee retention, but the supplied 730-day bundle has now passed the repository's structural and semantic quality audit. Hash agreement proves internal byte consistency, not authenticity of the original exchange responses.
 
 Official contracts checked 2026-12-05 (Bybit V5):
 - `GET /v5/market/kline`: https://bybit-exchange.github.io/docs/v5/market/kline
@@ -167,8 +163,8 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 
 ## 10. Stage 9 sub-gates
 
-1. **9.0 Protocol and data audit:** protocol approved; 12-month target acquisition attempted; actual coverage, hashes, alignment, gaps, funding history and metadata snapshots audited. Extend toward 24 months only if the complete aligned set is available.
-2. **9.1 Hypothesis specification:** candidate hypotheses and falsification rules approved before coding.
+1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
+2. **9.1 Hypothesis specification — IN PROGRESS:** define and approve a falsifiable hypothesis, exact LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria before coding.
 3. **9.2 Feature/signal implementation:** deterministic LONG/SHORT/NO_TRADE contract with unit tests and no-lookahead regression tests.
 4. **9.3 Lifecycle evaluation:** use the Decimal unified simulator; verify costs, funding, fills, Mark Price risk and ledger invariants.
 5. **9.4 Walk-forward/out-of-sample review:** frozen experiment plan, untouched final test, robustness and uncertainty analysis, documented acceptance/rejection.
@@ -177,13 +173,11 @@ Stage 9 closes only when the chosen research process and its tests are reproduci
 
 ## 11. Current data evidence and limitations
 
-As of 2026-12-05, the user-supplied Bybit V5 BTCUSDT 365-day historical
-bundle was audited over the half-open UTC range
-`[2025-12-05T20:00:00Z, 2026-12-05T20:00:00Z)`:
+As of 2026-12-06, the user-supplied Bybit V5 BTCUSDT 730-day bundle was audited over `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`:
 
-- Last Price 15m: 35,040 rows; Last Price 1h: 8,760 rows.
-- Mark Price 15m: 35,040 rows; Mark Price 1h: 8,760 rows.
-- Funding Rate: 1,095 events.
+- Last Price 15m: 70,080 rows; Last Price 1h: 17,520 rows.
+- Mark Price 15m: 70,080 rows; Mark Price 1h: 17,520 rows.
+- Funding Rate: 2,190 events.
 - All five CSV SHA-256 values match their per-dataset manifests.
 - The four candle series are strictly ascending, complete on their expected
   grids, and duplicate-free. Last/Mark timestamps align at both intervals.
@@ -197,17 +191,18 @@ bundle was audited over the half-open UTC range
   `audit-findings.md` and the snapshot manifest under
   `docs/futures-core/bybit-snapshots/2026-12-05/`.
 
-The metadata snapshots are point-in-time captures at
-`2026-12-05T20:47:23.959Z` (Instrument Info) and
-`2026-12-05T20:47:44.672Z` (Risk Limit). They do not prove historical
-instrument filters, funding interval, or Risk Limit tier changes over the
-365-day sample. The observed 8-hour Funding spacing is a property of the
-retrieved event series, not proof that the instrument's funding interval was
-unchanged throughout the year.
+The Instrument Metadata and Risk Limit snapshots were retrieved on
+`2026-12-06` and are current snapshots, not historical parameter records.
+They do not prove historical instrument filters, funding interval, or Risk
+Limit tier changes over the two-year sample. The 2,189 observed 8-hour
+Funding intervals describe the supplied event series, not proof of the
+exchange's historical funding-interval configuration.
 
-The 24-month dataset has not been established. Stage 9.0 remains open while
-the 24-month extension is attempted and audited; do not begin strategy
-experiments before the data gate and research protocol approvals are complete.
+The 730-day data-quality gate is closed. Remaining limits are explicit:
+source authenticity is not cryptographically established by manifest hashes;
+historical Funding interval and Risk Limit changes are unknown; current
+metadata must not be projected backward. These limits must be reflected in
+any experiment assumptions and sensitivity analysis.
 
 The previous GitHub-hosted Bybit request returned HTTP 403 from its runner
 environment; a later user-mediated/browser share workflow succeeded for the
