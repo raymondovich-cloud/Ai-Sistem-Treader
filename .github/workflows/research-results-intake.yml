@@ -1,0 +1,92 @@
+name: Research results intake
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research-results/inbox/*.zip"
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: Path to an existing ZIP in research-results/inbox/
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select uploaded archive
+        id: select
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_ARCHIVE: ${{ inputs.archive }}
+          COMMIT_ADDED: ${{ join(github.event.commits.*.added, ' ') }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            archive="$INPUT_ARCHIVE"
+          else
+            archive=""
+            for candidate in research-results/inbox/*.zip; do
+              [ -f "$candidate" ] || continue
+              if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq "$candidate"; then
+                archive="$candidate"
+                break
+              fi
+            done
+          fi
+          case "$archive" in
+            research-results/inbox/*.zip) ;;
+            *) echo "No ZIP archive selected in research-results/inbox/" >&2; exit 1 ;;
+          esac
+          [ -f "$archive" ] || { echo "Archive not found: $archive" >&2; exit 1; }
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "report=research-results/reports/$(basename "${archive%.zip}").report.json" >> "$GITHUB_OUTPUT"
+
+      - name: Inspect archive and create report
+        id: inspect
+        env:
+          ARCHIVE: ${{ steps.select.outputs.archive }}
+          REPORT: ${{ steps.select.outputs.report }}
+        run: |
+          set -euo pipefail
+          python tools/research_results/inspect_bundle.py --archive "$ARCHIVE" --report "$REPORT"
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-intake-report
+          path: ${{ steps.select.outputs.report }}
+          retention-days: 30
+
+      - name: Commit intake report
+        if: always() && steps.select.outputs.report != ''
+        uses: actions/github-script@v7
+        env:
+          REPORT_PATH: ${{ steps.select.outputs.report }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = process.env.REPORT_PATH;
+            if (!fs.existsSync(path)) {
+              core.warning('No report file was produced.');
+              return;
+            }
+            const content = fs.readFileSync(path, 'utf8');
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              message: 'data: add research bundle intake report',
+              content: Buffer.from(content).toString('base64'),
+              branch: context.ref.replace('refs/heads/', '')
+            });
