@@ -392,6 +392,7 @@ def run_random_entry_control(
                     intent=EntryIntent(signal_timestamp, side, quantity),
                     market_bars=validated_market_bars,
                     market_bars_start_index=execution_index,
+                    prior_mark_price_close=paired[signal_index].mark_price.close,
                     interval_ms=_INTERVAL_MS,
                     ledger_config=ledger_config,
                     partial_fill=assumptions.partial_fill_config(),
