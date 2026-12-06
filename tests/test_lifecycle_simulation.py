@@ -467,7 +467,7 @@ def test_flat_funding_event_is_recorded_with_zero_cashflow():
     result = run(
         bars=(market_bar(volume="0"),),
         funding=(FundingSettlementEvent(
-            "flat-funding", 450_000, D("0.001"), D("50000")
+            "flat-funding", 2 * INTERVAL, D("0.001"), D("50000")
         ),),
     )
     assert result.status == "expired"
@@ -478,8 +478,8 @@ def test_flat_funding_event_is_recorded_with_zero_cashflow():
 def test_duplicate_funding_event_ids_fail_closed():
     with pytest.raises(ValueError, match="funding event IDs must be non-empty and unique"):
         run(funding=(
-            FundingSettlementEvent("duplicate", 450_000, D("0.001"), D("50000")),
-            FundingSettlementEvent("duplicate", 500_000, D("0.001"), D("50000")),
+            FundingSettlementEvent("duplicate", 2 * INTERVAL, D("0.001"), D("50000")),
+            FundingSettlementEvent("duplicate", 3 * INTERVAL, D("0.001"), D("50000")),
         ))
 
 
@@ -495,7 +495,7 @@ def test_incomplete_one_minute_refinement_fails_closed():
 
 def test_funding_is_posted_once_into_the_same_lifecycle_ledger():
     result = run(
-        funding=(FundingSettlementEvent("funding-1", 450_000, D("0.001"), D("50000")),),
+        funding=(FundingSettlementEvent("funding-1", 2 * INTERVAL, D("0.001"), D("50000")),),
     )
     assert result.status == "open_at_end"
     assert result.funding_event_ids == ("funding-1",)
