@@ -286,11 +286,26 @@ def test_rejects_duplicate_event_ids_and_out_of_order_timestamps(config):
         ))
 
 
-def test_rejects_fill_and_funding_at_same_timestamp_as_ambiguous(config):
-    with pytest.raises(ValueError, match="ambiguous"):
+def test_funding_at_shared_boundary_precedes_new_entry_fill(config):
+    result = replay_ledger(config, (
+        MarkPriceEvent("mark-entry", 1_000, "50000"),
+        FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"),
+        MarkPriceEvent("mark-boundary", 2_000, "50000"),
+        FundingSettlementEvent("funding", 2_000, "0.001", "50000"),
+        FillEvent("add-entry", 2_000, "BUY", "0.010", "50000", "0.50", "entry"),
+    ))
+    assert result.final.signed_position_quantity == Decimal("0.020")
+    assert result.final.funding_cashflow == Decimal("-0.500000")
+    assert result.final.fees_paid == Decimal("1.00")
+
+
+def test_rejects_fill_before_funding_at_shared_boundary(config):
+    with pytest.raises(ValueError, match="funding settlement must precede"):
         replay_ledger(config, (
-            MarkPriceEvent("mark", 1_000, "50000"),
-            FillEvent("fill", 2_000, "BUY", "0.010", "50000", "0.50"),
+            MarkPriceEvent("mark-entry", 1_000, "50000"),
+            FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"),
+            MarkPriceEvent("mark-boundary", 2_000, "50000"),
+            FillEvent("add-entry", 2_000, "BUY", "0.010", "50000", "0.50", "entry"),
             FundingSettlementEvent("funding", 2_000, "0.001", "50000"),
         ))
 
