@@ -265,3 +265,26 @@ GitHub Actions on the subsequent documentation commit
 Local pytest was not run in this environment. The full CI suite is the current
 verification evidence. No historical strategy evaluation was triggered by
 these commits.
+
+
+## Implementation progress — EMA/ATR extraction and dynamic Stop Loss (2026-12-06)
+
+**Status: signal extraction, sizing primitive and lifecycle support implemented; legacy CLI/workflow migration and full engine consolidation remain open.**
+
+- Added `src/backtesting/ema_atr_strategy.py`: Decimal EMA and Wilder ATR signal generation. It emits normalized `StrategyDecision` records only; it does not size, fill, or account.
+- Added parity tests against a frozen copy of the pre-extraction legacy EMA/ATR calculation. The test compares crossover timestamps/directions and ATR stop distances. Future-candle invariance and timestamp/data-quality checks are also covered.
+- Extended `StrategyDecision` and `EntryIntent` with optional positive finite Decimal `stop_distance`. H1/H2 continue to omit it and retain their existing signal-candle-extreme Stop Loss rules.
+- The unified lifecycle now derives an optional dynamic Stop Loss from the actual ledger average entry fill. LONG levels round down to tickSize; SHORT levels round up. The generated stop uses Last Price triggers and execution continues through the existing Last Price fill / Mark Price liquidation arbitration / Decimal ledger path.
+- Dynamic R-multiple Take Profit can now derive its distance from the tick-rounded dynamic Stop Loss. The stop is recalculated from the actual average fill while entry partial fills are still changing the average.
+- Added `calculate_risk_limited_quantity_for_stop_distance` for pre-trade sizing. It anchors a tick-rounded sizing stop to the adverse estimated entry; the lifecycle independently recalculates the protective stop from actual fills. This remains an estimate, not a guarantee of maximum realized loss.
+- Empty `ProtectiveExitConfig` is permitted only with explicit `allow_empty=True`, for lifecycle-generated levels. Standalone protective-exit simulation still fails closed without an actual configured exit.
+
+Verification on commit `f0241de77d670d5ed2ad35eaf5377e499cf57d41`:
+
+- Python tests: **690 passed** (run `47672821315`).
+- Python unit tests: **690 passed** (run `47672821368`).
+- H1 Validation and six walk-forward folds completed successfully on the prior compatible code revision `aa8bae7b415c6f35a7eb46b222a46998ab6ba501` (run `47672725501`); the frozen report changed only its `code_revision` provenance field. H1 metrics and disposition remained unchanged. This H1 run preceded the final lifecycle dynamic-stop implementation and must be repeated after that implementation is frozen.
+- A prior full-suite run on commit `38a431c557e8e985b0f94daba6399882842dce06` failed one protective-config invariant test because the empty-config opt-in check was missing. The defect was corrected in `f0241de77d670d5ed2ad35eaf5377e499cf57d41`; both subsequent Python CI workflows passed.
+- Local pytest was not run. No H2 historical evaluation or final-Test access occurred.
+
+Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter, compare same signals and data through legacy reference versus unified lifecycle at event level, complete H1 regression after final lifecycle changes, then migrate or disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
