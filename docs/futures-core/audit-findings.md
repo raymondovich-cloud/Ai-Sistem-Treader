@@ -1616,7 +1616,7 @@ The initial H1 v1 run evaluated Validation [2025-12-06T00:00:00Z, 2026-06-06T00:
 
 ### Stage 9.3 shared risk-sizing refactor verification pending
 
-The shared risk_sizing.py module replaced duplicated sizing logic in Random Entry and H1. Unit/integration CI passed, but the full Stage 9.3 deterministic 1,000-path semantic rerun triggered by this refactor is still queued as workflow run #58 (47662817696). Do not claim unchanged Random Entry outputs until that run passes its frozen semantic checksum gate.
+The shared risk_sizing.py module replaced duplicated sizing logic in Random Entry and H1. Full Stage 9.3 workflow run #52 (47662251792) completed all controls and passed the deterministic semantic checksum gate: archive SHA, config SHA and semantic path SHA all match the frozen reference; 1,000/1,000 paths completed, zero failures. The Random Entry sizing/lifecycle/ledger/fill/data/assumption files are byte-identical between run revision 1b08cc9 and current main. A redundant latest-source run #60 is queued, but current Stage 9.3 calculation dependencies are already verified.
 
 
 
@@ -1646,4 +1646,4 @@ The corrected report research-results/validation/stage-9.4-h1-validation-v2.json
 - Workflow run #8 (47663720585) repeated full Validation and all six folds byte-for-byte; artifact ID 15994080297 expires 2027-03-06.
 - Python CI after the boundary regression passed on the updated H1 code; see the latest main workflow runs.
 
-**Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 Random Entry semantic rerun after shared risk-sizing extraction remains pending; do not claim Stage 9.3 output invariance until that gate passes.
+**Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 shared risk-sizing extraction has passed its full semantic rerun (run #52); the exact calculation dependencies are unchanged since that revision. A redundant run #60 remains queued.
