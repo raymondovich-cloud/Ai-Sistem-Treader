@@ -110,18 +110,36 @@ def next_candidate_after(
     *,
     cursor: int,
     strictly_after_ms: int,
+    previous_candidate_ms: int | None = None,
 ) -> tuple[int, int] | None:
-    """Return the next permuted time after the prior exit candle; skip stale times."""
+    """Return a candidate later than both prior processing and prior exit.
+
+    Fisher-Yates order is intentionally not chronological. A rejected candidate
+    still advances the chronological floor, so a later permutation element
+    cannot move the path backward in market time.
+    """
     if isinstance(cursor, bool) or not isinstance(cursor, int):
         raise ValueError("cursor must be an integer")
     if not 0 <= cursor <= len(plan.candidate_order_ms):
         raise ValueError("cursor is outside the candidate permutation")
     if isinstance(strictly_after_ms, bool) or not isinstance(strictly_after_ms, int):
         raise ValueError("strictly_after_ms must be an integer")
+    if strictly_after_ms < 0:
+        raise ValueError("strictly_after_ms must be non-negative")
+    if previous_candidate_ms is not None and (
+        isinstance(previous_candidate_ms, bool)
+        or not isinstance(previous_candidate_ms, int)
+        or previous_candidate_ms < 0
+    ):
+        raise ValueError("previous_candidate_ms must be a non-negative integer")
+    chronological_floor = max(
+        strictly_after_ms,
+        previous_candidate_ms if previous_candidate_ms is not None else -1,
+    )
     while cursor < len(plan.candidate_order_ms):
         timestamp = plan.candidate_order_ms[cursor]
         cursor += 1
-        if timestamp > strictly_after_ms:
+        if timestamp > chronological_floor:
             return timestamp, cursor
     return None
 

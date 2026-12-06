@@ -1102,3 +1102,15 @@ structural and integrity checks, but the next data gate is the 24-month
 extension. Historical changes to funding interval and Risk Limit tiers remain
 unproven; current metadata snapshots must not be projected backward.
 \n\n## Stage 9.3 — approved baseline specification (2026-12-06)\n\nThe user approved the experiment package: 10,000 USDT initial capital; 0.5% equity risk budget per trade; 2x maximum leverage; Isolated / One-Way; 0.055% taker fee per entry/exit; 1 bp spread and 1 bp impact per execution; +50% spread/impact stress; explicit historical funding events with Mark Price 15m Open at the exact event timestamp; 1,000 Random Entry paths with seed 20261206. These assumptions and the full control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). The fee is not account-specific; spread/impact are scenario assumptions, not measured order-book history. Historical funding interval and Risk Limit changes remain unverified. Stage 9.3 remains OPEN pending implementation, tests, and committed reproducible outputs. No H1 strategy implementation or performance backtest is permitted yet.\n
+
+### Stage 9.3 Random Entry chronology guard
+
+A review of the frozen SplitMix64/Fisher-Yates scheduler identified a
+chronology requirement at the runner boundary: the shuffled permutation is
+not itself market-time ordered. Every examined candidate, including one
+rejected by stop geometry or risk validation, must advance the chronological
+floor. The next candidate must be strictly later than both the previous
+processed candidate and the previous trade's exit-candle open. The scheduler
+helper now accepts both bounds and has a regression test for backward-time
+selection. The integrated 1,000-path runner remains pending; this correction
+does not close Random Entry or Stage 9.3.

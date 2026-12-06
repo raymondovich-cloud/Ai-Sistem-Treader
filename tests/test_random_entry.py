@@ -90,3 +90,29 @@ def test_invalid_seeds_and_cursors_fail_closed():
     plan = build_random_entry_path_plan([1000], master_seed=20261206, path_index=0)
     with pytest.raises(ValueError):
         next_candidate_after(plan, cursor=2, strictly_after_ms=0)
+
+
+
+def test_candidate_order_never_moves_backwards_after_rejected_candidate():
+    plan = build_random_entry_path_plan(
+        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
+    )
+    first = next_candidate_after(plan, cursor=0, strictly_after_ms=0)
+    assert first == (1000, 1)
+    second = next_candidate_after(
+        plan, cursor=first[1], strictly_after_ms=0,
+        previous_candidate_ms=first[0],
+    )
+    assert second == (3000, 2)
+    third = next_candidate_after(
+        plan, cursor=second[1], strictly_after_ms=0,
+        previous_candidate_ms=second[0],
+    )
+    assert third == (5000, 3)
+    # The next permutation element is 2000; it must be skipped because
+    # candidate 5000 was already processed, even if the previous trade exited earlier.
+    fourth = next_candidate_after(
+        plan, cursor=third[1], strictly_after_ms=1500,
+        previous_candidate_ms=third[0],
+    )
+    assert fourth is None
