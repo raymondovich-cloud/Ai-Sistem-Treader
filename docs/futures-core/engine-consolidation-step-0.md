@@ -357,3 +357,20 @@ Historical status at the time of this note: the one-trade parity test initially 
 - Post-dynamic-stop Stage 9.3 semantic regression passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six walk-forward folds remain unchanged and rejected. H2 historical Validation and final-Test access remain untouched.
 
 This closes functional runtime consolidation within the approved scope. It does not claim full historical parity between the legacy float engine and the Decimal lifecycle. Physical deletion of the legacy module remains a separate user-approval boundary.
+
+
+## AST import-boundary regression hardening (2026-12-06)
+
+The existing runtime import-boundary test was strengthened from a regular
+expression scan to Python AST inspection. It now scans all Python modules
+under `src/` and `tools/` (excluding only `src/backtesting/engine.py`) and
+detects absolute imports, package-level imports of the `engine` submodule,
+and resolvable relative imports. Detector fixtures cover these forms and
+confirm that imports of the Decimal lifecycle are allowed.
+
+The guard only covers static Python import statements; dynamic loading through
+`importlib`, `__import__`, or reflection is not established by this check.
+This is a narrower, stronger architecture regression check—not proof of
+financial parity and not authorization to delete the legacy reference module.
+CI verification is pending on branch
+`stage-9-4-ast-legacy-import-guard`.
