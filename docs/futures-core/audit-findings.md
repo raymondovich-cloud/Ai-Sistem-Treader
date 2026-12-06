@@ -1805,3 +1805,17 @@ This remains a static-import guard: it does not prove the absence of dynamic
 financial parity or authorize physical deletion of `engine.py`. The updated
 guard is awaiting CI verification on branch
 `stage-9-4-ast-legacy-import-guard`.
+
+
+### Source syntax defect found by AST audit (2026-12-06)
+
+The expanded AST scan exposed malformed literal escaped-newline sequences in
+`src/market_data/bitunix_history_cli.py`, which made that CLI module invalid
+Python syntax. The statement boundaries were restored as actual newlines;
+the existing download, quality-split and reporting logic was not otherwise
+changed. The guard now reports the offending source path when AST parsing
+fails, rather than presenting a syntax error as an import-boundary violation.
+
+The CLI's network behavior was not exercised as part of this source repair.
+Offline CI verification is pending on
+`stage-9-4-ast-legacy-import-guard`.
