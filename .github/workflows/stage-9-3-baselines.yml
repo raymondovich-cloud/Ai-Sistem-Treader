@@ -47,7 +47,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Validate frozen archive and calculate non-perpetual controls
+      - name: Validate frozen archive and calculate all Stage 9.3 controls
         env:
           ARCHIVE: ${{ inputs.archive || 'research-results/inbox/BTCUSDT_historical_bundle 2.zip' }}
         run: |
