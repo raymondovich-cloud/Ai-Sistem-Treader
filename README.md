@@ -10,7 +10,7 @@
 
 **Ограничения:** Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. Mark Price используется для маржи и ликвидации, Last Price — для моделируемых исполнений. 1m refinement уточняет порядок событий только до минутных OHLC; tick-level chronology не восстанавливается. Нет Cross Margin, Hedge Mode, private account reconciliation и live order execution. Legacy float-based `engine.py` не заменён. Stage 8.6 не подтверждает прибыльность стратегии.
 
-**Текущий этап — Stage 9.0: аудит 366-дневной исторической базы пройден по качеству данных с документированными ограничениями.** Все пять наборов полны и согласованы; 24-месячное расширение ещё не получено. Текущие Instrument Metadata и Risk Limit snapshots не доказывают исторические изменения параметров, а наблюдаемая периодичность Funding не доказывает историческое расписание. Подробный результат: [Stage 9.0 audit](docs/futures-core/audit-findings.md#stage-90--366-day-bundle-audit-2026-12-06). Протокол исследования: [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+**Stage 9.0 завершён: 730-дневная историческая база прошла семантический аудит качества данных с документированными ограничениями.** Все пять наборов полны и согласованы; 70 080 свечей Last/Mark 15m, 17 520 свечей Last/Mark 1h и 2 190 Funding-событий. Исторические изменения Funding interval и Risk Limit по текущим снимкам не доказаны. Подробный результат и SHA-256: [Stage 9.0 audit](docs/futures-core/audit-findings.md#stage-90--730-day-bundle-audit-2026-12-06). Следующий этап — Stage 9.1: утвердить проверяемую гипотезу и критерии до реализации стратегий.
 
 Paper trading, testnet и live execution не начинаются автоматически после Stage 8.6 или только на основании положительного backtest.
 
@@ -33,8 +33,8 @@ Paper trading, testnet и live execution не начинаются автома�
 ## Актуальная последовательность разработки
 
 1. **Stage 8.6 — закрыт.** Единый Decimal lifecycle runner интегрирован в `main`; synthetic и real-history LONG/SHORT сценарии проходят через него. Ограничения модели зафиксированы выше.
-2. **Stage 9.0 — 366-дневная база прошла аудит качества.** Следующий шаг — расширение до 24 месяцев и повторная проверка полного набора; текущие snapshots и наблюдаемая периодичность funding не доказывают исторические параметры.
-3. **Stage 9.1–9.4 — исследование.** Утвердить фальсифицируемые гипотезы, реализовать детерминированные LONG/SHORT/NO_TRADE сигналы, провести lifecycle evaluation и walk-forward/out-of-sample проверку. Порядок и критерии — в [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+2. **Stage 9.0 — закрыт.** 730-дневная база прошла проверку покрытия, дублей, синхронизации Last/Mark, Decimal-агрегации и SHA-256. Ограничения исторических Funding interval и Risk Limit зафиксированы.
+3. **Stage 9.1 — следующий.** До написания стратегий утвердить фальсифицируемую гипотезу, правила LONG/SHORT/NO_TRADE и численные критерии успеха/отказа. Затем — эталонный датасет, ориентиры, backtest без lookahead, хронологическая проверка и walk-forward. [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
 4. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
 
 Testnet и live execution не входят в текущий этап и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности.
