@@ -12,6 +12,8 @@ from src.backtesting.bybit_market_data import (
 from src.backtesting import h1_backtest
 from src.backtesting.h1_backtest import run_h1_validation_backtest
 from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
+from src.backtesting.ledger import FundingSettlementEvent
+from src.backtesting import h1_backtest
 from src.backtesting.research_dataset import FrozenResearchDataset
 from src.market_data.models import Candle
 
@@ -215,3 +217,31 @@ def test_validation_runner_does_not_pass_post_boundary_candles_to_feature_builde
     assert extended_result == baseline_result
     assert observed["last_15m_open"] < VALIDATION_START + INTERVAL_15M
     assert observed["last_1h_open"] < VALIDATION_START + INTERVAL_15M
+
+
+
+def test_validation_excludes_funding_event_at_exclusive_end(monkeypatch):
+    dataset = _dataset()
+    evaluation_end = VALIDATION_START + INTERVAL_15M
+    boundary_event = FundingSettlementEvent(
+        event_id="funding-at-exclusive-validation-end",
+        timestamp_ms=evaluation_end,
+        funding_rate=D("0.001"),
+        mark_price=D("355"),
+    )
+    dataset = replace(dataset, funding_events=(boundary_event,))
+    observed = []
+    original = h1_backtest.ValidatedFundingSeries
+
+    def capture(events):
+        rows = tuple(events)
+        observed.append(tuple(event.timestamp_ms for event in rows))
+        return original(rows)
+
+    monkeypatch.setattr(h1_backtest, "ValidatedFundingSeries", capture)
+    run_h1_validation_backtest(
+        dataset, code_revision="test-revision",
+        evaluation_start_ms=VALIDATION_START,
+        evaluation_end_ms=evaluation_end,
+    )
+    assert observed == [()]
