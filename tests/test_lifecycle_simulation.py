@@ -82,10 +82,13 @@ def market_bar(
 def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
         partial=None, leverage="10", funding=(), liquidation=None, policy=None,
         one_minute=None, take_profit_r_multiple=None, close_at_end=False,
-        prior_mark_price_close=None):
+        prior_mark_price_close=None, stop_distance=None):
     rows = bars or (market_bar(),)
     return run_unified_lifecycle_simulation(
-        intent=EntryIntent(0, side, D(quantity)),
+        intent=EntryIntent(
+            0, side, D(quantity),
+            D(stop_distance) if stop_distance is not None else None,
+        ),
         market_bars=rows,
         interval_ms=INTERVAL,
         ledger_config=ledger_config(leverage),
@@ -936,3 +939,53 @@ def test_prevalidated_series_are_immutable_after_validation():
         market.interval_ms = 1
     with pytest.raises(AttributeError):
         funding._timestamps = ()
+
+
+@pytest.mark.parametrize(
+    ("side", "stop_distance", "last_high", "last_low", "expected_stop"),
+    [
+        ("LONG", "1000.05", "50500", "48999.9", D("48999.9")),
+        ("SHORT", "1000.05", "51000.1", "49500", D("51000.1")),
+    ],
+)
+def test_dynamic_atr_stop_uses_actual_entry_and_rounds_outward(
+    side, stop_distance, last_high, last_low, expected_stop
+):
+    result = run(
+        side=side,
+        stop_distance=stop_distance,
+        protective=ProtectiveExitConfig(),
+        take_profit_r_multiple=D("2"),
+        bars=(market_bar(
+            last_high=last_high, last_low=last_low,
+            mark_high=last_high, mark_low=last_low,
+        ),),
+    )
+    assert result.status == "closed"
+    assert result.protective_reason == "stop_loss"
+    assert result.protective_fills[0].reference_open == expected_stop
+    assert result.final_position_quantity == D("0")
+
+
+def test_dynamic_atr_stop_distance_is_carried_by_strategy_contract_to_intent():
+    from src.backtesting.strategy_contract import StrategyDecision
+
+    decision = StrategyDecision(
+        strategy_id="LEGACY_EMA_ATR", strategy_version="1.0.0",
+        decision="LONG", source_candle_open_ms=0,
+        decision_timestamp_ms=INTERVAL, reason_code="ema_bullish_cross",
+        stop_distance=D("123.45"),
+    )
+    intent = decision.to_entry_intent(interval_ms=INTERVAL, quantity=D("0.010"))
+    assert intent.stop_distance == D("123.45")
+
+
+def test_dynamic_stop_distance_rejects_conflicting_static_stop():
+    with pytest.raises(ValueError, match="dynamic and static Stop Loss"):
+        run(
+            stop_distance="1000",
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("49000"), stop_loss_source="last_price"
+            ),
+            take_profit_r_multiple=D("2"),
+        )
