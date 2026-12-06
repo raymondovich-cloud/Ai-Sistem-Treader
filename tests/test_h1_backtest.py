@@ -133,7 +133,7 @@ def test_h1_validation_runner_executes_only_at_next_candle_open_and_reconciles()
     assert D(result["final_equity"]) == D("10000") + D(trade["net_pnl"])
     assert result["daily_attribution_is_bootstrap_input"] is False
     assert len(result["daily_trade_closure_attribution"]) == 1
-    assert result["daily_trade_exit_series"][0]["completed_trades"] == 1
+    assert result["daily_trade_closure_attribution"][0]["completed_trades"] == 1
 
 
 def test_h1_validation_runner_refuses_to_open_final_test():
