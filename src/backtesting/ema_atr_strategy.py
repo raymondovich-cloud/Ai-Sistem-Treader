@@ -12,6 +12,7 @@ from src.backtesting.strategy_contract import StrategyDecision
 from src.market_data.models import Candle
 
 _ZERO = Decimal("0")
+_ONE = Decimal("1")
 _TWO = Decimal("2")
 
 
@@ -53,8 +54,6 @@ def _atr(candles: Sequence[Candle], period: int) -> tuple[Decimal | None, ...]:
     return tuple(result)
 
 
-_ONE = Decimal("1")
-
 
 def generate_ema_atr_decisions(
     candles: Sequence[Candle],
@@ -80,13 +79,17 @@ def generate_ema_atr_decisions(
 
     symbol = candles[0].symbol
     previous_timestamp: int | None = None
+    expected_interval = candles[0].interval
     for candle in candles:
         if candle.symbol != symbol:
             raise ValueError("EMA/ATR strategy accepts exactly one symbol")
-        if candle.interval == "":
+        if not isinstance(candle.interval, str) or not candle.interval:
             raise ValueError("candle interval must be present")
-        if isinstance(candle.open_time_ms, bool) or not isinstance(candle.open_time_ms, int):
-            raise ValueError("candle timestamp must be an integer")
+        if candle.interval != expected_interval:
+            raise ValueError("all candles must use the same interval")
+        if (isinstance(candle.open_time_ms, bool) or not isinstance(candle.open_time_ms, int)
+                or candle.open_time_ms < 0 or candle.open_time_ms % interval_ms):
+            raise ValueError("candle timestamp must be a non-negative aligned integer")
         if previous_timestamp is not None and candle.open_time_ms - previous_timestamp != interval_ms:
             raise ValueError("candles must form a continuous, evenly spaced time series")
         values = (
