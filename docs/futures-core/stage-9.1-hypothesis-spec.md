@@ -1,9 +1,9 @@
 # Stage 9.1 — Hypothesis specification (draft)
 
-**Status:** draft; awaiting explicit user approval  
+**Status:** APPROVED by user on 2026-12-06; research hypothesis only  
 **Stage:** 9.1 — hypothesis and falsification contract  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research only  
-**No strategy implementation is authorized by this draft.**
+**Approval freezes the research hypothesis and numeric acceptance gates. It does not establish profitability or authorize skipping the remaining Stage 9 gates.**
 
 ## 1. Frozen research boundary
 
@@ -84,9 +84,9 @@ Reject H1 if any of the following occurs on the frozen evaluation protocol:
 
 A failed candidate is recorded as rejected; thresholds must not be weakened after observing test results.
 
-## 4. Proposed numeric acceptance gates — NOT APPROVED
+## 4. Approved numeric acceptance gates
 
-The following values are a proposal for user review, not current project policy:
+The user approved the following pre-registered acceptance thresholds on 2026-12-06. They must not be weakened after results are observed:
 
 | Metric | Proposed pass condition |
 |---|---:|
@@ -109,13 +109,14 @@ The resampling block length, split boundaries, number of folds, initial capital,
 - H1 is one primary hypothesis. Any alternative strategy or parameter variant must be registered before testing and counted in the multiple-testing record.
 - No parameter optimization is proposed for H1. EMA lengths, signal conditions, stop, and target are frozen in this draft; changes create a new hypothesis version.
 
-## 6. Approval required before implementation
+## 6. Approval record and remaining gates
 
-The user must approve or revise:
+The user explicitly approved on 2026-12-06:
 
-1. H1 directional context and 15m EMA20 pullback-recapture rules.
+1. H1 directional context and 15m EMA20 pullback-recapture LONG/SHORT rules.
 2. Signal-candle extreme stop and fixed 2R target.
 3. The numeric acceptance gates in Section 4.
-4. The remaining experiment assumptions listed in Section 4 before the first performance run.
 
-Until approval is recorded, Stage 9.1 remains in progress and no strategy code, parameter sweep, or performance claim may be produced.
+Stage 9.1 is therefore **COMPLETE**. The approval does not authorize parameter optimization or a performance run yet. Before Stage 9.4, the experiment plan must freeze the chronological train/validation/test boundaries, fold schedule, bootstrap block length, initial capital, per-trade risk budget, leverage/notional cap, fee schedule, base and stressed spread/impact assumptions, funding settlement-price convention, and exact execution/risk assumptions. Missing historical Risk Limit and funding-interval history must remain explicit limitations.
+
+Next: Stage 9.2 freezes the exact dataset range, archive, manifest, and SHA-256 as the experiment input. Stage 9.3 establishes NO_TRADE, buy-and-hold, and random-entry baselines. Only then proceed to Stage 9.4 implementation and backtesting. No paper trading, testnet, or live execution is authorized.
