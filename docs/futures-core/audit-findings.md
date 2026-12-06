@@ -1458,3 +1458,16 @@ establish an H1 result. No parameters or acceptance thresholds were changed.
 Stage 9.3 remains OPEN pending a deterministic repeat with the same
 simulation-code revision and a final artifact/report integrity audit; H1 and
 Stage 9.4 remain blocked.
+
+
+## Stage 9.3 — incremental ledger performance correction (2026-12-06)
+
+Run #39 (47638690904) was cancelled. Inspection of run #38 confirmed that its job ended at the configured 120-minute timeout while calculating the controls; this was a runtime limit, not a market-data or strategy result.
+
+The bottleneck was repeated full-history ledger replay and repeated full snapshot-invariant scans inside the lifecycle candle loop. The correction introduces LedgerReplaySession, which applies each new event once, retains the current Decimal state and latest snapshot, and checks only newly created snapshots on refresh. The lifecycle creates its final immutable LedgerResult once at completion. The original batch replay_ledger() remains unchanged and is used as an independent oracle in exact result-comparison tests. Duplicate IDs, timestamp monotonicity, funding-first boundary order, liquidation-IOC ordering and settlement rules remain enforced.
+
+Implementation commits: 10bbc5b5427efc38242f8e9bb703acd9c942d659 (initial integration) and ab62f760147268165ca4a290ee67f2c435fd83be (corrected event-field mapping after the first CI run exposed a syntax error).
+
+Corrected implementation verification: Python unit tests 630 passed in 5.50s; Python tests 630 passed in 4.86s. Run #40 failed immediately on the initial commit's syntax error; it did not produce a control result. The corrected commit passed both test workflows. No local pytest run was possible because this environment could not resolve github.com for a local clone.
+
+The workflow now fingerprints the complete backtesting/research source directories rather than a short list that omitted ledger.py and other financial-model dependencies. The deterministic output guard compares the frozen archive, configuration and compressed path-output SHA-256 values; the exact current code revision remains recorded in the report. The next 1,000-path repeat is required before Stage 9.3 can close. No speedup percentage is claimed until its end-to-end runtime is measured.

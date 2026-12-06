@@ -1,8 +1,9 @@
 """Unified Decimal lifecycle simulation for BTCUSDT linear perpetuals.
 
-The runner composes existing entry, protective-exit, liquidation and ledger
-primitives under one candle loop. It is an offline OHLC model, not an exchange
-matching-engine replica.
+The runner composes existing entry, protective-exit and liquidation
+primitives under one candle loop. Its ledger is updated incrementally per
+event; the batch replay remains an independent verification oracle. It is an
+offline OHLC model, not an exchange matching-engine replica.
 """
 from __future__ import annotations
 
@@ -26,7 +27,6 @@ from src.backtesting.ledger import (
     LiquidationSettlementEvent,
     MarkPriceEvent,
     fill_event_from_partial_fill,
-    replay_ledger,
     LedgerReplaySession,
     LedgerSnapshot,
 )

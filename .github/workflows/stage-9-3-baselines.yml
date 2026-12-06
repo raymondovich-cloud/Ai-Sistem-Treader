@@ -8,13 +8,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "tools/research_results/run_stage_9_3_baselines.py"
-      - "src/backtesting/research_baselines.py"
-      - "src/backtesting/random_entry.py"
-      - "src/backtesting/random_entry_baselines.py"
-      - "src/backtesting/research_dataset.py"
-      - "src/backtesting/lifecycle_simulation.py"
-      - "src/backtesting/stage_9_3_execution.py"
+      - "tools/research_results/**"
+      - "src/backtesting/**"
+      - "src/market_data/models.py"
       - "research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json"
       - ".github/workflows/stage-9-3-baselines.yml"
   workflow_dispatch:
@@ -52,13 +48,9 @@ jobs:
         run: |
           set -euo pipefail
           CODE_REVISION="$(git log -1 --format=%H -- \
-            tools/research_results/run_stage_9_3_baselines.py \
-            src/backtesting/research_baselines.py \
-            src/backtesting/random_entry.py \
-            src/backtesting/random_entry_baselines.py \
-            src/backtesting/research_dataset.py \
-            src/backtesting/lifecycle_simulation.py \
-            src/backtesting/stage_9_3_execution.py)"
+            src/backtesting \
+            src/market_data/models.py \
+            tools/research_results)"
           test -n "$CODE_REVISION"
           echo "Simulation code revision: $CODE_REVISION"
           python -m tools.research_results.run_stage_9_3_baselines \
@@ -77,17 +69,17 @@ jobs:
           ).read_text(encoding="utf-8"))
           random_entry = report["baselines"]["RANDOM_ENTRY"]
           expected = {
-              "code_revision": "9a97ecf5b6bbeb34f605efa6c7de75f8be515734",
               "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
               "config_sha256": "6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7",
               "path_archive_sha256": "ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3",
           }
           actual = {
-              "code_revision": report["code_revision"],
               "archive_sha256": report["archive_sha256"],
               "config_sha256": random_entry["config_sha256"],
               "path_archive_sha256": random_entry["path_details_artifact"]["sha256"],
           }
+          if not report.get("code_revision"):
+              raise SystemExit("simulation code revision is missing from the report")
           if report["status"] != "COMPLETED" or random_entry["status"] != "COMPLETED":
               raise SystemExit("baseline report is not COMPLETED")
           if actual != expected:
@@ -99,7 +91,8 @@ jobs:
               for path in paths
           ):
               raise SystemExit("Random Entry path summary acceptance check failed")
-          print("Deterministic repeat verified:", actual)
+          print("Deterministic output repeat verified:", actual)
+          print("Simulation code revision:", report["code_revision"])
           PY
 
       - name: Upload baseline report

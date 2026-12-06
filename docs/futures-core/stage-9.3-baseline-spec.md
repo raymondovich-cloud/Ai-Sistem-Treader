@@ -366,3 +366,14 @@ Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, test
 
 This result is descriptive control evidence only. It is not H1 performance,
 does not justify parameter tuning, and does not close Stage 9.3 by itself.
+
+
+## 8. Incremental ledger execution and repeat-run provenance (2026-12-06)
+
+The original lifecycle implementation called batch replay_ledger() on the full accumulated event list at each refresh and rescanned all historical snapshots for invariants. This caused repeated work proportional to the full path history.
+
+The lifecycle now uses LedgerReplaySession: each event is validated and applied once, and the current snapshot is read without reconstructing the full LedgerResult on every candle. Newly created snapshots are checked incrementally. A complete immutable result is materialized once at lifecycle completion. Batch replay_ledger() is preserved as an independent oracle; exact result equality and same-timestamp ordering regressions are covered by tests.
+
+The workflow code revision now includes the complete backtesting and research source trees, including ledger, margin, liquidation, fill and execution dependencies. The repeat gate checks the frozen archive hash, frozen configuration hash and detailed compressed path archive hash. The code revision is retained in the report as provenance but is expected to differ from the original run because this is an intentional implementation change.
+
+Corrected code passed 630 Python tests and 630 Python unit tests. The full 1,000-path deterministic repeat remains pending; Stage 9.3 stays open until all paths complete and the output archive checksum is independently verified. Runtime improvement has not yet been quantified.
