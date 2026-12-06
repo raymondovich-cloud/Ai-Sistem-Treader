@@ -1412,8 +1412,49 @@ Latest verified test commit:
 tests both passed (**625 tests each**). Pages build was cancelled by workflow
 concurrency; no frontend files changed. Local pytest was not run.
 
-The full 1,000-path × 1,000-candidate frozen-dataset rerun is executing in
-GitHub Actions run `47628485151` against code revision
-`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. No new Random Entry aggregate
-or performance conclusion is available until that run completes and its
-committed report is audited. Stage 9.3 remains IN PROGRESS; H1 remains blocked.
+The rerun completed in GitHub Actions run `47628485151` against simulation
+code revision `9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. The calculation
+step and artifact upload succeeded; the final workflow step failed because
+the script attempted to commit the 158,628,607-byte gzip path archive through
+the GitHub Contents API, which returned HTTP 504. The compact v2 JSON report
+was committed successfully before that failure.
+
+### Stage 9.3 Random Entry full-run result — completed, reproducibility pending
+
+Frozen reference: `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`,
+archive SHA-256
+`8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+Simulation code revision:
+`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`.
+Candidate universe: 70,079 aligned eligible timestamps; 1,000 independent
+paths; 1,000 unique sampled timestamps per path; SplitMix64-v1 master seed
+20261206.
+
+All 1,000 paths completed; 0 paths failed. Across paths:
+- Mean completed trades: 949.837 (median 950; range 905–970).
+- Mean final equity: 695.0139901771 USDT (median 686.3715219420 USDT).
+- Mean net return: −93.0498600982% (median −93.1362847806%).
+- Mean maximum drawdown: 93.1181680621% (median 93.2029332459%).
+- Mean net expectancy: −9.7970540845 USDT per completed trade.
+- Mean fees: 6,688.4879858941 USDT per path.
+- Mean spread cost: 1,216.0887261761 USDT per path.
+- Mean fixed-impact cost: 1,216.0887261761 USDT per path.
+- Mean funding cashflow: −1.5852259288 USDT per path.
+
+Detailed path/event data is in the gzip JSON artifact
+`stage-9.3-random-entry-paths.v1.json.gz`, 158,628,607 bytes, SHA-256
+`ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3`.
+The artifact is GitHub Actions artifact ID `15981329680`, run
+`47628485151`, expires 2027-03-06 (90-day retention). Its gzip integrity
+check passed and the compressed-file SHA-256 matches the report's
+`path_details_artifact.sha256`. Decompressed JSON size is 1,499,342,147
+bytes. The report also stores per-path summary metrics; the detailed
+event-level archive is not committed to Git.
+
+The aggregate result is strongly negative under the frozen assumptions.
+This is the expected control role of Random Entry, not a result for H1.
+It does not prove that every possible random strategy loses, nor does it
+establish an H1 result. No parameters or acceptance thresholds were changed.
+Stage 9.3 remains OPEN pending a deterministic repeat with the same
+simulation-code revision and a final artifact/report integrity audit; H1 and
+Stage 9.4 remain blocked.
