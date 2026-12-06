@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed and semantically reproduced (1,000/1,000 Random Entry paths); Stage 9.4 no-lookahead backtest is next; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed and semantically reproduced (1,000/1,000 Random Entry paths); Stage 9.4 H1 Decimal signal engine implemented; lifecycle/backtest integration in progress; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -52,7 +52,7 @@ Each non-NO_TRADE intent must include symbol and contract category; decision tim
 
 Signals are evaluated only after the relevant candle is confirmed closed. A signal derived from candle N may not be filled earlier than the next executable event. No look-ahead data, future candle values, or unfinished candle close may influence a historical decision.
 
-## 5. Initial research hypothesis (not yet an approved strategy)
+## 5. Approved research hypothesis H1 (not yet an accepted strategy)
 
 Use a multi-timeframe research framework:
 - 1h: context / regime classification.
@@ -62,7 +62,7 @@ Use a multi-timeframe research framework:
 
 The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
 
-The existing EMA 20/50 + ATR stop + 2R implementation is only a software baseline. It is not accepted as the production strategy and must not be described as profitable without evidence.
+H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py` implements its EMA20/EMA50 signal rules; lifecycle integration and performance evaluation remain incomplete. H1 is not an accepted production strategy and must not be described as profitable without out-of-sample evidence.
 
 ## 6. Futures accounting and execution assumptions
 
