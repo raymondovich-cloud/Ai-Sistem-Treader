@@ -1,4 +1,4 @@
-# Stage 9.1 — Hypothesis specification (draft)
+# Stage 9.1 — Approved hypothesis specification
 
 **Status:** APPROVED by user on 2026-12-06; research hypothesis only  
 **Stage:** 9.1 — hypothesis and falsification contract  
