@@ -10,7 +10,7 @@
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 baseline assumptions and all three controls are complete and independently verified in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The remaining experiment-plan inputs were approved and frozen by the user on 2026-12-06: chronological train/validation/test boundaries, six expanding-window walk-forward folds, and a seven-calendar-day moving-block bootstrap. Stage 9.4 implementation and no-lookahead tests are complete. Stage 9.5–9.6 full Validation and six pre-registered walk-forward folds have been executed reproducibly. H1 v1 is REJECTED_ON_VALIDATION: net expectancy is negative and 0/6 folds are positive. The final Test remains unopened; the Stage 9.3 semantic rerun after shared sizing extraction is separately pending. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 H1/H2 specifications and the two-hypothesis Bonferroni family are approved and registered. Stage 9.2 reference data and Stage 9.3 controls are complete. H1 v1 is REJECTED_ON_VALIDATION: net expectancy is negative and 0/6 folds are positive. H2 v1 signal logic and a Validation-only lifecycle runner are implemented with synthetic CI tests passing; no historical H2 backtest or Validation has been executed. The final Test remains unopened. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
 
 ## 2. Research scope and fixed model boundary
 
@@ -114,7 +114,7 @@ Candidate families for later review:
 3. Range breakout with volatility/volume confirmation.
 4. A transparent trend/momentum baseline.
 
-A concrete H2 breakout candidate has been prepared for review in [the H2 v1 proposal](stage-9.1-h2-hypothesis-proposal.md). Its status is PROPOSED_NOT_APPROVED: it is not yet a registered experiment and must not be implemented or evaluated until the user approves the complete specification, including multiplicity treatment.
+H2 v1 is user-approved and registered. Its fixed Donchian/volume signal engine and Validation-only lifecycle runner are implemented in `src/backtesting/h2_strategy.py` and `src/backtesting/h2_backtest.py`. The runner is deliberately bounded to the frozen Validation interval; no historical backtest or Validation run has been authorized or performed.
 
 The existing EMA 20/50 + ATR stop + 2R implementation is a software baseline only. It is not H1, is not a validated strategy, and must not be assumed profitable.
 
@@ -228,7 +228,7 @@ candidate may be added after observing Test outcomes.
 6. **9.5–9.6 Validation and walk-forward — EXECUTED; H1 REJECTED:** all six pre-registered monthly folds had negative expectancy (0/6 positive versus the required 5/6). The full Validation and six folds were repeated byte-for-byte. The final 183-day Test remains unopened and untouched.
 7. **9.7 Cost sensitivity — NOT RUN FOR H1:** corrected base-cost Validation failed the pre-registered expectancy and walk-forward gates. No stress assumptions were changed.
 8. **9.8–9.9 Statistical evaluation — PARTIAL:** corrected Validation expectancy, drawdown, trade count and profit factor are recorded. The approved bootstrap applies to the final Test and was not run; final-Test uncertainty and acceptance remain unavailable.
-9. **9.10 Hypothesis catalogue — H1 REJECTED; H2 REGISTERED:** H1 v1 is recorded in `research-results/hypotheses/H1-v1.json` as `REJECTED_ON_VALIDATION`; H2 v1 is recorded in `research-results/hypotheses/H2-v1.json` as `REGISTERED_NOT_IMPLEMENTED`. The H2 specification is approved, but no H2 implementation or evaluation has run. The two-hypothesis Bonferroni family and adjusted bootstrap bounds are frozen above. Stage 9 remains open; no hypothesis has passed the full protocol.
+9. **9.10 Hypothesis catalogue — H1 REJECTED; H2 IMPLEMENTED_NOT_EVALUATED:** H1 v1 is recorded in `research-results/hypotheses/H1-v1.json` as `REJECTED_ON_VALIDATION`; H2 v1 is recorded in `research-results/hypotheses/H2-v1.json` as `IMPLEMENTED_NOT_EVALUATED`. H2's synthetic tests pass, but its historical dataset backtest and Validation have not run. The two-hypothesis Bonferroni family and adjusted bootstrap bounds remain frozen above. Stage 9 remains open; no hypothesis has passed the full protocol.
 
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
