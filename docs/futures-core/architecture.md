@@ -87,9 +87,9 @@ recomputed from actual fills and realized risk is not guaranteed to equal the
 budget.
 
 The extraction's deterministic regression suite also compares signal timestamps
-and directions with actual legacy engine trade entries on the same synthetic
-OHLC fixture, and verifies that a partial-entry VWAP change reanchors the
-lifecycle Stop Loss. These tests establish interface/behavioral compatibility
+and directions with actual legacy engine trade entries on a synthetic OHLC fixture where the legacy one-position-at-a-time gate
+suppresses a crossover while the first trade remains open, and verifies that
+a partial-entry VWAP change reanchors the lifecycle Stop Loss. These tests establish interface/behavioral compatibility
 only; they do not establish parity of legacy float execution costs or historical
 strategy performance. Existing H1/H2 runners omit `stop_distance` and retain their frozen
 signal-candle-extreme stops. This dynamic-stop capability is a shared engine
