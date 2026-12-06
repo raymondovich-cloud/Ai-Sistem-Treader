@@ -54,7 +54,12 @@ def test_path_details_semantic_checksum_ignores_only_code_revision():
         "metrics": {"net_return": "-0.5", "fees_paid": "12.3"},
         "trades": [{"net_pnl": "-10.0"}],
     }]
-    second = [{**first[0], "code_revision": "new-revision"}]
+    second = [{
+        "path_index": 0,
+        "code_revision": "new-revision",
+        "metrics": {"net_return": "-0.5", "fees_paid": "12.3"},
+        "trades": [{"net_pnl": "-10.0"}],
+    }]
 
     assert _path_details_semantic_sha256(first) == _path_details_semantic_sha256(second)
     second[0]["metrics"]["net_return"] = "-0.4"
