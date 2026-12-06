@@ -6,6 +6,11 @@ on:
     paths:
       - "tools/research_results/run_stage_9_3_baselines.py"
       - "src/backtesting/research_baselines.py"
+      - "src/backtesting/random_entry.py"
+      - "src/backtesting/random_entry_baselines.py"
+      - "src/backtesting/research_dataset.py"
+      - "src/backtesting/lifecycle_simulation.py"
+      - "src/backtesting/stage_9_3_execution.py"
       - "src/backtesting/random_entry_baselines.py"
       - "src/backtesting/lifecycle_simulation.py"
       - "src/backtesting/stage_9_3_execution.py"
@@ -27,7 +32,7 @@ permissions:
 jobs:
   baselines:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -56,36 +61,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: stage-9-3-control-baselines
-          path: research-results/baselines/stage-9.3-control-baselines.v1.json
+          path: |
+            research-results/baselines/stage-9.3-control-baselines.v2.json
+            research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz
           retention-days: 90
 
-      - name: Commit reproducible baseline report
+      - name: Commit reproducible baseline reports
         uses: actions/github-script@v7
-        env:
-          REPORT_PATH: research-results/baselines/stage-9.3-control-baselines.v1.json
         with:
           script: |
             const fs = require('fs');
-            const path = process.env.REPORT_PATH;
-            const content = fs.readFileSync(path, 'utf8');
-            let sha;
-            try {
-              const existing = await github.rest.repos.getContent({
+            const paths = [
+              'research-results/baselines/stage-9.3-control-baselines.v2.json',
+              'research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz'
+            ];
+            for (const path of paths) {
+              const content = fs.readFileSync(path);
+              let sha;
+              try {
+                const existing = await github.rest.repos.getContent({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  path,
+                  ref: 'main'
+                });
+                if (!Array.isArray(existing.data)) sha = existing.data.sha;
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              await github.rest.repos.createOrUpdateFileContents({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 path,
-                ref: 'main'
+                message: 'research: record Stage 9.3 Random Entry control results',
+                content: content.toString('base64'),
+                branch: 'main',
+                ...(sha ? { sha } : {})
               });
-              if (!Array.isArray(existing.data)) sha = existing.data.sha;
-            } catch (error) {
-              if (error.status !== 404) throw error;
             }
-            await github.rest.repos.createOrUpdateFileContents({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              path,
-              message: 'research: record Stage 9.3 control baseline results',
-              content: Buffer.from(content).toString('base64'),
-              branch: 'main',
-              ...(sha ? { sha } : {})
-            });
