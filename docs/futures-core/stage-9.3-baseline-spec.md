@@ -1,6 +1,6 @@
 # Stage 9.3 — Control Baseline Specification
 
-**Status:** SPECIFICATION FROZEN; Stage 9.3 controls were implemented, tested, executed and reproducibly verified on 2026-12-06. A later shared risk-sizing extraction replaced duplicated Random Entry sizing code; its full semantic regression rerun is pending before the current implementation can again be called verified.  
+**Status:** SPECIFICATION FROZEN; Stage 9.3 controls were implemented, tested, executed and reproducibly verified on 2026-12-06. The shared Decimal risk-sizing extraction was subsequently verified by a full 1,000-path rerun (#52) with the original semantic checksum; current Random Entry/lifecycle dependencies are unchanged since that calculation revision.  
 **Approval:** User approved the parameter package on 2026-12-06.  
 **Reference dataset:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.  
 **Scope:** Offline control experiments only. H1 is a separate hypothesis and is not part of Stage 9.3 control calculations. No H1 parameter tuning, paper trading, testnet, private API, or live orders.
@@ -438,3 +438,16 @@ in this control specification.
 The duplicated Random Entry position-sizing implementation was extracted into src/backtesting/risk_sizing.py and is now shared by Random Entry and H1. The frozen risk assumptions and intended quantity formula were not changed. Unit and integration CI pass, but the refactor must not be assumed behavior-preserving solely from unit tests.
 
 A full Stage 9.3 baseline workflow rerun is in progress/queued (workflow run #52: 47662251792; subsequent latest-source run #60: 47663708888). It must pass the frozen archive/config/semantic path checksum gate. Until the latest-source rerun passes, the historical Stage 9.3 closure evidence above remains valid for the prior implementation, but output equivalence of the current shared-sizing implementation is not yet re-established.
+
+
+### Stage 9.3 shared risk-sizing extraction — verified
+
+The Random Entry runner now imports the shared Decimal sizing function from src/backtesting/risk_sizing.py, also used by H1. Full workflow run #52 (47662251792) completed all controls and passed the deterministic repeat gate. Calculation source revision: 1b08cc9dd44df089f94acddf723bcd3cf2736dbc. The frozen archive SHA-256, Random Entry configuration SHA-256, and semantic SHA-256 all match the approved reference:
+
+- Archive: 8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf.
+- Random Entry configuration: 6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7.
+- Semantic path checksum: ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73.
+- 1,000/1,000 paths completed; zero failures.
+- Detailed artifact ID 15994135528, 160,021,205 bytes; uploaded artifact ZIP SHA-256 c8549d83bd34b3b28d579d9e9680a981cbe8579b880d4b143663b84f6c10c7e4.
+
+The source files that determine Random Entry sizing, lifecycle, ledger, fills, risk, data loading, execution assumptions, and the baseline runner were compared between revision 1b08cc9 and current main; all were byte-identical. Subsequent changes were confined to H1 Validation reporting/half-open funding boundary and documentation, not the Stage 9.3 calculation path. A redundant latest-source run #60 was also queued; run #52 already verifies the unchanged calculation dependencies.
