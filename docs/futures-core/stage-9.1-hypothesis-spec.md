@@ -99,7 +99,7 @@ The user approved the following pre-registered acceptance thresholds on 2026-12-
 | Cost stress | positive net expectancy when spread/impact assumptions are increased by 50% |
 | Reproducibility | identical signals, fills, and metrics for identical code/config/data hashes |
 
-The resampling block length, split boundaries, number of folds, initial capital, per-trade risk budget, leverage/notional cap, fee schedule, spread/impact base case, and funding settlement-price convention are still unresolved. They must be explicitly fixed before Stage 9.2/9.3 evaluation; no value is inferred from this draft.
+At initial H1 approval these experiment-plan inputs were unresolved. Stage 9.3 subsequently froze initial capital (10,000 USDT), per-trade risk budget (0.5% of equity), leverage cap (2x), Isolated/One-Way mode, taker fee (0.055% per fill), base spread and impact (1 bp each per fill), +50% spread/impact stress, explicit historical funding events settled at Mark Price 15m Open, and the 1,000-path control seed. The remaining pre-registration items before Stage 9.4 are chronological train/validation/test boundaries, walk-forward fold schedule, and bootstrap block length.
 
 ## 5. Controls and multiple-testing policy
 
@@ -117,6 +117,6 @@ The user explicitly approved on 2026-12-06:
 2. Signal-candle extreme stop and fixed 2R target.
 3. The numeric acceptance gates in Section 4.
 
-Stage 9.1 is therefore **COMPLETE**. The approval does not authorize parameter optimization or a performance run yet. Before Stage 9.4, the experiment plan must freeze the chronological train/validation/test boundaries, fold schedule, bootstrap block length, initial capital, per-trade risk budget, leverage/notional cap, fee schedule, base and stressed spread/impact assumptions, funding settlement-price convention, and exact execution/risk assumptions. Missing historical Risk Limit and funding-interval history must remain explicit limitations.
+Stage 9.1 is therefore **COMPLETE**. The approval does not authorize parameter optimization or a performance run yet. Before Stage 9.4 H1 implementation/performance evaluation, freeze the remaining experiment-plan inputs: chronological train/validation/test boundaries, walk-forward fold schedule, and bootstrap block length. Initial capital, per-trade risk budget, leverage cap, fee schedule, base and stressed spread/impact assumptions, funding settlement-price convention, and lifecycle execution/risk conventions are already frozen in [the Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). Missing historical Risk Limit and funding-interval history must remain explicit limitations.
 
 Stage 9.2 is complete: the exact dataset range, archive, manifest, and SHA-256 are frozen as the experiment input. Stage 9.3 is COMPLETE: NO_TRADE, Buy & Hold, and 1,000 Random Entry paths passed full frozen-data evaluation and independent repeat verification under [the Stage 9.3 specification](stage-9.3-baseline-spec.md). Before Stage 9.4, freeze the remaining pre-registered experiment inputs: chronological train/validation/test boundaries, walk-forward fold schedule, and bootstrap block length. Capital, risk budget, leverage, fee, spread/impact, and funding conventions are already frozen. No paper trading, testnet, or live execution is authorized.
