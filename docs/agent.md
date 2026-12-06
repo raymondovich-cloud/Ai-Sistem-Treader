@@ -28,7 +28,8 @@ The current repository is a small Python package with supporting static document
 - `src/backtesting/research_dataset.py`: SHA-256-pinned frozen research dataset loader.
 - `src/backtesting/risk_sizing.py`: shared Decimal stop-distance sizing, leverage cap, instrument filters, and Risk Limit validation.
 - `src/backtesting/strategy_contract.py`: shared execution-agnostic `StrategyDecision` contract; H1/H2 Validation runners normalize their completed-candle signals through it. Optional Decimal stop distance flows into `EntryIntent`.
-- `src/backtesting/ema_atr_strategy.py`: Decimal EMA/ATR signal extraction for the legacy baseline, with parity tests against the frozen legacy float signal semantics.
+- `src/backtesting/ema_atr_strategy.py`: Decimal EMA/ATR signal extraction for the legacy baseline, with synthetic parity tests against legacy trade-entry timestamps/directions. The parity fixture closes each trade before the next crossover; it does not prove execution/accounting parity.
+- `src/backtesting/engine.py`, `cli.py`, and `bundle_cli.py` remain legacy float paths and are unsupported for Stage 9 research. The single-dataset CLI passes a stale config argument; the six-dataset bundle lacks paired Mark OHLC and complete Funding/instrument/risk metadata. Do not migrate it by substituting Last for Mark.
 - `src/backtesting/risk_sizing.py`: includes ATR stop-distance sizing anchored to estimated adverse entry; actual protective Stop Loss is recalculated by the lifecycle from actual average fill.
 - `src/backtesting/h1_strategy.py` and `src/backtesting/h1_backtest.py`: frozen H1 signal rules and Validation-only lifecycle runner.
 - `src/backtesting/h2_strategy.py` and `src/backtesting/h2_backtest.py`: frozen H2 Donchian/volume signal rules and Validation-only lifecycle runner; synthetic tests pass, historical evaluation is not run.
