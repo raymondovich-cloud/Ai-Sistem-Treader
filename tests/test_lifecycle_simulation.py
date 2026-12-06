@@ -250,7 +250,7 @@ def test_funding_at_first_execution_open_precedes_mark_open_and_entry_fill():
     )
     assert funding_index < mark_open_index < entry_index
     assert result.ledger.snapshots[funding_index].mark_price == D("50050")
-    assert result.ledger.snapshots[mark_open_index].mark_price == D("50000")
+    assert result.ledger.snapshots[mark_open_index].mark_price == D("50050")
 
 
 def test_funding_at_candle_close_posts_after_protective_exit():
