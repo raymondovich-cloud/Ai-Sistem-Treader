@@ -228,8 +228,12 @@ def test_cancel_policy_cancels_unfilled_remainder():
 def test_invalid_protective_configuration_is_rejected():
     with pytest.raises(ValueError, match="configured together"):
         ProtectiveExitConfig(stop_loss_price=D("49000"))
-    with pytest.raises(ValueError, match="at least one"):
-        ProtectiveExitConfig()
+    with pytest.raises(ValueError, match="at least one static protective exit"):
+        simulate_protective_exit_candle(
+            side="LONG", open_position_quantity=D("0.010"), market_bar=bar(),
+            protective=ProtectiveExitConfig(), partial_fill=fill_config(),
+            instrument=instrument(),
+        )
 
 
 def test_protective_fill_is_recorded_in_ledger_with_realized_pnl_and_fee():
