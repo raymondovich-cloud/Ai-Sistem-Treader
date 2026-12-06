@@ -36,6 +36,55 @@ def estimate_adverse_entry_price(
     return (raw / tick_size).to_integral_value(rounding=rounding) * tick_size
 
 
+def calculate_risk_limited_quantity_for_stop_distance(
+    *,
+    equity: Decimal,
+    side: Side,
+    stop_distance: Decimal,
+    entry_reference: Decimal,
+    instrument: InstrumentMetadata,
+    risk_tiers: Sequence[RiskLimitTier],
+    risk_fraction: Decimal = Decimal("0.005"),
+    max_leverage: Decimal = Decimal("2"),
+    spread_bps: Decimal = Decimal("1"),
+    impact_bps: Decimal = Decimal("1"),
+) -> tuple[Decimal | None, Decimal | None, Decimal | None, str | None]:
+    """Size against an ATR distance anchored to the estimated adverse entry.
+
+    The lifecycle later recomputes the stop from the actual average fill. This
+    pre-trade stop is only a sizing estimate; partial fills and realized costs
+    can make actual loss differ from the requested risk budget.
+    """
+    if not isinstance(stop_distance, Decimal) or not stop_distance.is_finite() or stop_distance <= _ZERO:
+        raise ValueError("stop_distance must be a finite positive Decimal")
+    estimated_entry = estimate_adverse_entry_price(
+        entry_reference, side, spread_bps=spread_bps,
+        impact_bps=impact_bps, tick_size=instrument.tick_size,
+    )
+    raw_stop = (
+        estimated_entry - stop_distance
+        if side == "LONG"
+        else estimated_entry + stop_distance
+    )
+    rounding = ROUND_FLOOR if side == "LONG" else ROUND_CEILING
+    stop_price = (raw_stop / instrument.tick_size).to_integral_value(rounding=rounding) * instrument.tick_size
+    if not instrument.min_price <= stop_price <= instrument.max_price:
+        return None, None, None, "stop_outside_price_filters"
+    quantity, entry_estimate, rejection = calculate_risk_limited_quantity(
+        equity=equity,
+        side=side,
+        stop_price=stop_price,
+        entry_reference=entry_reference,
+        instrument=instrument,
+        risk_tiers=risk_tiers,
+        risk_fraction=risk_fraction,
+        max_leverage=max_leverage,
+        spread_bps=spread_bps,
+        impact_bps=impact_bps,
+    )
+    return quantity, entry_estimate, stop_price if rejection is None else None, rejection
+
+
 def calculate_risk_limited_quantity(
     *,
     equity: Decimal,
