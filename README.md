@@ -161,11 +161,18 @@ python -m src.market_data.bybit_history_bundle \
 
 ## Legacy-бэктестер (ранний прототип, не Stage 9 baseline)
 
-В репозитории добавлен офлайн-движок для исследовательского бэктеста одной торговой пары за запуск:
+**Не запускать для исследований в текущем состоянии.** Этот CLI всё ещё вызывает
+float-based `src/backtesting/engine.py` и передаёт в `BacktestConfig`
+несуществующий аргумент `funding_rate_per_8h`, поэтому завершается ошибкой
+при создании конфигурации. Команда ниже сохранена только как историческая
+справка, а не как рабочая инструкция.
 
-```bash
-python -m src.backtesting.cli --csv data/market_history/BTCUSDT_15m.csv
-```
+Workflow **Six-dataset backtest** также остаётся legacy: он использует Last
+Price OHLCV для BTC/ETH/SOL и не получает полный парный Mark Price OHLC,
+явные Funding events и актуальный risk metadata contract, необходимые
+унифицированному Decimal lifecycle. Его результаты не decision-grade и
+не должны использоваться в Stage 9.
+
 
 По умолчанию используется только прозрачная стартовая гипотеза, а не «готовая прибыльная стратегия»:
 - пересечение EMA 20/50;
