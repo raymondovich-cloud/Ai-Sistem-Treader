@@ -27,6 +27,7 @@ The current repository is a small Python package with supporting static document
 - `research-results/hypotheses/`: registered and rejected hypothesis catalogue entries.
 - `src/backtesting/research_dataset.py`: SHA-256-pinned frozen research dataset loader.
 - `src/backtesting/risk_sizing.py`: shared Decimal stop-distance sizing, leverage cap, instrument filters, and Risk Limit validation.
+- `src/backtesting/strategy_contract.py`: shared execution-agnostic `StrategyDecision` contract; H1/H2 Validation runners normalize their completed-candle signals through it.
 - `src/backtesting/h1_strategy.py` and `src/backtesting/h1_backtest.py`: frozen H1 signal rules and Validation-only lifecycle runner.
 - `src/backtesting/h2_strategy.py` and `src/backtesting/h2_backtest.py`: frozen H2 Donchian/volume signal rules and Validation-only lifecycle runner; synthetic tests pass, historical evaluation is not run.
 - `tools/research_results/run_h1_validation.py`: full Validation and six pre-registered monthly walk-forward fold report runner.
