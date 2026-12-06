@@ -11,11 +11,6 @@ on:
       - "src/backtesting/research_dataset.py"
       - "src/backtesting/lifecycle_simulation.py"
       - "src/backtesting/stage_9_3_execution.py"
-      - "src/backtesting/random_entry_baselines.py"
-      - "src/backtesting/lifecycle_simulation.py"
-      - "src/backtesting/stage_9_3_execution.py"
-      - "src/backtesting/random_entry.py"
-      - "src/backtesting/research_dataset.py"
       - "research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json"
       - ".github/workflows/stage-9-3-baselines.yml"
   workflow_dispatch:
@@ -54,7 +49,7 @@ jobs:
           set -euo pipefail
           python -m tools.research_results.run_stage_9_3_baselines \
             --archive "$ARCHIVE" \
-            --output research-results/baselines/stage-9.3-control-baselines.v1.json \
+            --output research-results/baselines/stage-9.3-control-baselines.v2.json \
             --code-revision "$GITHUB_SHA"
 
       - name: Upload baseline report
