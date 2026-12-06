@@ -51,7 +51,7 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 - Reject a candidate entry if the stop is not protective relative to the next-candle executable entry, the rounded stop distance is zero/nonpositive, quantity is below minimum, or required risk metadata is unavailable.
 - The Stage 8.6 conservative intrabar arbitration applies. If stop and target are both touched in an unresolved candle, use the conservative outcome; liquidation priority remains as defined by the lifecycle runner.
 - Apply taker fees, 1 bp spread and 1 bp fixed impact independently to every actual fill, including entry, protective exit, partial fills and liquidation IOC fills. Both costs are per actual fill and are not multiplied by participation. Each Fill records spread_bps and impact_bps separately. Do not apply costs to unfilled quantity.
-- Apply only explicit historical funding events while a position is open. Do not infer the historical configured funding interval from the observed 8-hour event cadence.
+- Apply only explicit historical funding events. A funding timestamp must lie exactly on a 15m candle boundary; events strictly inside a candle fail closed. At a boundary, settle after all modeled events of the preceding candle and before any fill or liquidation settlement at the same timestamp in the next candle. The funding cashflow uses the pre-boundary position only; a new position opened after settlement is excluded. Do not infer the historical configured funding interval from the observed 8-hour event cadence.
 - At the end of the evaluation window, close any remaining position using the documented end-of-data execution convention; record the convention and costs. Do not silently mark an open position as realized cash.
 - Every run must preserve trade/event-level output and reconcile the Decimal ledger.
 
@@ -176,11 +176,55 @@ signal-candle timestamps from the frozen 730-day 15m dataset, samples 1,000
 unique timestamps without replacement per path, sorts each sample
 chronologically, and processes 1,000 independently seeded paths. Each path
 records its sample hash, decisions, trades, fills, and lifecycle transitions.
-The first full 1,000 × 1,000 reference-dataset evaluation completed INCOMPLETE (0/1,000 paths completed; all paths failed closed on funding/fill/exit ambiguity);
-no Random Entry performance result is accepted until its artifacts and hashes are committed. Dynamic 2R-from-average-fill
-and synthetic end-of-data settlement are integrated into the unified lifecycle
-runner. Stage 9.3
-remains open; no H1 performance conclusion is available.
+The first full 1,000 × 1,000 reference-dataset evaluation completed
+INCOMPLETE under the earlier fail-closed timestamp policy (0/1,000 paths
+completed). On 2026-12-06 the user approved a deterministic 15m boundary
+ordering convention, now implemented in the unified lifecycle and ledger:
+funding at a candle boundary is posted after the preceding candle's modeled
+intrabar events and before fills or liquidation settlement at that timestamp;
+funding inside a candle remains invalid. A boundary event at the first
+supplied candle open is included and posted before its entry fill. The
+full-dataset rerun is in progress; no Random Entry performance conclusion is
+available until all 1,000 paths complete and artifacts are committed.
+Dynamic 2R-from-average-fill and synthetic end-of-data settlement remain
+integrated. Stage 9.3 remains open.
+
+## 4.5 Funding boundary event ordering (approved 2026-12-06)
+
+This is an explicit research-model convention approved by the user. It is
+not a claim that the historical Bybit matching engine or account ledger has
+been independently observed to use this exact internal event sequence.
+
+1. Funding events are taken only from the frozen historical Funding dataset.
+   Their settlement Mark Price is the Mark Price 15m Open at the exact event
+   timestamp, as constructed by the frozen dataset loader.
+2. Every funding timestamp must align exactly to the 15m candle grid. An event
+   strictly inside a 15m candle is rejected; OHLC cannot establish its order
+   relative to intrabar fills, stops, targets or liquidation.
+3. For an event at candle boundary T, all modeled intrabar events belonging
+   to the preceding candle are processed first. Funding is then posted at T
+   against the position remaining after those events.
+4. Funding is processed before any fill or liquidation settlement carrying
+   the same boundary timestamp in the next candle. Ledger replay enforces
+   that ordering. If a same-timestamp fill or liquidation settlement appears
+   before funding in the event stream, replay fails closed.
+5. The position opened by a fill at T is not charged for the funding event
+   at T. A flat account still records the explicit event with zero cashflow.
+6. A funding event at the first supplied candle open is included in the
+   lifecycle window and posted before that candle's entry fill. Events at
+   later candle boundaries are posted at the end of the preceding candle.
+7. Funding at the exclusive end of the frozen data window is posted before
+   the synthetic terminal close, as already specified by the terminal-close
+   timestamp convention.
+
+The lifecycle applies the boundary rule to both LONG and SHORT positions:
+positive funding rates debit longs and credit shorts. A partially filled
+protective/liquidation reduction leaves only the residual position exposed
+to funding at the boundary; a fully closed or liquidated position receives
+no additional funding cashflow. This policy removes ambiguity only for
+boundary-aligned funding events. It does not resolve historical funding
+interval configuration, intrabar event order within a candle, or tick-level
+exchange execution.
 
 ## 5. Required outputs and checks
 
@@ -253,8 +297,11 @@ behavior unless they explicitly opt in. This is terminal accounting, not an
 executable-liquidity claim; reports must expose the terminal fill and its
 quantity/costs.
 
-Random Entry performance paths are implemented and synthetic-tested. The full
-frozen-dataset run remains pending; do not treat synthetic tests as performance evidence.
+Random Entry performance paths are implemented and synthetic-tested. The first
+full run under the former timestamp policy was INCOMPLETE. The approved
+boundary-ordering rule above is implemented and the full frozen-dataset rerun
+is in progress; do not treat synthetic tests or the earlier partial paths as
+performance evidence.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
