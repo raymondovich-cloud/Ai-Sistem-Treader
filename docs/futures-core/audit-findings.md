@@ -103,10 +103,18 @@ GitHub Actions on commit
 - Python tests: 624 passed.
 - Python unit tests: 624 passed.
 
-The full 1,000 × 1,000 rerun was triggered on code revision
-684c6564b99ff67af34539ce63b07088353cbb05. It must complete all paths
-before Random Entry aggregate metrics can be accepted. Stage 9.3 remains open;
-H1 implementation and performance backtesting remain blocked.
+The first rerun on code revision
+684c6564b99ff67af34539ce63b07088353cbb05 was cancelled before completion
+when review found that the preceding candle's Mark Price close observation
+was appended after its boundary funding event. The lifecycle was corrected so
+the order is now: preceding-candle intrabar events → preceding Mark Price
+close → boundary funding → next-candle Mark Price open/fills. A regression test
+asserts that the funding snapshot uses the exact settlement Mark Price.
+The current full 1,000 × 1,000 rerun is running on code revision
+79ed3b464b4d1b8bc0203cd2635ff4aa6ab949d0 (GitHub Actions run 47627186877).
+It must complete all paths before Random Entry aggregate metrics can be
+accepted. Stage 9.3 remains open; H1 implementation and performance
+backtesting remain blocked.
 
 
 ### Stage 9.3 checkpoint — frozen NO_TRADE and Buy & Hold results
