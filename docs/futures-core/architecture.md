@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 NO_TRADE and descriptive Buy & Hold results committed; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; first 1,000 × 1,000 Random Entry run was INCOMPLETE under the earlier policy and a full rerun is in progress; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete; Stage 9.3 NO_TRADE, descriptive Buy & Hold, and a complete 1,000-path Random Entry run are recorded; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; deterministic rerun and artifact-retention correction pending; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -963,3 +963,18 @@ runner.
 
 Stage 8.6 implementation is present on PR #3 and passed both Python workflows (541 tests each) on code head `7b70e57afc16c716a67467ee922780408901161e`. It remains unmerged; the merge decision is separate. This PR does not replace legacy `engine.py` and does not add live execution.
 \n\n## Stage 9.3 baseline assumptions (2026-12-06)\n\nThe approved baseline package freezes 10,000 USDT initial capital, 0.5% equity risk per trade, 2x maximum leverage, Isolated / One-Way, 0.055% taker fee on entry and exit, 1 bp spread and 1 bp impact per execution, and a +50% spread/impact stress scenario. Funding uses only explicit events from the frozen reference bundle and Mark Price 15m Open at the exact event timestamp. Random Entry comprises 1,000 reproducible paths with seed 20261206. Full semantics, cost treatment, controls, outputs and limitations are specified in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). These are approved research assumptions, not measured historical spread/impact or account-specific fee data. Stage 9.3 is not complete until implementation, tests, and reproducible control outputs are committed.\n
+
+## Stage 9.3 Random Entry result checkpoint
+
+The frozen-reference Random Entry calculation completed 1,000 of 1,000 paths
+with zero failures on simulation code revision
+`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. Mean net return was −93.05%,
+median −93.14%, mean final equity 695.01 USDT, mean maximum drawdown 93.12%,
+and mean net expectancy −9.797 USDT per completed trade. The event-level
+gzip archive is retained as a GitHub Actions Artifact for 90 days rather than
+committed to Git. Its SHA-256 is
+`ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3`.
+The first run's calculation and artifact upload succeeded, but its final
+commit step failed when attempting to write the 158,628,607-byte archive via
+the GitHub Contents API (HTTP 504). Byte-for-byte deterministic rerun and
+final integrity audit remain required; Stage 9.3 is not closed.
