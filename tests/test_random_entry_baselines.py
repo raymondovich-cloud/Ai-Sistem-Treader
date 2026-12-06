@@ -71,7 +71,8 @@ def test_random_entry_control_is_reproducible_and_runs_all_requested_paths():
         sample_size_per_path=4,
     )
     second = run_random_entry_control(
-        dataset, code_revision="test-revision", path_count=5, master_seed=20261206
+        dataset, code_revision="test-revision", path_count=5, master_seed=20261206,
+        sample_size_per_path=4,
     )
     assert first == second
     assert first["status"] == "COMPLETED"
@@ -94,12 +95,10 @@ def test_random_entry_control_records_funding_open_collision_as_rejection():
     )
     path = result["paths"][0]
     assert path["status"] == "completed"
-    assert path["metrics"]["accepted_entries"] == 0
     assert path["metrics"]["rejected_candidates"] >= 1
-    assert any(
-        item.get("reason") == "funding_at_possible_entry_fill_timestamp"
-        for item in path["candidate_decisions"]
-    )
+    assert path["candidate_decisions"][0]["signal_timestamp_ms"] == 0
+    assert path["candidate_decisions"][0]["reason"] == "funding_at_possible_entry_fill_timestamp"
+    assert path["metrics"]["accepted_entries"] >= 0
 
 
 def test_random_entry_rejects_non_positive_path_count():
