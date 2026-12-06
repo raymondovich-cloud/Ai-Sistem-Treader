@@ -52,7 +52,7 @@ For BTCUSDT / linear, acquire and preserve:
 
 Every dataset must preserve endpoint, API version, category, symbol, price type, interval/event semantics, requested range, retrieval time, code revision, row count, quality report, and SHA-256. Metadata snapshots must be stored as experiment inputs rather than treated as timeless constants.
 
-### 3.3 Acquisition feasibility — not yet established
+### 3.3 Historical coverage result — audited
 
 Bybit V5 Get Kline and Get Mark Price Kline document a maximum page size of 1,000 rows; Get Funding Rate History documents a maximum of 200 events per response. These limits do not guarantee retention, but the supplied 730-day bundle has now passed the repository's structural and semantic quality audit. Hash agreement proves internal byte consistency, not authenticity of the original exchange responses.
 
@@ -164,7 +164,7 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 ## 10. Stage 9 sub-gates
 
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
-2. **9.1 Hypothesis specification — IN PROGRESS:** define and approve a falsifiable hypothesis, exact LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria before coding.
+2. **9.1 Hypothesis specification — IN PROGRESS:** define and approve a falsifiable hypothesis, exact LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria before coding. Draft: [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Feature/signal implementation:** deterministic LONG/SHORT/NO_TRADE contract with unit tests and no-lookahead regression tests.
 4. **9.3 Lifecycle evaluation:** use the Decimal unified simulator; verify costs, funding, fills, Mark Price risk and ledger invariants.
 5. **9.4 Walk-forward/out-of-sample review:** frozen experiment plan, untouched final test, robustness and uncertainty analysis, documented acceptance/rejection.
@@ -205,9 +205,9 @@ metadata must not be projected backward. These limits must be reflected in
 any experiment assumptions and sensitivity analysis.
 
 The previous GitHub-hosted Bybit request returned HTTP 403 from its runner
-environment; a later user-mediated/browser share workflow succeeded for the
-90-day Mark-only bundle and the subsequent 365-day bundle. Do not infer the
-cause or bypass regional restrictions.
+environment. The later user-mediated/browser share workflow supplied the
+730-day paired bundle that passed the Stage 9.0 audit. Do not infer the cause
+of the earlier 403 or bypass regional restrictions.
 
 ## 12. Safety boundary
 
