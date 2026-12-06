@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 is unblocked for H1 implementation under frozen research protocol v0.2.0 (approved 2026-12-06): 365/182/183-day Train/Validation/Test, six monthly expanding-history validation folds, and seven-day Moving Block Bootstrap. Final Test remains unopened until H1 and validation decisions are frozen. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 H1 signal generation is partially implemented under frozen research protocol v0.2.0; lifecycle/backtest integration remains open (approved 2026-12-06): 365/182/183-day Train/Validation/Test, six monthly expanding-history validation folds, and seven-day Moving Block Bootstrap. Final Test remains unopened until H1 and validation decisions are frozen. Offline research/simulation only; no private order placement or live trading.
 
 ## Current implementation state
 
@@ -1568,3 +1568,19 @@ Test remains unopened until H1 implementation and validation decisions are
 frozen. Stage 9.4 is now unblocked for implementation and must enforce signal
 at candle N close and earliest execution at candle N+1 open, with no-lookahead
 regression tests. No performance conclusion is yet available.
+
+
+## Stage 9.4 — H1 signal engine implementation checkpoint (2026-12-06)
+
+Implemented `src/backtesting/h1_strategy.py` with the approved H1 EMA20/EMA50 definitions:
+
+- Decimal-only EMA with the approved SMA seed and recursive alpha.
+- Strict BTCUSDT 15m/1h series validation, including aligned continuous timestamps.
+- 15m LONG/SHORT pullback-recapture conditions from the approved H1 specification.
+- Hourly context is selected by completed 1h close timestamp; a still-open 1h candle is excluded.
+- Explicit `NO_TRADE` outcomes for incomplete warm-up/context, an already-open position, and no qualifying setup.
+- Decision timestamp is the 15m candle close; the source 15m candle-open timestamp is retained for the next-candle lifecycle contract.
+
+Regression coverage is in `tests/test_h1_strategy.py`: EMA seed/reference vector, LONG/SHORT signals, hourly-close boundary, open-position veto, future-candle mutation, and malformed/gapped data. GitHub Actions on commit `fff5ed804755bf3b8e3d4e730b35dd4fe0458e8e`: Python tests **640 passed**; Python unit tests **success**. The first run exposed two incorrect test expectations about the latest closed hourly candle and the no-lookahead fixture; those test defects were corrected and the final run passed.
+
+**Not implemented yet:** fixed 0.5%-equity stop-distance sizing and 2x leverage cap integration, H1 entry-intent orchestration, unified lifecycle backtest runner, fold-boundary trade attribution, daily bootstrap series, and H1 performance evaluation. No validation or final Test result exists. The final Test remains unopened. Current Risk Limit and historical funding-interval limitations remain unchanged.
