@@ -147,11 +147,11 @@ def test_future_candles_do_not_change_prior_ema_atr_decisions():
 
 
 @pytest.mark.parametrize("timestamps", [
-    [0, 900_000, 1_800_001, 2_700_000],
-    [0, 900_000, 900_000, 2_700_000],
+    [0, 900_000, 1_800_001, 2_700_000, 3_600_000, 4_500_000],
+    [0, 900_000, 900_000, 2_700_000, 3_600_000, 4_500_000],
 ])
 def test_ema_atr_strategy_rejects_gapped_or_duplicate_timestamps(timestamps):
-    candles = list(make_candles(["100", "101", "102", "103"]))
+    candles = list(make_candles(["100", "101", "102", "103", "104", "105"]))
     candles = tuple(Candle(
         symbol=item.symbol, interval=item.interval, open_time_ms=timestamp,
         open=item.open, high=item.high, low=item.low, close=item.close,
