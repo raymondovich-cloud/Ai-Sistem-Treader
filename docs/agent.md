@@ -178,3 +178,17 @@ A task is done only when:
 - Existing regression tests pass, or failures are clearly reported.
 - Documentation reflects the resulting behavior and actual stage status.
 - No unsupported market assumptions or hidden safety regressions remain.
+
+
+## 9. Stage 9.3 result and artifact retention
+
+The Stage 9.3 baseline workflow commits the compact JSON summary report to
+`research-results/baselines/`. The full Random Entry path/event JSON is
+gzip-compressed and retained only as a GitHub Actions Artifact (90 days);
+do not commit the large compressed archive through the GitHub Contents API.
+The report's `path_details_artifact.sha256` is the authoritative checksum
+for the compressed payload. Verify it after download with `sha256sum` and
+`gzip -t`; also confirm artifact ID, workflow run, and expiration date.
+A deterministic rerun must preserve the simulation-code revision, frozen
+dataset hash, configuration hash, seed and output hash. A workflow or
+documentation-only commit is not itself a simulation-code revision.
