@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed and semantically reproduced (1,000/1,000 Random Entry paths); Stage 9.4 H1 Decimal signal engine implemented; lifecycle/backtest integration in progress; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed and semantically reproduced (1,000/1,000 Random Entry paths); Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; no full-dataset performance run; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -62,7 +62,7 @@ Use a multi-timeframe research framework:
 
 The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
 
-H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py` implements its EMA20/EMA50 signal rules; lifecycle integration and performance evaluation remain incomplete. H1 is not an accepted production strategy and must not be described as profitable without out-of-sample evidence.
+H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator; full frozen-data performance evaluation remains pending. H1 is not an accepted production strategy and must not be described as profitable without out-of-sample evidence.
 
 ## 6. Futures accounting and execution assumptions
 
@@ -166,7 +166,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current engineering gate: Stage 9.4 — no-lookahead backtest, after pre-registration freeze.** Stage 9.3 controls are CLOSED after successful GitHub Actions run #42 (47653799523) and independent artifact verification. NO_TRADE, descriptive Buy & Hold and 1,000-path Random Entry were calculated on frozen dataset V1. All 1,000 paths completed; original and repeat path archives have identical semantic SHA-256 ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73 after excluding only per-path code_revision. All path summaries, aggregates, NO_TRADE and Buy & Hold matched exactly. The new raw gzip SHA-256 is 902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd; artifact ID 15990147388. Python tests and unit tests each passed 632 tests; Pages build passed. Before Stage 9.4 H1 implementation, freeze chronological train/validation/test boundaries, walk-forward fold schedule and bootstrap block length. Then enforce signal at candle N close and earliest execution at candle N+1 open with no-lookahead regression tests. No parameter tuning, paper trading, testnet or live execution is implied.
+**Current engineering gate: Stage 9.4 — H1 lifecycle backtest.** Stage 9.3 controls remain CLOSED after run #42 and independent artifact verification. The user-frozen Protocol 0.2.0 now fixes Train/Validation/Test boundaries, six monthly Validation folds and bootstrap parameters. H1 uses the shared Decimal risk-sizing module and a Validation-only runner over the unified lifecycle simulator. The runner enforces close-N/open-N+1 timing and does not permit the final Test date range. Synthetic tests cover end-to-end entry timing and ledger reconciliation. Full frozen-data Validation performance has not yet been run; no parameter tuning, paper trading, testnet or live execution is implied.
 
 ## 11. Non-negotiable safety rule
 
@@ -1061,10 +1061,4 @@ success. Full calculation step duration was approximately 13m43s. The
 compact JSON report is committed under
 `research-results/baselines/stage-9.3-control-baselines.v2.json`.
 
-Stage 9.4 is the next gate, but H1 implementation and performance evaluation
-have not started. Before them, freeze the remaining pre-registered inputs:
-chronological train/validation/test boundaries, walk-forward fold schedule,
-and bootstrap block length. The capital, risk, leverage, fee, spread/impact,
-and funding assumptions are already frozen in the Stage 9.3 specification.
-The Stage 9.4 execution contract remains signal at candle N close and earliest
-fill at candle N+1 open, with explicit no-lookahead regression tests.
+This historical status note is superseded: the user froze all remaining protocol inputs in Protocol 0.2.0, and H1 signal/risk/lifecycle integration is now implemented. The full frozen-data Validation run remains pending; final Test is still closed.
