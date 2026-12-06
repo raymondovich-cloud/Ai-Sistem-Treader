@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "reference_id": "BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1",
+  "status": "FROZEN",
+  "frozen_at_utc": "2026-12-06",
+  "scope": {
+    "exchange": "Bybit",
+    "api": "V5",
+    "category": "linear",
+    "symbol": "BTCUSDT",
+    "contract": "USDT perpetual",
+    "range_utc": {
+      "start": "2024-12-06T00:00:00Z",
+      "end": "2026-12-06T00:00:00Z",
+      "semantics": "[start,end)"
+    },
+    "intervals": [
+      "15m",
+      "1h"
+    ],
+    "price_series_roles": {
+      "last_price": "Signal inputs and simulated execution inputs; not a substitute for Mark Price.",
+      "mark_price": "Margin, liquidation, and Mark Price risk checks.",
+      "funding": "Explicit timestamped Funding Rate events; no interpolation."
+    }
+  },
+  "archive": {
+    "repository_path": "research-results/inbox/BTCUSDT_historical_bundle 2.zip",
+    "size_bytes": 20324470,
+    "sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+    "git_blob_sha1": "6b1d2f0ab373096594075769af79c35ac48b9b67"
+  },
+  "audit_report": {
+    "repository_path": "research-results/reports/BTCUSDT_historical_bundle 2.report.json",
+    "git_blob_sha1": "7f524a8fb75aa7b2e98e2428ab792efe255a4bff",
+    "intake_status": "INTAKE_OK",
+    "data_quality_status": "PASS",
+    "audit_status": "PASS_WITH_LIMITATIONS",
+    "errors": [],
+    "warnings": []
+  },
+  "bundle_manifest": {
+    "archive_member": "BTCUSDT_historical_bundle_manifest.json",
+    "sha256": "331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74",
+    "size_bytes": 35800
+  },
+  "datasets": [
+    {
+      "name": "Last Price 15m",
+      "archive_member": "BTCUSDT_last_price_15m.csv",
+      "rows": 70080,
+      "csv_sha256": "906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5",
+      "dataset_manifest": "BTCUSDT_last_price_15m-manifest.json",
+      "dataset_manifest_sha256": "1dd24e13e4a6b9a870f51830a97e4598b1889762350f62eea52977f4a2815b91"
+    },
+    {
+      "name": "Last Price 1h",
+      "archive_member": "BTCUSDT_last_price_1h.csv",
+      "rows": 17520,
+      "csv_sha256": "350ef9a8e8fc18f283ed6e39da6312c1821ae94a1265276971b2b9390edcdd98",
+      "dataset_manifest": "BTCUSDT_last_price_1h-manifest.json",
+      "dataset_manifest_sha256": "533d7378393c842626a2ebc53a0b1f57a3793f6dfb775f270f77685cc2c8e3c2"
+    },
+    {
+      "name": "Mark Price 15m",
+      "archive_member": "BTCUSDT_mark_price_15m.csv",
+      "rows": 70080,
+      "csv_sha256": "a1018039611f3d4c3cb9b6412956722a898ea9727cd9da797f89cd2a5ab1cc2c",
+      "dataset_manifest": "BTCUSDT_mark_price_15m-manifest.json",
+      "dataset_manifest_sha256": "358a098da0012b2c9e6c06c5184666d7153f6f388dec88aada523da2b3e99886"
+    },
+    {
+      "name": "Mark Price 1h",
+      "archive_member": "BTCUSDT_mark_price_1h.csv",
+      "rows": 17520,
+      "csv_sha256": "f47828046f2b83f6a5fcc4af66d2f195ca91638615feaeeded7cae2922f635dd",
+      "dataset_manifest": "BTCUSDT_mark_price_1h-manifest.json",
+      "dataset_manifest_sha256": "1779bd66e4ca11251ebf3802370741759745a618955dee81ab33b8747cfd4547"
+    },
+    {
+      "name": "Funding Rate events",
+      "archive_member": "BTCUSDT_funding_rate_funding.csv",
+      "rows": 2190,
+      "csv_sha256": "f8a3945cc6e294560b9298d3ca66b92d519879ae816c17f21e4475f3099d80d9",
+      "dataset_manifest": "BTCUSDT_funding_rate_funding-manifest.json",
+      "dataset_manifest_sha256": "884f0c5007f2dae96e208e97523d10681f3aa661e8dea44293ac4d84b69e8381"
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "Instrument Metadata",
+      "archive_member": "instrument-metadata.json",
+      "rows": 1,
+      "sha256": "66167fd3ec0a9ff4014f8f3f4041356a36147673b207c1c8b8b04f142119e71d",
+      "retrieved_at_utc": "2026-12-06T05:24:36.019Z",
+      "historical_for_range": false
+    },
+    {
+      "name": "Risk Limit",
+      "archive_member": "risk-limit.json",
+      "rows": 35,
+      "sha256": "860614d0ad0cde77ae954a9f7ec1f38b5cdab23cec04f3c809bf5c08883f8ac8",
+      "retrieved_at_utc": "2026-12-06T05:24:36.463Z",
+      "historical_for_range": false
+    }
+  ],
+  "verified_quality": {
+    "candle_gaps": 0,
+    "duplicates": 0,
+    "invalid_rows": 0,
+    "out_of_range_rows": 0,
+    "last_mark_timestamp_alignment": {
+      "15m": true,
+      "1h": true
+    },
+    "decimal_15m_to_1h_aggregation_mismatches": {
+      "last_price": 0,
+      "mark_price": 0
+    },
+    "last_price_volume_aggregation_mismatches": 0,
+    "funding_observed_interval_hours": {
+      "8": 2189
+    },
+    "funding_historical_interval_proven": false,
+    "all_declared_payload_hashes_match": true
+  },
+  "limitations": [
+    "Funding history shows 2,189 adjacent intervals of 8 hours; this does not prove the exchange's historical configured funding interval.",
+    "Instrument Metadata and Risk Limit are retrieval-time snapshots from 2026-12-06, not historical parameter records for the full range.",
+    "SHA-256 agreement proves internal byte consistency against the supplied manifest; it does not cryptographically authenticate the original Bybit responses."
+  ],
+  "experiment_use": {
+    "allowed_now": "Reference input may be used for Stage 9.3 baseline design and evaluation after baseline assumptions are frozen.",
+    "blocked_until_stage_9_3_complete": "H1 strategy implementation and performance backtesting.",
+    "prohibited": "Synthetic gap filling, cross-exchange substitution, mixing another bundle, or modifying this frozen archive in place."
+  }
+}
