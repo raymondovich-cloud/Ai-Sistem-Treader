@@ -286,7 +286,7 @@ Verification after the dynamic Stop Loss implementation was frozen:
 - Added an end-to-end synthetic regression: Decimal EMA/ATR decision → shared `StrategyDecision` → `EntryIntent` → dynamic Stop Loss generated from actual lifecycle average fill → protective exit and ledger reconciliation.
 - H1 Validation and all six walk-forward folds were rerun after the dynamic-stop lifecycle changes. Workflow run `47673109858` succeeded on calculation source revision `11da8d39431b91241056b7e8df8fe2117fb42505`. The report retains 559 completed trades, net expectancy `-13.08242774594817584973166369` USDT/trade, PF `0.4205306285340089602709963446`, max drawdown `0.74062819702748287`, and 0/6 positive folds. H1 remains `REJECTED_ON_VALIDATION`; final Test remains unopened.
 - Local pytest was not run. No H2 historical evaluation or final-Test access occurred.
-- Stage 9.3 baseline semantic repeat after the lifecycle changes is still pending (workflow run `47673109837`); its result must be checked before declaring this consolidation slice fully regression-verified.
+- Stage 9.3 Random Entry semantic repeat completed after the lifecycle changes. The frozen report is `COMPLETED`, all 1,000/1,000 paths succeeded, and semantic SHA-256 remained `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`. The raw gzip artifact changed only because per-path `code_revision` provenance changed; its new SHA-256 is `e660a5539ea49e3b86b7f973ecc5159bdd726e0d4476de60de76d779bd9d9a58`.
 
 Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter; compare identical signals and paired data through the legacy reference and unified lifecycle at event/ledger level without opening final Test; then migrate or explicitly disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
 
@@ -311,3 +311,14 @@ The dynamic stop primitive, interval semantics, partial-entry re-anchoring and H
 - Python tests: **694 passed** (run `47673875451`, commit `309d00eb35dd9953b715aaa117de09427c7bb35e`). Python unit tests: **694 passed** (run `47673875502`, same commit).
 
 This parity is a deterministic synthetic compatibility check, not a historical performance comparison. The old engine still uses float arithmetic and a different execution/accounting model; no profitability conclusion can be drawn from the parity test.
+
+
+## Verification update — legacy signal parity and Stage 9.3 semantic regression (2026-12-06)
+
+- The EMA/ATR extraction parity fixture now forces the first legacy position to close before the next crossover, so the legacy engine's one-position-at-a-time rule does not suppress a valid later entry. This avoids comparing all raw crossover signals with only the subset of entries actually accepted while a position is open.
+- The extracted Decimal EMA/ATR decisions match the legacy engine's actual trade entry timestamps and directions on that deterministic synthetic OHLC fixture. This is signal/execution compatibility evidence only; it is not a historical performance comparison.
+- Partial-entry ATR Stop Loss re-anchoring is covered separately: when a later partial fill changes average entry VWAP, the lifecycle recalculates the protective stop from the new actual average fill.
+- Stage 9.3 Random Entry was rerun on the frozen dataset after lifecycle changes. All 1,000 paths completed, zero failures; semantic path SHA-256 matches the approved baseline exactly: `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+- Latest main commit at this update: `d4f98871c610ba0e3b6025eade3fafbddd749f7b`. Python tests and Python unit tests each passed **694 tests** (runs `47673690647`, `47673690598`).
+
+**Remaining blockers:** the legacy engine's execution/accounting path is still float-based and is not equivalent to the Decimal lifecycle. Its CLI has a stale constructor argument and the six-dataset bundle supplies Last-only OHLCV plus a minute Mark proxy for Funding, not the paired Last/Mark OHLC + explicit Funding + instrument/risk metadata contract. It must not be migrated by substituting Last for Mark or by assuming current Risk Limit metadata is historical. No same-data full event/ledger parity claim is made. Keep the legacy commands/workflow out of Stage 9 research until their data contracts are corrected. Do not delete `engine.py` until all callers are migrated; physical deletion still requires separate approval.
