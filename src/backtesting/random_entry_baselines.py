@@ -372,8 +372,7 @@ def run_random_entry_control(
             try:
                 result = run_unified_lifecycle_simulation(
                     intent=EntryIntent(signal_timestamp, side, quantity),
-                    market_bars=paired,
-                    market_bars_start_index=execution_index,
+                    market_bars=paired[execution_index:],
                     interval_ms=_INTERVAL_MS,
                     ledger_config=ledger_config,
                     partial_fill=assumptions.partial_fill_config(),
@@ -528,10 +527,6 @@ def run_random_entry_control(
             "path_seed": plan.path_seed,
             "rng_algorithm": plan.rng_algorithm,
             "rng_state_after_sampling": plan.rng_state_after_sampling,
-            "sampling_algorithm": plan.sampling_algorithm,
-            "sample_size": plan.sample_size,
-            "selected_timestamps_sha256": plan.selected_timestamps_sha256,
-            "selected_timestamps_ms": list(plan.candidate_order_ms),
             "rng_state_after_path": rng.state,
             "status": path_status,
             "failure": failure,
