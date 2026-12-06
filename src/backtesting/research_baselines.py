@@ -29,7 +29,15 @@ class BaselineResult:
     net_pnl: Decimal
     net_return: Decimal
     max_drawdown: Decimal
+    max_drawdown_duration_ms: int
     completed_trades: int
+    rejected_trades: int
+    open_at_end: int
+    liquidation_count: int
+    long_trades: int
+    short_trades: int
+    exposure_time_ms: int
+    turnover_usdt: Decimal
     equity_curve: tuple[Decimal, ...]
     exposure: str
 
@@ -78,7 +86,15 @@ def run_no_trade_baseline(initial_capital: Decimal = Decimal("10000")) -> Baseli
         net_pnl=_ZERO,
         net_return=_ZERO,
         max_drawdown=_ZERO,
+        max_drawdown_duration_ms=0,
         completed_trades=0,
+        rejected_trades=0,
+        open_at_end=0,
+        liquidation_count=0,
+        long_trades=0,
+        short_trades=0,
+        exposure_time_ms=0,
+        turnover_usdt=_ZERO,
         equity_curve=(capital,),
         exposure="cash_only",
     )
@@ -108,9 +124,16 @@ def run_buy_and_hold_baseline(
             raise ValueError("candles must contain normalized Candle values")
         if row.symbol != "BTCUSDT" or row.interval != "15m":
             raise ValueError("Buy & Hold requires BTCUSDT Last Price 15m candles")
-        if row.open_time_ms <= previous:
-            raise ValueError("Buy & Hold candles must be strictly timestamp-ordered")
-        if not row.ohlc_valid or min(row.open, row.high, row.low, row.close) <= _ZERO:
+        if (
+            isinstance(row.open_time_ms, bool)
+            or not isinstance(row.open_time_ms, int)
+            or row.open_time_ms < 0
+            or (previous >= 0 and row.open_time_ms - previous != 900_000)
+        ):
+            raise ValueError("Buy & Hold candles must be continuous 15m timestamps")
+        for field in ("open", "high", "low", "close"):
+            _positive_decimal(getattr(row, field), f"candle {field}")
+        if not row.ohlc_valid:
             raise ValueError("Buy & Hold contains invalid OHLC values")
         previous = row.open_time_ms
 
@@ -139,6 +162,15 @@ def run_buy_and_hold_baseline(
         equity = capital + quantity * (row.close - first_price) - entry_costs
         curve.append(equity)
     curve[-1] -= exit_notional * (fee_rate + spread + impact)
+    peak = curve[0]
+    peak_index = 0
+    maximum_duration_bars = 0
+    for index, equity in enumerate(curve[1:], start=1):
+        if equity >= peak:
+            maximum_duration_bars = max(maximum_duration_bars, index - peak_index)
+            peak = equity
+            peak_index = index
+    maximum_duration_bars = max(maximum_duration_bars, len(curve) - 1 - peak_index)
     return BaselineResult(
         name="BUY_AND_HOLD",
         initial_equity=capital,
@@ -151,7 +183,15 @@ def run_buy_and_hold_baseline(
         net_pnl=gross_pnl - total_costs,
         net_return=(final_equity - capital) / capital,
         max_drawdown=maximum_drawdown(curve),
+        max_drawdown_duration_ms=maximum_duration_bars * 900_000,
         completed_trades=1,
+        rejected_trades=0,
+        open_at_end=0,
+        liquidation_count=0,
+        long_trades=1,
+        short_trades=0,
+        exposure_time_ms=(rows[-1].open_time_ms + 900_000 - rows[0].open_time_ms),
+        turnover_usdt=entry_notional + exit_notional,
         equity_curve=tuple(curve),
         exposure="unleveraged_spot_like_price_exposure",
     )
