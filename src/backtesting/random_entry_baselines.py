@@ -544,6 +544,9 @@ def run_random_entry_control(
                 path_status = "bankrupt"
                 break
 
+        if equity_timeline[-1][0] < dataset.end_time_ms_exclusive:
+            equity_timeline.append((dataset.end_time_ms_exclusive, equity))
+
         metrics = _path_metrics(
             initial_equity=_INITIAL_CAPITAL,
             final_equity=equity,
