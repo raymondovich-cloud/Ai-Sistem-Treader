@@ -390,7 +390,8 @@ def run_h1_validation_backtest(
         ),
         "no_trade_reasons": no_trade_reasons,
         "risk_rejections": risk_rejections,
-        "daily_trade_exit_series": daily_series,
+        "daily_trade_closure_attribution": daily_series,
+        "daily_attribution_is_bootstrap_input": False,
         "trades": trades,
         "limitations": [
             "Current Instrument Metadata and Risk Limit snapshots are not historical snapshots.",
