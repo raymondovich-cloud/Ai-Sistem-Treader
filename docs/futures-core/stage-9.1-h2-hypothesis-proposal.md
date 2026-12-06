@@ -1,12 +1,12 @@
-# Stage 9.1 — H2 hypothesis specification (proposal)
+# Stage 9.1 — H2 hypothesis specification and registration
 
-**Status:** PROPOSED_NOT_APPROVED — not registered for execution  
+**Status:** APPROVED_AND_REGISTERED — implementation not yet started  
 **Hypothesis ID/version:** H2 / 1.0.0 (proposed)  
 **Prepared:** 2026-12-06  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research only  
 **Precondition:** H1 v1 remains immutable and REJECTED_ON_VALIDATION. This proposal does not modify H1 code, parameters, reports, or disposition.
 
-> This document is a proposal for user review only. No H2 code, backtest, parameter search, Validation run, or Test access is authorized by its preparation. It becomes a registered experiment only after explicit approval of the complete specification and the multiple-testing treatment.
+> User approval recorded 2026-12-06. H2 v1 is registered in `research-results/hypotheses/H2-v1.json`. This authorizes registration and implementation planning only. No H2 code, backtest, parameter search, Validation run, or Test access is authorized by this approval.
 
 ## 1. Falsifiable hypothesis
 
@@ -120,7 +120,7 @@ The final-Test bootstrap remains 10,000 replications, seven-calendar-day non-cir
 - Compare with the already completed NO_TRADE, descriptive Buy & Hold, and Random Entry controls. Explain metric comparability limits; Buy & Hold is not a leveraged-perpetual equivalent.
 - H1 v1 remains one attempted hypothesis and must remain in the experiment/multiple-testing history. H2 v1 is a second candidate; it must not replace, erase, or retroactively redefine H1.
 - H2 parameters are fixed at 32 prior candles, 20 prior volume observations, 1.50 volume multiple, and 0.75/0.25 close-location thresholds. No parameter grid, optimization, or post-result threshold changes are permitted.
-- Before any final-Test opening, the protocol must explicitly freeze how multiplicity across H1, H2, and any later candidates is accounted for. The existing nominal 95% bootstrap interval must not be presented as family-wise adjusted evidence unless an approved adjustment is actually applied.
+- Multiplicity is frozen for the current two-candidate family H1 v1 + H2 v1 using Bonferroni at family-wise alpha 0.05. H1 remains counted despite failing Validation and not opening Test. For H2 final-Test inference, use a two-sided 97.5% interval from the same 10,000-replication, seven-day Moving Block Bootstrap; percentile bounds are 1.25% and 98.75%. Acceptance requires the adjusted lower bound to be strictly above zero. This does not alter H1 reports or its historical calculations. Any additional candidate intended to share this untouched Test family must be included before Test access and the multiplicity plan recalculated prospectively.
 - Every run must record hypothesis ID/version, code revision, full configuration hash, frozen dataset reference/hash, report path, and workflow/run provenance.
 
 ## 8. Falsification statement
@@ -131,9 +131,9 @@ A negative result is valid. Do not relax thresholds, alter H2 v1, or open the fi
 
 ## 9. Approval checklist and status
 
-**Current status: NOT APPROVED.**
+**Current status: APPROVED_AND_REGISTERED — NOT IMPLEMENTED OR TESTED.**
 
-Approval must explicitly cover:
+User approval covers the following frozen items:
 
 1. The breakout hypothesis and exact LONG/SHORT/NO_TRADE rules in Section 3.
 2. The 32-candle breakout window, 20-candle volume reference, 1.50 volume multiple, and 0.75/0.25 close-location thresholds.
@@ -142,4 +142,4 @@ Approval must explicitly cover:
 5. The Validation and walk-forward rejection gates.
 6. The requirement to freeze a multiplicity-adjustment method before any final-Test access.
 
-Approval of this specification would authorize only registration and implementation planning for H2 v1, not automatic Test access, parameter optimization, paper trading, testnet, or live execution.
+The approval authorizes registration and implementation planning for H2 v1 only. It does not authorize backtest execution, Validation, final-Test access, parameter optimization, paper trading, testnet, or live execution.
