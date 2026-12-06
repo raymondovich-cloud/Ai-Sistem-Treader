@@ -213,8 +213,12 @@ been independently observed to use this exact internal event sequence.
 5. The position opened by a fill at T is not charged for the funding event
    at T. A flat account still records the explicit event with zero cashflow.
 6. A funding event at the first supplied candle open is included in the
-   lifecycle window and posted before that candle's entry fill. Events at
-   later candle boundaries are posted at the end of the preceding candle.
+   lifecycle window. Because a per-trade lifecycle may begin at the next
+   candle after its signal candle, the caller must pass the actual preceding
+   candle Mark Price close. The lifecycle records that close, then funding,
+   then the first supplied candle's Mark Price open and entry fill. Missing
+   preceding-close data fails closed. Events at later candle boundaries are
+   posted at the end of the preceding candle.
 7. Funding at the exclusive end of the frozen data window is posted before
    the synthetic terminal close, as already specified by the terminal-close
    timestamp convention.
