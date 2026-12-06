@@ -194,7 +194,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current research status: Stage 9.4 implementation and Stage 9.5–9.6 corrected Validation complete for H1 v1; candidate rejected.** The corrected half-open Validation v2 produced 559 completed trades, net expectancy −13.0824 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. The original v1 report is superseded. All six walk-forward folds were negative (0/6 positive versus 5/6 required). The final Test was not opened. Stage 9.3 Random Entry semantic rerun after shared sizing extraction remains pending. No H1 tuning, paper trading, testnet or live execution is implied.
+**Current research status: Stage 9.4 implementation and Stage 9.5–9.6 corrected Validation complete for H1 v1; candidate rejected.** The corrected half-open Validation v2 produced 559 completed trades, net expectancy −13.0824 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. The original v1 report is superseded. All six walk-forward folds were negative (0/6 positive versus 5/6 required). The final Test was not opened. Stage 9.3 Random Entry semantic repeat after lifecycle changes is complete: 1,000/1,000 paths and the approved semantic SHA-256 match. No H1 tuning, paper trading, testnet or live execution is implied.
 
 ## 11. Non-negotiable safety rule
 
@@ -1094,3 +1094,14 @@ This historical status note is superseded: the user froze all remaining protocol
 ## 30. Stage 9.4–9.6 H1 Validation disposition (2026-12-06)
 
 Corrected H1 Validation v2 excludes Funding events at or after the exclusive evaluation end. It produced 559 completed trades, net return −73.13%, net expectancy −13.0824 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. All six walk-forward folds had negative expectancy (0/6 positive versus 5/6 required). H1 is recorded as REJECTED_ON_VALIDATION in research-results/hypotheses/H1-v1.json. The initial v1 report is retained but superseded because it included the Funding event at the exclusive Validation/Test boundary. The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. Stage 9 remains open.
+
+
+## 31. Stage 9.4 — EMA/ATR signal extraction and engine consolidation status (2026-12-06)
+
+The legacy EMA/ATR indicator logic has been extracted to `src/backtesting/ema_atr_strategy.py` as a Decimal, execution-agnostic signal generator. Its `StrategyDecision` carries optional ATR stop distance into `EntryIntent`; the unified lifecycle derives the tick-rounded Stop Loss from actual average entry fill and recalculates it when partial fills change the average.
+
+A synthetic compatibility test compares extracted decisions with actual legacy engine trade entry timestamps and directions. The fixture closes each position before the next crossover to avoid conflating signal parity with the legacy engine's one-position-at-a-time execution gate. This is not a comparison of PnL, fills, fees, Mark Price risk or ledger semantics.
+
+The Stage 9.3 Random Entry semantic regression after lifecycle changes passed: 1,000/1,000 paths, zero failures, semantic SHA-256 `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`. The updated raw gzip hash differs due to provenance `code_revision`, not path-level decisions or accounting values. Latest main commit `d4f98871c610ba0e3b6025eade3fafbddd749f7b` passed 694 tests in both Python workflows.
+
+**Consolidation remains incomplete.** Legacy `engine.py` still contains float-based execution/accounting. The single-dataset CLI passes an obsolete `funding_rate_per_8h` constructor argument. The six-dataset workflow accepts Last-only OHLCV and obtains a one-minute Mark Price proxy for Funding rather than paired Mark OHLC and complete risk metadata. Neither can be safely pointed at the Decimal lifecycle until the data contract is corrected. Do not synthesize Mark candles, substitute Last for Mark, or infer historical Risk Limit values. Keep both legacy paths unsupported for Stage 9 research. Physical removal of the legacy engine remains a separate approval boundary.
