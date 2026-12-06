@@ -86,8 +86,8 @@ matching/ledger sequence has been independently observed:
 Implementation:
 - ValidatedFundingSeries.window() now includes the first-open boundary.
 - run_unified_lifecycle_simulation() validates 15m boundary alignment,
-  posts first-open funding before fills, and posts later funding after
-  preceding-candle protective/liquidation events.
+  posts first-open funding before fills, and posts later funding after the
+  preceding candle's protective/liquidation events and Mark Price close.
 - replay_ledger() permits same-timestamp funding only when funding precedes
   all fills and liquidation settlement; reversed order fails closed.
 - Random Entry no longer rejects candidates merely because the next candle
@@ -99,9 +99,9 @@ Implementation:
   rejection.
 
 GitHub Actions on commit
-2df32c05233e737c8dff8eec288b11faa9e28da7:
-- Python tests: 623 passed.
-- Python unit tests: 623 passed.
+4c4f92b319501d0d4c8c2a2791f7123bdc9a0d55:
+- Python tests: 624 passed.
+- Python unit tests: 624 passed.
 
 The full 1,000 × 1,000 rerun was triggered on code revision
 684c6564b99ff67af34539ce63b07088353cbb05. It must complete all paths
