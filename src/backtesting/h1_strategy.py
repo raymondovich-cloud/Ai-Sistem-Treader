@@ -28,6 +28,7 @@ class H1FeatureSeries:
     ema50_15m: tuple[Decimal | None, ...]
     ema20_1h: tuple[Decimal | None, ...]
     ema50_1h: tuple[Decimal | None, ...]
+    hourly_close_times_ms: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +119,9 @@ def build_h1_features(
         ema50_15m=calculate_ema(tuple(row.close for row in rows_15m), 50),
         ema20_1h=calculate_ema(tuple(row.close for row in rows_1h), 20),
         ema50_1h=calculate_ema(tuple(row.close for row in rows_1h), 50),
+        hourly_close_times_ms=tuple(
+            row.open_time_ms + INTERVAL_1H_MS for row in rows_1h
+        ),
     )
     return rows_15m, rows_1h, features
 
@@ -147,8 +151,9 @@ def evaluate_h1_signal(
 
     current = candles_15m[index_15m]
     decision_ms = current.open_time_ms + INTERVAL_15M_MS
-    hourly_closes = tuple(row.open_time_ms + INTERVAL_1H_MS for row in candles_1h)
-    hourly_index = bisect_right(hourly_closes, decision_ms) - 1
+    if len(features.hourly_close_times_ms) != len(candles_1h):
+        raise ValueError("hourly close-time index must align with 1h candles")
+    hourly_index = bisect_right(features.hourly_close_times_ms, decision_ms) - 1
     hourly = candles_1h[hourly_index] if hourly_index >= 0 else None
 
     current_ema20 = features.ema20_15m[index_15m]
