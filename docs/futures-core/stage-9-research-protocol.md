@@ -273,12 +273,14 @@ The raw gzip SHA-256 is
 `902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`.
 Both Python CI workflows passed 632 tests and Pages build succeeded.
 
-Stage 9.4 is the next gate, but H1 implementation and performance evaluation
-have not started. Before them, freeze the remaining pre-registered inputs:
-chronological train/validation/test boundaries, walk-forward fold schedule,
-and bootstrap block length. Capital, risk budget, leverage, fee, spread/impact
-and funding conventions are already frozen in the Stage 9.3 specification.
-Stage 9.4 must enforce signal at candle N close and earliest execution at
-candle N+1 open, with no-lookahead regression tests. Stage 9.5–9.6 will apply
-the pre-registered chronological splits, open the final test once, and run
-walk-forward evaluation; no final test is opened during Stage 9.4.
+The experiment plan is frozen in Protocol 0.2.0 (user-approved 2026-12-06):
+Train `[2024-12-06T00:00:00Z, 2025-12-06T00:00:00Z)` (365 days), Validation
+`[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` (182 days), Test
+`[2026-06-06T00:00:00Z, 2026-12-06T00:00:00Z)` (183 days); six consecutive
+monthly expanding-history validation folds; seven-calendar-day Moving Block
+Bootstrap with 10,000 replications, seed `20261206`, percentile 95% interval.
+Train is causal indicator history only; H1 has no fitted parameters. The final
+Test remains unopened until H1 implementation and validation decisions are
+frozen. Stage 9.4 is unblocked for implementation and must enforce signal at
+candle N close and earliest execution at candle N+1 open, with no-lookahead
+regression tests. No H1 performance conclusion is yet available.
