@@ -155,11 +155,18 @@ The random control must not inspect H1 results to choose its timestamps, directi
 - The integration test loads the actual committed 730-day ZIP in GitHub
   Actions. This is data-ingestion verification, not a control-performance run.
 
-The NO_TRADE and Buy & Hold functions have hand-calculated unit tests but have
-not yet been run to produce a committed report on the frozen 730-day dataset.
-The integrated 1,000-path Random Entry runner and the evaluation on the
-reference dataset are not yet implemented or executed. No control performance
-report exists yet.
+The NO_TRADE and Buy & Hold functions have hand-calculated unit tests and
+have been executed against the frozen 730-day dataset. The committed report is
+`research-results/baselines/stage-9.3-control-baselines.v1.json`, generated
+from code revision `6ad6975e922344dbe7b44084dfc50f3ef11ebdf8`. Results:
+NO_TRADE final equity 10,000 USDT, net return 0%, drawdown 0%; Buy & Hold gross
+return −55.6014%, net return −55.7097%, maximum drawdown 67.2563%, final equity
+4,429.0270 USDT. Buy & Hold remains an unleveraged spot-like descriptive
+benchmark, not a directly comparable perpetual strategy.
+
+The integrated 1,000-path Random Entry lifecycle runner and its evaluation
+against the reference dataset are not yet implemented or executed. Stage 9.3
+remains open; no H1 performance conclusion is available.
 
 ## 5. Required outputs and checks
 
