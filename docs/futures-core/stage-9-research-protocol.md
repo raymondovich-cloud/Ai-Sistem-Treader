@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0–9.2 complete; Stage 9.3 controls previously closed, with semantic rerun pending after shared risk-sizing extraction; Stage 9.4 H1 implementation and corrected half-open Validation complete — H1 REJECTED ON VALIDATION; all six walk-forward folds negative; final Test remains unopened.  
+**Status:** Stage 9.0–9.2 complete; Stage 9.3 controls closed; shared risk-sizing extraction passed a full 1,000-path semantic rerun (#52); Stage 9.4 H1 implementation and corrected half-open Validation complete — H1 REJECTED ON VALIDATION; all six walk-forward folds negative; final Test remains unopened.  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.2.0
 **Experiment-plan freeze:** approved by user on 2026-12-06  
