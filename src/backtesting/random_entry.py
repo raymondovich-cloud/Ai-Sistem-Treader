@@ -145,8 +145,8 @@ def next_candidate_after(
         raise ValueError("cursor is outside the candidate permutation")
     if isinstance(strictly_after_ms, bool) or not isinstance(strictly_after_ms, int):
         raise ValueError("strictly_after_ms must be an integer")
-    if strictly_after_ms < 0:
-        raise ValueError("strictly_after_ms must be non-negative")
+    if strictly_after_ms < -1:
+        raise ValueError("strictly_after_ms must be at least -1")
     if previous_candidate_ms is not None and (
         isinstance(previous_candidate_ms, bool)
         or not isinstance(previous_candidate_ms, int)
