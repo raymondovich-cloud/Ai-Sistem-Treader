@@ -400,6 +400,7 @@ def run_unified_lifecycle_simulation(
     take_profit_r_multiple: Decimal | None = None,
     close_at_end: bool = False,
     market_bars_start_index: int = 0,
+    prior_mark_price_close: Decimal | None = None,
     arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
     funding_events: Sequence[FundingSettlementEvent] = (),
     one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
@@ -465,6 +466,21 @@ def run_unified_lifecycle_simulation(
             raise ValueError(
                 "funding settlement timestamp is not aligned to candle boundary"
             )
+    first_open_funding = _funding_at_timestamp(funding, first_open)
+    if first_open_funding and prior_mark_price_close is None:
+        raise ValueError(
+            "funding at the first lifecycle open requires the preceding candle Mark Price close"
+        )
+    if prior_mark_price_close is not None:
+        if (
+            not isinstance(prior_mark_price_close, Decimal)
+            or not prior_mark_price_close.is_finite()
+            or prior_mark_price_close <= _ZERO
+            or not ledger_config.instrument.min_price
+            <= prior_mark_price_close
+            <= ledger_config.instrument.max_price
+        ):
+            raise ValueError("prior_mark_price_close must be a valid instrument Decimal price")
 
     events: list[LedgerEvent] = []
     ledger = replay_ledger(ledger_config, events)
@@ -531,12 +547,20 @@ def run_unified_lifecycle_simulation(
     for row in rows:
         timestamp = row.last_price.timestamp_ms
         candle_end = timestamp + candle_interval_ms
-        # Boundary funding must be replayed after the preceding candle's
-        # close/intrabar events but before this candle's Mark Price open
-        # observation and any fills at the shared timestamp. For the first
-        # supplied candle there is no preceding row in this lifecycle slice,
-        # so this call posts that boundary event before the open observation.
-        # Later calls are idempotent because the prior candle already posted it.
+        # Boundary funding is ordered between the preceding candle's
+        # Mark Price close and this candle's Mark Price open/fills. A lifecycle
+        # slice may begin at the first execution candle, so the caller supplies
+        # the actual preceding close when funding exists at that first open.
+        if timestamp == first_open and first_open_funding:
+            if prior_mark_price_close is None:
+                raise ValueError("missing preceding Mark Price close for first-open funding")
+            events.append(MarkPriceEvent(
+                event_id=f"lifecycle-prior-mark-close-{timestamp}",
+                timestamp_ms=timestamp,
+                mark_price=prior_mark_price_close,
+            ))
+        # Later boundaries were already posted by the preceding candle's
+        # close handler; this idempotent call also covers the first open.
         append_funding_events(_funding_at_timestamp(funding, timestamp))
         events.append(MarkPriceEvent(
             event_id=f"lifecycle-mark-open-{timestamp}",
