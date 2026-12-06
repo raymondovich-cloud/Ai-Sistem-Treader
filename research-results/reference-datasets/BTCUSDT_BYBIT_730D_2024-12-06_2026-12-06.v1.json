@@ -130,8 +130,8 @@
     "SHA-256 agreement proves internal byte consistency against the supplied manifest; it does not cryptographically authenticate the original Bybit responses."
   ],
   "experiment_use": {
-    "allowed_now": "Reference input may be used for Stage 9.3 baseline design and evaluation after baseline assumptions are frozen.",
-    "blocked_until_stage_9_3_complete": "H1 strategy implementation and performance backtesting.",
+    "allowed_now": "Stage 9.3 controls are complete. This frozen reference may be used for subsequent Stage 9 research only under the pre-registered protocol and unchanged dataset identity.",
+    "blocked_until_experiment_plan_freeze": "H1 implementation and performance evaluation remain blocked until chronological train/validation/test boundaries, walk-forward fold schedule, and bootstrap block length are frozen.",
     "prohibited": "Synthetic gap filling, cross-exchange substitution, mixing another bundle, or modifying this frozen archive in place."
   }
 }
