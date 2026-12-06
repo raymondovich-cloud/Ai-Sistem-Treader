@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 NO_TRADE and descriptive Buy & Hold results committed; dynamic 2R and synthetic terminal close integrated in lifecycle; Random Entry paths in progress; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 NO_TRADE and descriptive Buy & Hold results committed; dynamic 2R and synthetic terminal close integrated in lifecycle; Random Entry timestamp sampling (1,000 unique chronological candidates per path) integrated; lifecycle paths in progress; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
