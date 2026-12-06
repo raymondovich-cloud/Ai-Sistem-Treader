@@ -40,8 +40,11 @@ class ProtectiveExitConfig:
     stop_loss_source: TriggerSource | None = None
     take_profit_price: Decimal | None = None
     take_profit_source: TriggerSource | None = None
+    allow_empty: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.allow_empty, bool):
+            raise ValueError("allow_empty must be a boolean")
         for name in ("stop_loss", "take_profit"):
             price = getattr(self, f"{name}_price")
             source = getattr(self, f"{name}_source")
