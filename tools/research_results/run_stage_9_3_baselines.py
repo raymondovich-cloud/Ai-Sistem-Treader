@@ -1,4 +1,4 @@
-"""Run Stage 9.3 non-perpetual control baselines on the frozen Bybit ZIP."""
+"""Run Stage 9.3 NO_TRADE, Buy & Hold and Random Entry controls on frozen Bybit data."""
 from __future__ import annotations
 
 import argparse
