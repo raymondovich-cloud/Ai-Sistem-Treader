@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "research-results/inbox/*.zip"
+      - ".github/workflows/research-results-intake.yml"
   workflow_dispatch:
     inputs:
       archive:
@@ -22,6 +23,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Select uploaded archive
         id: select
@@ -29,25 +32,34 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ARCHIVE: ${{ inputs.archive }}
-          COMMIT_ADDED: ${{ join(github.event.commits.*.added, ' ') }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             archive="$INPUT_ARCHIVE"
           else
             archive=""
+            mapfile -t changed_files < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")
             for candidate in research-results/inbox/*.zip; do
               [ -f "$candidate" ] || continue
-              if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq "$candidate"; then
+              if printf '%s\\n' "${changed_files[@]}" | grep -Fxq "$candidate"; then
                 archive="$candidate"
                 break
               fi
             done
+
+            # A workflow-only push can safely reprocess a single existing archive.
+            if [ -z "$archive" ]; then
+              mapfile -t existing_archives < <(find research-results/inbox -maxdepth 1 -type f -name '*.zip' -print | sort)
+              if [ "${#existing_archives[@]}" -eq 1 ]; then
+                archive="${existing_archives[0]}"
+              fi
+            fi
           fi
-          case "$archive" in
-            research-results/inbox/*.zip) ;;
-            *) echo "No ZIP archive selected in research-results/inbox/" >&2; exit 1 ;;
-          esac
+
+          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._-]*\\.zip$ ]]; then
+            echo "Select exactly one ZIP directly inside research-results/inbox/." >&2
+            exit 1
+          fi
           [ -f "$archive" ] || { echo "Archive not found: $archive" >&2; exit 1; }
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
           echo "report=research-results/reports/$(basename "${archive%.zip}").report.json" >> "$GITHUB_OUTPUT"
@@ -82,11 +94,24 @@ jobs:
               return;
             }
             const content = fs.readFileSync(path, 'utf8');
+            let sha;
+            try {
+              const existing = await github.rest.repos.getContent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                path,
+                ref: context.ref.replace('refs/heads/', '')
+              });
+              if (!Array.isArray(existing.data)) sha = existing.data.sha;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
             await github.rest.repos.createOrUpdateFileContents({
               owner: context.repo.owner,
               repo: context.repo.repo,
               path,
               message: 'data: add research bundle intake report',
               content: Buffer.from(content).toString('base64'),
-              branch: context.ref.replace('refs/heads/', '')
+              branch: context.ref.replace('refs/heads/', ''),
+              ...(sha ? { sha } : {})
             });
