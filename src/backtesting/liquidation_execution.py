@@ -226,7 +226,10 @@ def simulate_liquidation_execution(
             rounding = ROUND_CEILING if order_side == "BUY" else ROUND_FLOOR
             execution = (raw / instrument.tick_size).to_integral_value(rounding=rounding) * instrument.tick_size
             fee = fill_qty * execution * ledger_config.taker_fee_rate
-            fill = Fill(ts, order_side, fill_qty, reference, execution, participation, slip_bps, fee)
+            fill = Fill(
+                ts, order_side, fill_qty, reference, execution, participation,
+                slip_bps, fee, execution_config.fixed_spread_bps, impact_bps,
+            )
             fills.append(fill)
             filled = fill_qty
             events.append(FillEvent(

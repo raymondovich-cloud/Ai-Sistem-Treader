@@ -398,4 +398,6 @@ def test_fixed_impact_is_constant_per_fill_and_separate_from_spread():
     )
     assert result.fills[0].participation_rate == D("0.1")
     assert result.fills[0].slippage_bps == D("2")
+    assert result.fills[0].spread_bps == D("1")
+    assert result.fills[0].impact_bps == D("1")
     assert result.fills[0].execution_price == D("50010.0")

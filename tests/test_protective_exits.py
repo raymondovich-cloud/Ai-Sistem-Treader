@@ -416,3 +416,36 @@ def test_runner_uses_validated_one_minute_bars_for_exit_order_and_partial_slices
     assert result.arbitration is not None
     assert result.arbitration.resolution == "one_minute"
     assert result.ledger.final.signed_position_quantity == D("0")
+
+
+
+def test_protective_exit_uses_fixed_impact_and_exposes_cost_components():
+    instrument = make_instrument()
+    market = market_bar(
+        last_open="50000", last_high="50100", last_low="48900",
+        mark_open="50000", mark_high="50100", mark_low="48900",
+    )
+    config = PartialFillConfig(
+        entry_participation_rate=D("1"),
+        stop_exit_participation_rate=D("1"),
+        policy="cancel",
+        max_candles=1,
+        fixed_spread_bps=D("1"),
+        impact_bps_at_full_participation=D("99"),
+        fee_rate=D("0"),
+        fixed_impact_bps=D("1"),
+    )
+    result = simulate_protective_exit_candle(
+        side="LONG",
+        open_position_quantity=D("0.010"),
+        market_bar=market,
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        partial_fill=config,
+        instrument=instrument,
+    )
+    assert result.fills[0].slippage_bps == D("2")
+    assert result.fills[0].spread_bps == D("1")
+    assert result.fills[0].impact_bps == D("1")
+    assert result.fills[0].reference_open == D("49000")

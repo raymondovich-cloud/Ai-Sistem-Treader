@@ -158,6 +158,8 @@ class Fill:
     participation_rate: Decimal
     slippage_bps: Decimal
     fee: Decimal
+    spread_bps: Decimal = Decimal("0")
+    impact_bps: Decimal = Decimal("0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,6 +336,8 @@ def simulate_partial_fills(
             participation_rate=participation,
             slippage_bps=slippage_bps,
             fee=fee,
+            spread_bps=config.fixed_spread_bps,
+            impact_bps=impact_bps,
         ))
         remaining -= slice_quantity
 

@@ -318,3 +318,5 @@ def test_liquidation_ioc_supports_fixed_impact_per_execution(config):
     )
     assert result.fills
     assert result.fills[0].slippage_bps == D("2")
+    assert result.fills[0].spread_bps == D("1")
+    assert result.fills[0].impact_bps == D("1")

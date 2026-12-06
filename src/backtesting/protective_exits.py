@@ -204,10 +204,12 @@ def simulate_protective_exit_candle(
     candles_used = state.candles_used + 1
     if quantity > _ZERO:
         participation = quantity / last.volume_base if last.volume_base > _ZERO else _ZERO
-        slippage_bps = (
-            partial_fill.fixed_spread_bps
-            + partial_fill.impact_bps_at_full_participation * participation
+        impact_bps = (
+            partial_fill.fixed_impact_bps
+            if partial_fill.fixed_impact_bps is not None
+            else partial_fill.impact_bps_at_full_participation * participation
         )
+        slippage_bps = partial_fill.fixed_spread_bps + impact_bps
         fraction = slippage_bps / _BPS
         raw_price = reference * (
             _ONE + fraction if order_side == "BUY" else _ONE - fraction
@@ -222,11 +224,13 @@ def simulate_protective_exit_candle(
             timestamp_ms=last.timestamp_ms,
             order_side=order_side,
             quantity=quantity,
-            reference_open=last.open,
+            reference_open=reference,
             execution_price=execution_price,
             participation_rate=participation,
             slippage_bps=slippage_bps,
             fee=fee,
+            spread_bps=partial_fill.fixed_spread_bps,
+            impact_bps=impact_bps,
         ),)
         remaining -= quantity
 
