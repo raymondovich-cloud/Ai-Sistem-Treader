@@ -1750,3 +1750,14 @@ H2 v1 is registered and user-approved. Implementation is limited to the frozen s
 - Legacy `engine.py` remains float-based and is retained only as a parity-test reference. The single-dataset CLI and six-dataset CLI now fail closed; the six-dataset Actions workflow is explicitly disabled. Its bundle still lacks paired Mark OHLC and complete Funding/instrument/risk metadata. No Last→Mark substitution, synthetic Mark candles, or historical metadata assumptions are allowed.
 
 **Status:** strategy signal extraction and lifecycle support are implemented and regression-tested; full engine consolidation remains open pending a compatible paired-data contract and explicit migration of remaining legacy callers. H2 remains implemented but not historically evaluated; no H2 Validation or final-Test access occurred.
+
+
+### Legacy bundle adapter retirement and controlled parity (2026-12-06)
+
+The disabled six-dataset CLI has been reduced to a fail-closed stub. The old Last-only CSV parser and the Funding adapter that sampled a one-minute Mark Price candle as a settlement proxy were removed, along with the HTTP client and legacy-engine imports. The six-dataset Actions workflow remains explicitly disabled. The single-dataset CLI is also a fail-closed stub.
+
+A controlled synthetic one-trade test now compares the legacy float engine with the Decimal lifecycle on the same Last OHLC and EMA/ATR decision. A separate synthetic Mark OHLC series is supplied to the lifecycle and happens to equal Last only in this test fixture; it is not historical Mark data. The test uses zero fees, funding, spread and impact, complete fills and no liquidation. It verifies event timestamps/prices, quantity, realized PnL, fee/funding reconciliation and final balance. Decimal risk sizing matches the legacy risk quantity on the same zero-cost vector. This is not full execution-model parity and does not establish parity under production costs, partial fills, Mark/Last divergence, liquidation, Funding or historical portfolio paths.
+
+CI on commit 221222fbd8ebef82c6688b71d3b9bd31f971e173: Python tests 693 passed (run 47675054118); Python unit tests 693 passed (run 47675054174). Local pytest was not run because the environment could not resolve GitHub for a clone. H2 Validation and final-Test access remain untouched.
+
+The post-dynamic-stop Stage 9.3 Random Entry semantic regression is still pending: run 47673337441 remained in progress at last inspection and run 47674664972 was cancelled. Do not treat the earlier frozen semantic SHA report as post-change evidence.
