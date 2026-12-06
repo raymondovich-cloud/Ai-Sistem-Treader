@@ -74,7 +74,7 @@ def build_validation_report(
         validation_reasons.append("walk_forward_positive_fold_requirement_failed")
     return {
         "schema_version": 1,
-        "experiment_id": "H1_STAGE_9_4_VALIDATION_V1",
+        "experiment_id": "H1_STAGE_9_4_VALIDATION_V2",
         "status": "COMPLETED",
         "strategy_id": "H1",
         "strategy_version": "1.0.0",
