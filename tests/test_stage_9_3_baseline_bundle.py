@@ -13,7 +13,7 @@ HEADER = (
 def row(timestamp: int, open_price: str = "100") -> str:
     minute = timestamp // 60_000
     return (
-        f"2024-12-06T00:{minute:02d}:00Z,{timestamp},BTCUSDT,15m,LAST_PRICE,"
+        f"1970-01-01T00:{minute:02d}:00Z,{timestamp},BTCUSDT,15m,LAST_PRICE,"
         f"{open_price},102,99,101,1,100,true,valid\n"
     )
 
