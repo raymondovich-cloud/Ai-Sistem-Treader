@@ -224,11 +224,22 @@ The 5%/10% participation caps and three-candle carry duration are explicit,
 un-calibrated scenario assumptions selected for reproducibility and a bounded
 fill horizon. Stage 9.7 must test their sensitivity.
 
-The 2R target must be computed from the actual weighted-average entry fill
-price and the signal-candle stop. This remains an integration requirement for
-the unified lifecycle runner. Do not report Random Entry performance paths
-until dynamic 2R and terminal close settlement are implemented and covered
-by lifecycle regression tests.
+The unified lifecycle runner now accepts a frozen positive Decimal R-multiple
+and calculates the target from the actual weighted-average entry fill price
+and signal-candle stop on every entry-fill update. Stage 9.3 Random Entry uses
+2R. A non-protective stop after actual fills fails closed. LONG/SHORT tests
+cover the exact target calculation and partial-entry average-price behavior.
+
+The unified runner now performs the frozen synthetic terminal close when a
+position remains open at data exhaustion: full residual quantity at the last
+closed Last Price close, adverse spread and fixed impact, taker fee, and
+adverse tick rounding. The synthetic Fill timestamp is one millisecond after
+the exclusive dataset end so a funding event exactly at the boundary is
+posted first. This is terminal accounting, not an executable-liquidity claim;
+reports must expose the terminal fill and its quantity/costs.
+
+Random Entry performance paths are still blocked until the 1,000-path runner
+is integrated and tested.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.

@@ -517,3 +517,133 @@ def test_zero_fill_at_end_of_data_is_expired_and_reports_unfilled_quantity():
     assert result.filled_entry_quantity == D("0")
     assert result.unfilled_entry_quantity == D("0.010")
     assert result.final_position_quantity == D("0")
+
+
+
+def test_dynamic_two_r_target_uses_weighted_average_actual_entry_fill_long():
+    rows = (
+        market_bar(
+            last_open="50000", last_high="50100", last_low="49900",
+            last_close="50000", volume="0.010",
+        ),
+        market_bar(
+            2 * INTERVAL, last_open="51000", last_high="53600",
+            last_low="50900", last_close="53500", volume="0.010",
+            mark_open="51000", mark_high="53600", mark_low="50900",
+            mark_close="53500",
+        ),
+    )
+    result = run(
+        quantity="0.010",
+        partial=partial_config(entry_rate="0.5", exit_rate="1"),
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        bars=rows,
+        take_profit_r_multiple=D("2"),
+    )
+    assert result.status == "closed"
+    assert result.ledger.final.average_entry_price is None
+    assert sum((fill.quantity for fill in result.entry_fills), D("0")) == D("0.010")
+    assert result.entry_fills[0].execution_price == D("50000")
+    assert result.entry_fills[1].execution_price == D("51000")
+    # Average entry 50,500; risk 1,500; 2R target 53,500.
+    assert result.protective_reason == "take_profit"
+    assert result.protective_fills[0].execution_price == D("53500")
+    assert result.terminal_close_fill is None
+
+
+def test_dynamic_two_r_target_uses_actual_average_entry_short():
+    result = run(
+        side="SHORT",
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("51000"), stop_loss_source="last_price"
+        ),
+        bars=(market_bar(
+            last_open="50000", last_high="50100", last_low="47900",
+            last_close="48000", mark_open="50000", mark_high="50100",
+            mark_low="47900", mark_close="48000",
+        ),),
+        take_profit_r_multiple=D("2"),
+    )
+    assert result.status == "closed"
+    assert result.protective_reason == "take_profit"
+    # Average entry 50,000; risk 1,000; 2R target 48,000.
+    assert result.protective_fills[0].execution_price == D("48000")
+    assert result.final_position_quantity == D("0")
+
+
+def test_dynamic_target_rejects_stop_that_is_not_protective_after_actual_fill():
+    with pytest.raises(ValueError, match="Stop Loss non-protective"):
+        run(
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("50000"), stop_loss_source="last_price"
+            ),
+            bars=(market_bar(last_open="49900", last_high="50100",
+                             last_low="49800", mark_open="49900",
+                             mark_high="50100", mark_low="49800"),),
+            take_profit_r_multiple=D("2"),
+        )
+
+
+def test_synthetic_end_of_data_close_flattens_long_with_adverse_fixed_costs():
+    partial = PartialFillConfig(
+        entry_participation_rate=D("1"), stop_exit_participation_rate=D("1"),
+        policy="carry", max_candles=3, fixed_spread_bps=D("1"),
+        impact_bps_at_full_participation=D("0"), fee_rate=D("0.001"),
+        fixed_impact_bps=D("1"),
+    )
+    result = run(
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49000"), stop_loss_source="last_price"
+        ),
+        partial=partial,
+        bars=(market_bar(last_close="50100", mark_close="50100"),),
+    )
+    fill = result.terminal_close_fill
+    assert result.status == "closed"
+    assert fill is not None
+    assert fill.order_side == "SELL"
+    assert fill.quantity == D("0.010")
+    assert fill.timestamp_ms == 2 * INTERVAL + 1
+    assert fill.reference_open == D("50100")
+    assert fill.spread_bps == D("1")
+    assert fill.impact_bps == D("1")
+    assert fill.execution_price == D("50089.9")
+    assert result.final_position_quantity == D("0")
+    assert result.ledger.final.equity == result.ledger.final.balance
+    assert result.transitions[-1].cause == "synthetic_end_of_data_close"
+
+
+def test_synthetic_end_of_data_close_flattens_short_adversely():
+    partial = PartialFillConfig(
+        entry_participation_rate=D("1"), stop_exit_participation_rate=D("1"),
+        policy="carry", max_candles=3, fixed_spread_bps=D("1"),
+        impact_bps_at_full_participation=D("0"), fee_rate=D("0.001"),
+        fixed_impact_bps=D("1"),
+    )
+    result = run(
+        side="SHORT",
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("51000"), stop_loss_source="last_price"
+        ),
+        partial=partial,
+        bars=(market_bar(last_close="49900", mark_close="49900"),),
+    )
+    fill = result.terminal_close_fill
+    assert result.status == "closed"
+    assert fill is not None
+    assert fill.order_side == "BUY"
+    assert fill.execution_price == D("49910.0")
+    assert result.final_position_quantity == D("0")
+
+
+def test_dynamic_take_profit_rejects_static_take_profit_configuration():
+    with pytest.raises(ValueError, match="dynamic and static"):
+        run(
+            protective=ProtectiveExitConfig(
+                stop_loss_price=D("49000"), stop_loss_source="last_price",
+                take_profit_price=D("52000"), take_profit_source="last_price",
+            ),
+            take_profit_r_multiple=D("2"),
+        )

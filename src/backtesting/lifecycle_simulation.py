@@ -7,7 +7,7 @@ matching-engine replica.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from typing import Literal, Mapping, Sequence
 
 from src.backtesting.integrated_simulation import EntryIntent
@@ -77,6 +77,7 @@ class UnifiedLifecycleResult:
     entry_fills: tuple[Fill, ...]
     protective_reason: ExitReason | None
     protective_fills: tuple[Fill, ...]
+    terminal_close_fill: Fill | None
     protective_state: ProtectiveExitState
     liquidation_results: tuple[LiquidationExecutionResult, ...]
     funding_event_ids: tuple[str, ...]
@@ -183,6 +184,49 @@ def _selected_protective_config(
     )
 
 
+
+def _dynamic_take_profit_config(
+    *,
+    protective: ProtectiveExitConfig,
+    side: PositionSide,
+    average_entry_price: Decimal,
+    instrument,
+    risk_multiple: Decimal | None,
+) -> ProtectiveExitConfig:
+    if risk_multiple is None:
+        return protective
+    stop = protective.stop_loss_price
+    if stop is None or protective.stop_loss_source is None:
+        raise ValueError("dynamic R-multiple target requires a configured Stop Loss")
+    risk_distance = (
+        average_entry_price - stop if side == "LONG" else stop - average_entry_price
+    )
+    if risk_distance <= _ZERO:
+        raise ValueError("actual average entry fill makes the Stop Loss non-protective")
+    raw_target = (
+        average_entry_price + risk_distance * risk_multiple
+        if side == "LONG"
+        else average_entry_price - risk_distance * risk_multiple
+    )
+    rounding = ROUND_FLOOR if side == "LONG" else ROUND_CEILING
+    target = (
+        (raw_target / instrument.tick_size).to_integral_value(rounding=rounding)
+        * instrument.tick_size
+    )
+    if not instrument.min_price <= target <= instrument.max_price:
+        raise ValueError("dynamic Take Profit is outside instrument price filters")
+    if (side == "LONG" and target <= average_entry_price) or (
+        side == "SHORT" and target >= average_entry_price
+    ):
+        raise ValueError("dynamic Take Profit is not beyond the average entry price")
+    return ProtectiveExitConfig(
+        stop_loss_price=stop,
+        stop_loss_source=protective.stop_loss_source,
+        take_profit_price=target,
+        take_profit_source="last_price",
+    )
+
+
 def run_unified_lifecycle_simulation(
     *,
     intent: EntryIntent,
@@ -192,6 +236,7 @@ def run_unified_lifecycle_simulation(
     partial_fill: PartialFillConfig,
     protective: ProtectiveExitConfig,
     liquidation: LiquidationExecutionConfig,
+    take_profit_r_multiple: Decimal | None = None,
     arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
     funding_events: Sequence[FundingSettlementEvent] = (),
     one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
@@ -203,6 +248,13 @@ def run_unified_lifecycle_simulation(
     refinements are validated against every parent candle before being used.
     """
     parents = _validate_market_series(intent, market_bars, interval_ms)
+    if take_profit_r_multiple is not None:
+        if not isinstance(take_profit_r_multiple, Decimal) or not take_profit_r_multiple.is_finite() or take_profit_r_multiple <= _ZERO:
+            raise ValueError("take_profit_r_multiple must be a finite positive Decimal")
+        if protective.take_profit_price is not None:
+            raise ValueError("dynamic and static Take Profit cannot be configured together")
+        if protective.stop_loss_price is None:
+            raise ValueError("dynamic Take Profit requires a Stop Loss")
     if partial_fill.fee_rate != ledger_config.taker_fee_rate:
         raise ValueError("entry/protective fee_rate must match ledger taker_fee_rate")
 
@@ -241,6 +293,7 @@ def run_unified_lifecycle_simulation(
     ledger = replay_ledger(ledger_config, events)
     entry_fills: list[Fill] = []
     protective_fills: list[Fill] = []
+    terminal_close_fill: Fill | None = None
     liquidation_results: list[LiquidationExecutionResult] = []
     arbitration_results: list[IntrabarArbitrationResult] = []
     processed_funding: list[str] = []
@@ -338,6 +391,13 @@ def run_unified_lifecycle_simulation(
             adverse_mark = (
                 row.mark_price.low if intent.side == "LONG" else row.mark_price.high
             )
+            effective_protective = _dynamic_take_profit_config(
+                protective=protective,
+                side=intent.side,
+                average_entry_price=snapshot.average_entry_price,
+                instrument=ledger_config.instrument,
+                risk_multiple=take_profit_r_multiple,
+            )
             adjusted = calculate_adjusted_isolated_liquidation_price(
                 side=intent.side,
                 quantity=quantity,
@@ -350,7 +410,7 @@ def run_unified_lifecycle_simulation(
                 side=intent.side,
                 market_bar=row,
                 protective=(
-                    None if protective_disabled or protective_state.active else protective
+                    None if protective_disabled or protective_state.active else effective_protective
                 ),
                 liquidation_price=adjusted.liquidation_price,
                 interval_ms=candle_interval_ms,
@@ -431,7 +491,7 @@ def run_unified_lifecycle_simulation(
                         "funding settlement and intrabar protective exit share a candle; event order is ambiguous"
                     )
                 selected = (
-                    _selected_protective_config(protective, protective_reason)
+                    _selected_protective_config(effective_protective, protective_reason)
                     if protective_triggered and protective_reason is not None
                     else protective
                 )
@@ -501,6 +561,58 @@ def run_unified_lifecycle_simulation(
         ))
         ledger = refresh_ledger()
 
+    if terminal_status is None and ledger.final.signed_position_quantity != _ZERO:
+        # Stage 9.3 synthetic terminal accounting: close the full residual at
+        # the last closed Last Price close, one millisecond after the window
+        # boundary so any funding settlement exactly at that boundary posts first.
+        if partial_fill.fixed_impact_bps is None:
+            raise ValueError("synthetic end-of-data close requires fixed_impact_bps")
+        quantity = abs(ledger.final.signed_position_quantity)
+        order_side = "SELL" if intent.side == "LONG" else "BUY"
+        reference = parents[-1].last_price.close
+        impact_bps = partial_fill.fixed_impact_bps
+        slippage_bps = partial_fill.fixed_spread_bps + impact_bps
+        slippage_fraction = slippage_bps / Decimal("10000")
+        raw_price = reference * (
+            Decimal("1") - slippage_fraction
+            if order_side == "SELL"
+            else Decimal("1") + slippage_fraction
+        )
+        if raw_price <= _ZERO:
+            raise ValueError("synthetic end-of-data close produced a non-positive price")
+        rounding = ROUND_FLOOR if order_side == "SELL" else ROUND_CEILING
+        execution_price = (
+            (raw_price / ledger_config.instrument.tick_size).to_integral_value(rounding=rounding)
+            * ledger_config.instrument.tick_size
+        )
+        if not ledger_config.instrument.min_price <= execution_price <= ledger_config.instrument.max_price:
+            raise ValueError("synthetic end-of-data fill is outside instrument price filters")
+        fee = quantity * execution_price * partial_fill.fee_rate
+        terminal_close_fill = Fill(
+            timestamp_ms=final_close + 1,
+            order_side=order_side,
+            quantity=quantity,
+            reference_open=reference,
+            execution_price=execution_price,
+            participation_rate=Decimal("0"),
+            slippage_bps=slippage_bps,
+            fee=fee,
+            spread_bps=partial_fill.fixed_spread_bps,
+            impact_bps=impact_bps,
+        )
+        events.append(fill_event_from_partial_fill(
+            terminal_close_fill,
+            event_id=f"lifecycle-end-of-data-close-{final_close + 1}",
+            reason="exit",
+        ))
+        if entry_remaining > _ZERO and not entry_expired:
+            entry_cancelled = True
+        ledger = refresh_ledger()
+        if ledger.final.signed_position_quantity != _ZERO:
+            raise ValueError("synthetic end-of-data close did not flatten the position")
+        terminal_status = "closed"
+        transition(final_close + 1, "CLOSED", "synthetic_end_of_data_close")
+
     if terminal_status is None:
         if ledger.final.signed_position_quantity != _ZERO:
             terminal_status = "open_at_end"
@@ -541,6 +653,7 @@ def run_unified_lifecycle_simulation(
         entry_fills=tuple(entry_fills),
         protective_reason=protective_reason,
         protective_fills=tuple(protective_fills),
+        terminal_close_fill=terminal_close_fill,
         protective_state=protective_state,
         liquidation_results=tuple(liquidation_results),
         funding_event_ids=tuple(processed_funding),

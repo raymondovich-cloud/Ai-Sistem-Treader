@@ -1137,3 +1137,26 @@ tests. These settings are uncalibrated scenario assumptions, not historical
 order-book measurements. The unified lifecycle runner still needs dynamic
 2R target calculation from actual average entry fills and explicit terminal
 close settlement. Random Entry remains unexecuted and Stage 9.3 remains open.
+
+
+### Stage 9.3 lifecycle integration checkpoint — dynamic 2R and terminal close
+
+The unified runner in `src/backtesting/lifecycle_simulation.py` now supports
+`take_profit_r_multiple` as a positive Decimal. When enabled, static Take
+Profit is forbidden; the target is derived from the current actual
+weighted-average entry fill and configured Stop Loss, rounded to tickSize
+without reducing the target's protective relationship. The target is refreshed
+after each partial entry fill. If actual fills make the stop non-protective,
+the run fails closed. Stage 9.3 uses 2R.
+
+At data exhaustion, any remaining position is synthetically closed in the
+same ledger at the last closed Last Price candle close, with adverse spread,
+fixed impact, taker fee, and tick rounding. The event timestamp is dataset end
++ 1 ms, after any funding settlement exactly at the exclusive dataset end.
+The returned `terminal_close_fill` exposes the quantity, reference, execution
+price, fee and cost components. This is terminal accounting only, not a
+claim of available real-market liquidity.
+
+Added LONG/SHORT, partial-entry weighted-average, invalid-stop, static/dynamic
+configuration conflict, and terminal adverse-cost regression coverage.
+Random Entry has not yet been integrated or run; Stage 9.3 remains open.
