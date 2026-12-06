@@ -820,3 +820,15 @@ def test_validated_funding_series_uses_the_same_exclusive_inclusive_window():
         first_open_ms=INTERVAL, final_close_ms=3 * INTERVAL
     )
     assert tuple(item.event_id for item in window) == ("inside", "end")
+
+
+
+def test_prevalidated_series_are_immutable_after_validation():
+    market = ValidatedExecutionMarketSeries((market_bar(INTERVAL),), INTERVAL)
+    funding = ValidatedFundingSeries((
+        FundingSettlementEvent("immutable", INTERVAL, D("0"), D("50000")),
+    ))
+    with pytest.raises(AttributeError):
+        market.interval_ms = 1
+    with pytest.raises(AttributeError):
+        funding._timestamps = ()
