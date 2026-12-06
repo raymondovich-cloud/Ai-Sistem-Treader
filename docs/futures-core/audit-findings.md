@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 historical data acquisition and semantic quality audit is complete for 730 days, with documented limitations. Stage 9.1 hypothesis specification was approved by the user on 2026-12-06 and is complete; Stage 9.2 dataset freeze is next. No performance testing is authorized before the dataset and baseline gates. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 control baselines are next. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -36,7 +36,7 @@
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
 
-The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Next is Stage 9.2: freeze the exact dataset artifact/range/manifest/hash, followed by Stage 9.3 baselines. No strategy performance run is authorized before those gates. The user confirmed the 12-month target with a 24-month extension if all required series were complete; the 730-day extension has now passed.
+The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Stage 9.2 is now complete: exact dataset artifact, range, manifests, payload hashes, and Git object identity are pinned in [the frozen reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Next is Stage 9.3 control baselines. No H1 implementation or strategy performance run is authorized before Stage 9.3 is complete. The 730-day extension passed the Stage 9.0 semantic audit with the limitations below.
 
 No strategy code is part of Stage 9.0 or Stage 9.1. Before Stage 9.4 strategy implementation and performance testing, retain the following data limitations explicitly:
 - Last Price 15m and 1h;
