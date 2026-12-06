@@ -303,8 +303,8 @@ class LedgerReplaySession:
             self.post_funding_seen = True
         # Apply the same Decimal transition logic as replay_ledger, but once.
         if isinstance(event, MarkPriceEvent):
-            price = _decimal(event.self.mark_price, "self.mark_price")
-            _positive(price, "self.mark_price")
+            price = _decimal(event.mark_price, "mark_price")
+            _positive(price, "mark_price")
             if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
                 raise ValueError("Mark Price is outside instrument price filters")
             self.mark_price = price
@@ -382,8 +382,8 @@ class LedgerReplaySession:
 
         elif isinstance(event, FundingSettlementEvent):
             rate = _decimal(event.funding_rate, "funding_rate")
-            price = _decimal(event.self.mark_price, "funding self.mark_price")
-            _positive(price, "funding self.mark_price")
+            price = _decimal(event.mark_price, "funding mark_price")
+            _positive(price, "funding mark_price")
             if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
                 raise ValueError("funding Mark Price is outside instrument price filters")
             # Positive funding: longs pay, shorts receive. Negative funding reverses it.
@@ -398,7 +398,7 @@ class LedgerReplaySession:
                     side = "LONG" if self.signed_quantity > _ZERO else "SHORT"
                     required_im = calculate_isolated_margin(
                         side=side, quantity=abs(self.signed_quantity),
-                        entry_price=self.average_entry_price, self.mark_price=price,
+                        entry_price=self.average_entry_price, mark_price=price,
                         leverage=self.config.leverage, tiers=self.config.risk_tiers,
                         taker_fee_rate=self.config.taker_fee_rate,
                     ).initial_margin
@@ -452,18 +452,18 @@ class LedgerReplaySession:
                 raise ValueError("withdrawal would consume isolated position margin")
 
         self.snapshots.append(_snapshot(
-            self.config=self.config,
+            config=self.config,
             timestamp_ms=event.timestamp_ms,
-            self.realized_pnl=self.realized_pnl,
-            self.fees_paid=self.fees_paid,
-            self.funding_cashflow=self.funding_cashflow,
-            self.external_cashflows=self.external_cashflows,
-            self.signed_quantity=self.signed_quantity,
-            self.average_entry_price=self.average_entry_price,
-            self.mark_price=self.mark_price,
-            self.isolated_position_margin=self.isolated_position_margin,
-            self.liquidation_bankruptcy_price=self.liquidation_bankruptcy_price,
-            self.liquidated_quantity=self.liquidated_quantity,
+            realized_pnl=self.realized_pnl,
+            fees_paid=self.fees_paid,
+            funding_cashflow=self.funding_cashflow,
+            external_cashflows=self.external_cashflows,
+            signed_quantity=self.signed_quantity,
+            average_entry_price=self.average_entry_price,
+            mark_price=self.mark_price,
+            isolated_position_margin=self.isolated_position_margin,
+            liquidation_bankruptcy_price=self.liquidation_bankruptcy_price,
+            liquidated_quantity=self.liquidated_quantity,
         ))
 
         self.events.append(event)
