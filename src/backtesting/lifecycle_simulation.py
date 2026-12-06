@@ -27,6 +27,8 @@ from src.backtesting.ledger import (
     MarkPriceEvent,
     fill_event_from_partial_fill,
     replay_ledger,
+    LedgerReplaySession,
+    LedgerSnapshot,
 )
 from src.backtesting.liquidation_execution import (
     LiquidationExecutionConfig,
@@ -285,14 +287,17 @@ def _validate_funding(
     return rows
 
 
-def _assert_ledger_invariants(ledger: LedgerResult) -> None:
-    if len(ledger.event_ids) != len(set(ledger.event_ids)):
-        raise ValueError("ledger event IDs are not unique")
-    for snapshot in ledger.snapshots:
+def _assert_ledger_invariants(
+    initial_balance: Decimal,
+    snapshots: Sequence[LedgerSnapshot],
+    *,
+    start_index: int = 0,
+) -> None:
+    for snapshot in snapshots[start_index:]:
         if snapshot.equity != snapshot.balance + snapshot.unrealized_pnl:
             raise ValueError("ledger invariant failed: equity != balance + unrealized PnL")
         expected_balance = (
-            ledger.initial_balance + snapshot.realized_pnl - snapshot.fees_paid
+            initial_balance + snapshot.realized_pnl - snapshot.fees_paid
             + snapshot.funding_cashflow + snapshot.external_cashflows
         )
         if snapshot.balance != expected_balance:
@@ -483,7 +488,12 @@ def run_unified_lifecycle_simulation(
             raise ValueError("prior_mark_price_close must be a valid instrument Decimal price")
 
     events: list[LedgerEvent] = []
-    ledger = replay_ledger(ledger_config, events)
+    ledger_session = LedgerReplaySession(ledger_config)
+    ledger_snapshot = ledger_session.current_snapshot
+
+    def append_event(event: LedgerEvent) -> None:
+        ledger_session.append(event)
+        events.append(event)
     entry_fills: list[Fill] = []
     protective_fills: list[Fill] = []
     terminal_close_fill: Fill | None = None
@@ -512,10 +522,17 @@ def run_unified_lifecycle_simulation(
         ))
         lifecycle_state = new_state
 
-    def refresh_ledger() -> LedgerResult:
-        result = replay_ledger(ledger_config, events)
-        _assert_ledger_invariants(result)
-        return result
+    validated_snapshot_count = 0
+
+    def refresh_ledger() -> LedgerSnapshot:
+        nonlocal validated_snapshot_count
+        _assert_ledger_invariants(
+            ledger_config.initial_balance,
+            ledger_session.snapshots,
+            start_index=validated_snapshot_count,
+        )
+        validated_snapshot_count = len(ledger_session.snapshots)
+        return ledger_session.current_snapshot
 
     def append_funding_events(
         funding_events_to_append: Sequence[FundingSettlementEvent],
@@ -523,7 +540,7 @@ def run_unified_lifecycle_simulation(
         for funding_event in funding_events_to_append:
             if funding_event.event_id in processed_funding_ids:
                 continue
-            events.append(funding_event)
+            append_event(funding_event)
             processed_funding.append(funding_event.event_id)
             processed_funding_ids.add(funding_event.event_id)
 
@@ -535,7 +552,7 @@ def run_unified_lifecycle_simulation(
         # The previous candle's close observation precedes its boundary
         # settlement. Funding then sets Mark Price to the exact settlement
         # Mark Price, before the next candle's open/fills at this timestamp.
-        events.append(MarkPriceEvent(
+        append_event(MarkPriceEvent(
             event_id=f"lifecycle-mark-close-{candle_close_ms}",
             timestamp_ms=candle_close_ms,
             mark_price=mark_close,
@@ -554,7 +571,7 @@ def run_unified_lifecycle_simulation(
         if timestamp == first_open and first_open_funding:
             if prior_mark_price_close is None:
                 raise ValueError("missing preceding Mark Price close for first-open funding")
-            events.append(MarkPriceEvent(
+            append_event(MarkPriceEvent(
                 event_id=f"lifecycle-prior-mark-close-{timestamp}",
                 timestamp_ms=timestamp,
                 mark_price=prior_mark_price_close,
@@ -562,7 +579,7 @@ def run_unified_lifecycle_simulation(
         # Later boundaries were already posted by the preceding candle's
         # close handler; this idempotent call also covers the first open.
         append_funding_events(_funding_at_timestamp(funding, timestamp))
-        events.append(MarkPriceEvent(
+        append_event(MarkPriceEvent(
             event_id=f"lifecycle-mark-open-{timestamp}",
             timestamp_ms=timestamp,
             mark_price=row.mark_price.open,
@@ -600,7 +617,7 @@ def run_unified_lifecycle_simulation(
                     entry_remaining = fill_result.remaining_quantity
                     for index, fill in enumerate(fill_result.fills, start=1):
                         entry_fills.append(fill)
-                        events.append(fill_event_from_partial_fill(
+                        append_event(fill_event_from_partial_fill(
                             fill,
                             event_id=f"lifecycle-entry-{timestamp}-{entry_candles_used}-{index}",
                             reason="entry",
@@ -612,8 +629,8 @@ def run_unified_lifecycle_simulation(
                     elif entry_candles_used >= max_attempts:
                         entry_expired = True
 
-        ledger = refresh_ledger()
-        snapshot = ledger.final
+        ledger_snapshot = refresh_ledger()
+        snapshot = ledger_snapshot
         if (
             snapshot.signed_position_quantity == _ZERO
             and entry_remaining > _ZERO
@@ -623,7 +640,7 @@ def run_unified_lifecycle_simulation(
             # Stop at the order's expiry boundary so a later sampled candidate
             # never follows market events that were consumed only by this idle order.
             append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
-            ledger = refresh_ledger()
+            ledger_snapshot = refresh_ledger()
             if entry_cancelled:
                 terminal_status = "unfilled"
                 transition(candle_end, "UNFILLED", "entry_order_cancelled_without_position")
@@ -685,13 +702,13 @@ def run_unified_lifecycle_simulation(
                     execution_config=liquidation,
                 )
                 liquidation_results.append(liquidation_result)
-                events.append(MarkPriceEvent(
+                append_event(MarkPriceEvent(
                     event_id=f"liquidation-mark-{timestamp}",
                     timestamp_ms=timestamp,
                     mark_price=adverse_mark,
                 ))
                 for fill in liquidation_result.fills:
-                    events.append(fill_event_from_partial_fill(
+                    append_event(fill_event_from_partial_fill(
                         fill,
                         event_id=f"liquidation-ioc-{timestamp}",
                         reason="liquidation_ioc",
@@ -699,7 +716,7 @@ def run_unified_lifecycle_simulation(
                 if liquidation_result.status == "liquidated":
                     if liquidation_result.bankruptcy_price is None:
                         raise ValueError("liquidation takeover is missing Bankruptcy Price")
-                    events.append(LiquidationSettlementEvent(
+                    append_event(LiquidationSettlementEvent(
                         event_id=f"liquidation-takeover-{timestamp}",
                         timestamp_ms=timestamp,
                         bankruptcy_price=liquidation_result.bankruptcy_price,
@@ -717,7 +734,7 @@ def run_unified_lifecycle_simulation(
                     )
                     transition(timestamp, resumed_state, "liquidation_ioc_restored_threshold")
                 append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
-                ledger = refresh_ledger()
+                ledger_snapshot = refresh_ledger()
                 if terminal_status is not None:
                     break
                 # A liquidation-winning candle cannot also execute SL/TP.
@@ -747,7 +764,7 @@ def run_unified_lifecycle_simulation(
                 )
                 for index, fill in enumerate(exit_result.fills, start=1):
                     protective_fills.append(fill)
-                    events.append(fill_event_from_partial_fill(
+                    append_event(fill_event_from_partial_fill(
                         fill,
                         event_id=f"lifecycle-protective-{timestamp}-{index}",
                         reason="stop" if exit_result.reason == "stop_loss" else "exit",
@@ -756,8 +773,8 @@ def run_unified_lifecycle_simulation(
                 if exit_result.status in ("cancelled", "expired"):
                     protective_disabled = True
                 append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
-                ledger = refresh_ledger()
-                if ledger.final.signed_position_quantity == _ZERO:
+                ledger_snapshot = refresh_ledger()
+                if ledger_snapshot.signed_position_quantity == _ZERO:
                     terminal_status = "closed"
                     transition(timestamp, "CLOSED", "protective_exit_filled")
                     break
@@ -770,15 +787,15 @@ def run_unified_lifecycle_simulation(
         # account posts zero cashflow; the next candle's fills at this same
         # timestamp are replayed after the settlement.
         append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
-        ledger = refresh_ledger()
+        ledger_snapshot = refresh_ledger()
 
-    if close_at_end and terminal_status is None and ledger.final.signed_position_quantity != _ZERO:
+    if close_at_end and terminal_status is None and ledger_snapshot.signed_position_quantity != _ZERO:
         # Stage 9.3 synthetic terminal accounting: close the full residual at
         # the last closed Last Price close, one millisecond after the window
         # boundary so any funding settlement exactly at that boundary posts first.
         if partial_fill.fixed_impact_bps is None:
             raise ValueError("synthetic end-of-data close requires fixed_impact_bps")
-        quantity = abs(ledger.final.signed_position_quantity)
+        quantity = abs(ledger_snapshot.signed_position_quantity)
         order_side = "SELL" if intent.side == "LONG" else "BUY"
         reference = parents[-1].last_price.close
         impact_bps = partial_fill.fixed_impact_bps
@@ -813,26 +830,26 @@ def run_unified_lifecycle_simulation(
         )
         # Carry the final observed Mark Price close to the synthetic terminal
         # timestamp; the ledger requires a Mark Price observation for every fill.
-        events.append(MarkPriceEvent(
+        append_event(MarkPriceEvent(
             event_id=f"lifecycle-end-of-data-mark-{final_close + 1}",
             timestamp_ms=final_close + 1,
             mark_price=parents[-1].mark_price.close,
         ))
-        events.append(fill_event_from_partial_fill(
+        append_event(fill_event_from_partial_fill(
             terminal_close_fill,
             event_id=f"lifecycle-end-of-data-close-{final_close + 1}",
             reason="exit",
         ))
         if entry_remaining > _ZERO and not entry_expired:
             entry_cancelled = True
-        ledger = refresh_ledger()
-        if ledger.final.signed_position_quantity != _ZERO:
+        ledger_snapshot = refresh_ledger()
+        if ledger_snapshot.signed_position_quantity != _ZERO:
             raise ValueError("synthetic end-of-data close did not flatten the position")
         terminal_status = "closed"
         transition(final_close + 1, "CLOSED", "synthetic_end_of_data_close")
 
     if terminal_status is None:
-        if ledger.final.signed_position_quantity != _ZERO:
+        if ledger_snapshot.signed_position_quantity != _ZERO:
             terminal_status = "open_at_end"
             transition(final_close, "OPEN_AT_END", "market_data_exhausted_with_open_position")
         elif sum((fill.quantity for fill in entry_fills), _ZERO) == _ZERO:
@@ -859,7 +876,8 @@ def run_unified_lifecycle_simulation(
     filled_entry = sum((fill.quantity for fill in entry_fills), _ZERO)
     if filled_entry + entry_remaining != normalized and normalized > _ZERO:
         raise ValueError("entry quantity invariant failed: filled + unfilled != normalized")
-    ledger = refresh_ledger()
+    ledger_snapshot = refresh_ledger()
+    ledger = ledger_session.result()
     return UnifiedLifecycleResult(
         status=terminal_status,
         entry_order_status=entry_order_status,

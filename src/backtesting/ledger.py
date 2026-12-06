@@ -242,6 +242,257 @@ def fill_event_from_partial_fill(
     )
 
 
+
+class LedgerReplaySession:
+    """Incremental ledger processor. Batch replay remains the independent oracle."""
+
+    def __init__(self, config: LedgerConfig) -> None:
+        self.config = config
+        self.events: list[LedgerEvent] = []
+        self.event_ids: set[str] = set()
+        self.previous_timestamp = -1
+        self.current_timestamp: int | None = None
+        self.post_funding_seen = False
+        self.liquidation_settlement_seen = False
+        self.first_ioc_seen = False
+        self.fill_reasons: list[str] = []
+        self.realized_pnl = _ZERO
+        self.fees_paid = _ZERO
+        self.funding_cashflow = _ZERO
+        self.external_cashflows = _ZERO
+        self.signed_quantity = _ZERO
+        self.average_entry_price: Decimal | None = None
+        self.mark_price: Decimal | None = None
+        self.mark_timestamp_ms: int | None = None
+        self.isolated_position_margin = _ZERO
+        self.liquidation_bankruptcy_price: Decimal | None = None
+        self.liquidated_quantity = _ZERO
+        self.snapshots: list[LedgerSnapshot] = []
+
+    def append(self, event: LedgerEvent) -> None:
+        if not event.event_id or event.event_id in self.event_ids:
+            raise ValueError("event_id values must be non-empty and unique")
+        if not isinstance(event.timestamp_ms, int) or event.timestamp_ms < 0:
+            raise ValueError("event timestamp must be a non-negative integer")
+        if event.timestamp_ms < self.previous_timestamp:
+            raise ValueError("ledger events must be ordered by timestamp")
+        if event.timestamp_ms != self.current_timestamp:
+            self.current_timestamp = event.timestamp_ms
+            self.post_funding_seen = False
+            self.liquidation_settlement_seen = False
+            self.first_ioc_seen = False
+            self.fill_reasons = []
+        if isinstance(event, FundingSettlementEvent):
+            if self.post_funding_seen:
+                raise ValueError("funding settlement must precede fills and liquidation settlement at the same timestamp")
+        elif isinstance(event, FillEvent):
+            if self.liquidation_settlement_seen:
+                raise ValueError("fills cannot follow liquidation settlement at the same timestamp")
+            if event.reason == "liquidation_ioc":
+                self.first_ioc_seen = True
+            self.fill_reasons.append(event.reason)
+            self.post_funding_seen = True
+        elif isinstance(event, LiquidationSettlementEvent):
+            if any(reason not in ("entry", "liquidation_ioc") for reason in self.fill_reasons):
+                raise ValueError("only candle-open entry fills and liquidation IOC fills may precede settlement at the same timestamp")
+            if self.first_ioc_seen:
+                first_ioc = self.fill_reasons.index("liquidation_ioc")
+                if any(reason == "entry" for reason in self.fill_reasons[first_ioc + 1:]):
+                    raise ValueError("entry fills cannot follow liquidation IOC fills at the same timestamp")
+            self.liquidation_settlement_seen = True
+            self.post_funding_seen = True
+        # Apply the same Decimal transition logic as replay_ledger, but once.
+        if isinstance(event, MarkPriceEvent):
+            price = _decimal(event.self.mark_price, "self.mark_price")
+            _positive(price, "self.mark_price")
+            if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
+                raise ValueError("Mark Price is outside instrument price filters")
+            self.mark_price = price
+            self.mark_timestamp_ms = event.timestamp_ms
+
+        elif isinstance(event, FillEvent):
+            if event.side not in ("BUY", "SELL"):
+                raise ValueError("fill side must be BUY or SELL")
+            if event.reason not in (
+                "entry", "exit", "stop", "liquidation", "liquidation_ioc", "other"
+            ):
+                raise ValueError("unsupported fill reason")
+            if self.mark_price is None or self.mark_timestamp_ms != event.timestamp_ms:
+                raise ValueError("fill requires a Mark Price update at the same timestamp")
+
+            quantity = _decimal(event.quantity, "fill quantity")
+            price = _decimal(event.price, "fill price")
+            fee = _decimal(event.fee, "fill fee")
+            _positive(quantity, "fill quantity")
+            _positive(price, "fill price")
+            if fee < _ZERO:
+                raise ValueError("fill fee cannot be negative")
+            if quantity < self.config.instrument.min_order_qty:
+                raise ValueError("fill quantity is below minOrderQty")
+            if quantity > self.config.instrument.max_market_order_qty:
+                raise ValueError("fill quantity exceeds maxMktOrderQty")
+            if not _is_step_multiple(quantity, self.config.instrument.qty_step):
+                raise ValueError("fill quantity is not aligned to qtyStep")
+            if not _is_step_multiple(price, self.config.instrument.tick_size):
+                raise ValueError("fill price is not aligned to tickSize")
+            if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
+                raise ValueError("fill price is outside instrument price filters")
+            if quantity * price < self.config.instrument.min_notional_value:
+                raise ValueError("fill notional is below instrument minNotionalValue")
+
+            delta = quantity if event.side == "BUY" else -quantity
+            if self.signed_quantity == _ZERO:
+                self.signed_quantity = delta
+                self.average_entry_price = price
+                self.isolated_position_margin = quantity * price / self.config.leverage
+            elif (self.signed_quantity > _ZERO) == (delta > _ZERO):
+                assert self.average_entry_price is not None
+                total = abs(self.signed_quantity) + quantity
+                self.average_entry_price = (
+                    abs(self.signed_quantity) * self.average_entry_price + quantity * price
+                ) / total
+                self.signed_quantity += delta
+                self.isolated_position_margin += quantity * price / self.config.leverage
+            else:
+                assert self.average_entry_price is not None
+                old_qty = abs(self.signed_quantity)
+                closed_quantity = min(old_qty, quantity)
+                direction = _ONE if self.signed_quantity > _ZERO else -_ONE
+                self.realized_pnl += closed_quantity * (price - self.average_entry_price) * direction
+                self.isolated_position_margin *= (old_qty - closed_quantity) / old_qty
+                new_quantity = self.signed_quantity + delta
+                if new_quantity == _ZERO:
+                    self.signed_quantity = _ZERO
+                    self.average_entry_price = None
+                    self.isolated_position_margin = _ZERO
+                elif (new_quantity > _ZERO) == (self.signed_quantity > _ZERO):
+                    self.signed_quantity = new_quantity
+                else:
+                    self.signed_quantity = new_quantity
+                    self.average_entry_price = price
+                    self.isolated_position_margin = abs(new_quantity) * price / self.config.leverage
+
+            self.fees_paid += fee
+            wallet_after_fill = (
+                self.config.initial_balance + self.realized_pnl - self.fees_paid
+                + self.funding_cashflow + self.external_cashflows
+            )
+            if wallet_after_fill < _ZERO:
+                raise ValueError("ledger wallet balance became negative")
+
+        elif isinstance(event, FundingSettlementEvent):
+            rate = _decimal(event.funding_rate, "funding_rate")
+            price = _decimal(event.self.mark_price, "funding self.mark_price")
+            _positive(price, "funding self.mark_price")
+            if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
+                raise ValueError("funding Mark Price is outside instrument price filters")
+            # Positive funding: longs pay, shorts receive. Negative funding reverses it.
+            cashflow = -self.signed_quantity * price * rate
+            balance_before = (
+                self.config.initial_balance + self.realized_pnl - self.fees_paid
+                + self.funding_cashflow + self.external_cashflows
+            )
+            if cashflow < _ZERO and self.signed_quantity != _ZERO:
+                required_im = _ZERO
+                if self.average_entry_price is not None:
+                    side = "LONG" if self.signed_quantity > _ZERO else "SHORT"
+                    required_im = calculate_isolated_margin(
+                        side=side, quantity=abs(self.signed_quantity),
+                        entry_price=self.average_entry_price, self.mark_price=price,
+                        leverage=self.config.leverage, tiers=self.config.risk_tiers,
+                        taker_fee_rate=self.config.taker_fee_rate,
+                    ).initial_margin
+                free_available = max(
+                    _ZERO, balance_before - max(required_im, self.isolated_position_margin)
+                )
+                margin_debit = max(_ZERO, -cashflow - free_available)
+                if margin_debit > self.isolated_position_margin:
+                    raise ValueError("funding payment exceeds free balance and isolated position margin")
+                self.isolated_position_margin -= margin_debit
+            self.funding_cashflow += cashflow
+            self.mark_price = price
+            self.mark_timestamp_ms = event.timestamp_ms
+
+        elif isinstance(event, LiquidationSettlementEvent):
+            if self.mark_price is None or self.mark_timestamp_ms != event.timestamp_ms:
+                raise ValueError("liquidation settlement requires a Mark Price update at the same timestamp")
+            if self.signed_quantity == _ZERO or self.average_entry_price is None:
+                raise ValueError("liquidation settlement requires an open position")
+            price = _decimal(event.bankruptcy_price, "bankruptcy_price")
+            _positive(price, "bankruptcy_price")
+            if not self.config.instrument.min_price <= price <= self.config.instrument.max_price:
+                raise ValueError("bankruptcy price is outside instrument price filters")
+            if not _is_step_multiple(price, self.config.instrument.tick_size):
+                raise ValueError("bankruptcy price is not aligned to tickSize")
+            qty = abs(self.signed_quantity)
+            direction = _ONE if self.signed_quantity > _ZERO else -_ONE
+            self.realized_pnl += qty * (price - self.average_entry_price) * direction
+            self.liquidated_quantity += qty
+            self.liquidation_bankruptcy_price = price
+            self.signed_quantity = _ZERO
+            self.average_entry_price = None
+            self.isolated_position_margin = _ZERO
+
+        elif isinstance(event, ExternalCashFlowEvent):
+            amount = _decimal(event.amount, "cashflow amount")
+            if event.category not in ("deposit", "withdrawal", "liquidation_fee", "other"):
+                raise ValueError("unsupported external cashflow category")
+            if event.category == "deposit" and amount < _ZERO:
+                raise ValueError("deposit amount must be non-negative")
+            if event.category in ("withdrawal", "liquidation_fee") and amount > _ZERO:
+                raise ValueError(f"{event.category} amount must be non-positive")
+            self.external_cashflows += amount
+            wallet_after_cashflow = (
+                self.config.initial_balance + self.realized_pnl - self.fees_paid
+                + self.funding_cashflow + self.external_cashflows
+            )
+            if wallet_after_cashflow < _ZERO:
+                raise ValueError("ledger wallet balance became negative")
+            if amount < _ZERO and wallet_after_cashflow < self.isolated_position_margin:
+                raise ValueError("withdrawal would consume isolated position margin")
+
+        self.snapshots.append(_snapshot(
+            self.config=self.config,
+            timestamp_ms=event.timestamp_ms,
+            self.realized_pnl=self.realized_pnl,
+            self.fees_paid=self.fees_paid,
+            self.funding_cashflow=self.funding_cashflow,
+            self.external_cashflows=self.external_cashflows,
+            self.signed_quantity=self.signed_quantity,
+            self.average_entry_price=self.average_entry_price,
+            self.mark_price=self.mark_price,
+            self.isolated_position_margin=self.isolated_position_margin,
+            self.liquidation_bankruptcy_price=self.liquidation_bankruptcy_price,
+            self.liquidated_quantity=self.liquidated_quantity,
+        ))
+
+        self.events.append(event)
+        self.event_ids.add(event.event_id)
+        self.previous_timestamp = event.timestamp_ms
+
+    @property
+    def current_snapshot(self) -> LedgerSnapshot:
+        if self.snapshots:
+            return self.snapshots[-1]
+        return _snapshot(
+            config=self.config, timestamp_ms=None,
+            realized_pnl=self.realized_pnl, fees_paid=self.fees_paid,
+            funding_cashflow=self.funding_cashflow, external_cashflows=self.external_cashflows,
+            signed_quantity=self.signed_quantity, average_entry_price=self.average_entry_price,
+            mark_price=self.mark_price, isolated_position_margin=self.isolated_position_margin,
+            liquidation_bankruptcy_price=self.liquidation_bankruptcy_price,
+            liquidated_quantity=self.liquidated_quantity,
+        )
+
+    def result(self) -> LedgerResult:
+        return LedgerResult(
+            initial_balance=self.config.initial_balance,
+            final=self.current_snapshot,
+            snapshots=tuple(self.snapshots),
+            event_ids=tuple(event.event_id for event in self.events),
+        )
+
+
 def replay_ledger(
     config: LedgerConfig,
     events: Sequence[LedgerEvent],

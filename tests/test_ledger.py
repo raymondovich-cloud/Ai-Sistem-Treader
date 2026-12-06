@@ -358,3 +358,59 @@ def test_flat_ledger_has_initial_balance_and_zero_position(config):
     assert result.final.equity == D("1000")
     assert result.final.signed_position_quantity == D("0")
     assert result.final.initial_margin == D("0")
+
+
+
+def test_incremental_session_matches_batch_replay_exactly(config):
+    from src.backtesting.ledger import LedgerReplaySession
+
+    events = (
+        MarkPriceEvent("mark-open", 1_000, "50000"),
+        FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"),
+        MarkPriceEvent("mark-boundary", 2_000, "51000"),
+        FundingSettlementEvent("funding", 2_000, "0.001", "51000"),
+        FillEvent("add-entry", 2_000, "BUY", "0.010", "51000", "0.51", "entry"),
+        ExternalCashFlowEvent("deposit", 3_000, "10", "deposit"),
+        MarkPriceEvent("mark-close", 4_000, "52000"),
+        FillEvent("close", 4_000, "SELL", "0.020", "52000", "1.04", "exit"),
+    )
+    session = LedgerReplaySession(config)
+    for index, event in enumerate(events, start=1):
+        session.append(event)
+        assert session.result() == replay_ledger(config, events[:index])
+    assert session.result() == replay_ledger(config, events)
+
+
+@pytest.mark.parametrize(
+    ("events", "message"),
+    [
+        (
+            (MarkPriceEvent("mark", 1_000, "50000"), FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"), FundingSettlementEvent("late-funding", 1_000, "0.001", "50000")),
+            "funding settlement must precede",
+        ),
+        (
+            (MarkPriceEvent("mark", 1_000, "50000"), FillEvent("exit", 1_000, "SELL", "0.010", "50000", "0.50", "exit"), LiquidationSettlementEvent("takeover", 1_000, "50000")),
+            "only candle-open entry fills",
+        ),
+        (
+            (MarkPriceEvent("mark", 1_000, "50000"), FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"), LiquidationSettlementEvent("takeover", 1_000, "50000"), FillEvent("late", 1_000, "SELL", "0.010", "50000", "0.50", "liquidation_ioc")),
+            "fills cannot follow liquidation settlement",
+        ),
+    ],
+)
+def test_incremental_session_enforces_same_timestamp_order(config, events, message):
+    from src.backtesting.ledger import LedgerReplaySession
+    session = LedgerReplaySession(config)
+    with pytest.raises(ValueError, match=message):
+        for event in events:
+            session.append(event)
+
+
+def test_incremental_session_rejects_duplicate_ids_and_timestamp_regression(config):
+    from src.backtesting.ledger import LedgerReplaySession
+    session = LedgerReplaySession(config)
+    session.append(MarkPriceEvent("mark", 1_000, "50000"))
+    with pytest.raises(ValueError, match="unique"):
+        session.append(MarkPriceEvent("mark", 2_000, "50100"))
+    with pytest.raises(ValueError, match="ordered"):
+        session.append(MarkPriceEvent("older", 999, "50100"))
