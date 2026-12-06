@@ -15,7 +15,7 @@ Three controls are required:
 
 1. **NO_TRADE** — hold the initial USDT cash balance unchanged. This is the zero-trading baseline.
 2. **Buy & Hold** — descriptive unleveraged BTC price exposure over the exact reference interval. It is not a directly comparable leveraged perpetual strategy.
-3. **Random Entry** — 1,000 deterministic randomized trade paths, using the same eligible entry-time universe, LONG/SHORT balance, position sizing, stop/target mechanics, lifecycle model, and cost model as the later candidate evaluation. Randomization replaces only the directional signal/selection process; it must not change the execution or risk model.
+3. **Random Entry** — 1,000 deterministic randomized trade paths, each sampling 1,000 unique eligible entry timestamps without replacement and processing them chronologically, using the same LONG/SHORT balance, position sizing, stop/target mechanics, lifecycle model, and cost model as the later candidate evaluation. Randomization replaces only the directional signal/selection process; it must not change the execution or risk model.
 
 ## 2. Frozen experiment assumptions
 
@@ -94,15 +94,19 @@ H1 signals.
   whose next 15m execution candle exists. No EMA warm-up is required. The
   sorted unique candidate timestamp list is frozen and hashed before path
   generation.
-- Each path makes one descending Fisher-Yates permutation of the candidate
-  list. The permutation RNG state is continued for side draws; no second
-  independent RNG or runtime-specific random implementation is used.
-- Process candidates in permutation order. Track both the previous processed
-  candidate timestamp and the previous trade's exit-candle open timestamp.
-  A candidate is usable only if it is strictly later than the maximum of
-  those two timestamps. Every examined candidate advances the processed
-  candidate cursor, including rejected candidates. This ensures market-time
-  monotonicity even though the permutation itself is shuffled.
+- Each path independently selects exactly 1,000 unique timestamps
+  uniformly without replacement from the full frozen eligible candidate
+  universe. Selection uses partial Fisher-Yates with the path's SplitMix64-v1
+  stream; the selected timestamps are sorted chronologically before lifecycle
+  processing. The sample size is fixed per path, not a total across all paths.
+- The PRNG state after timestamp sampling is continued for balanced LONG/SHORT
+  side draws; no second independent RNG or runtime-specific random
+  implementation is used.
+- Process the 1,000 selected candidates in chronological order. A candidate
+  is usable only if it is strictly later than both the previous processed
+  candidate and the previous trade's exit-candle open timestamp. Every
+  examined candidate advances the cursor, including rejected candidates.
+  Candidates overlapping an open position are skipped.
 - For each usable candidate, draw LONG/SHORT randomly when accepted-trade
   counts are equal; otherwise choose the currently underrepresented side.
   Increment side counts only after an entry passes risk checks and is accepted.
@@ -139,9 +143,10 @@ import or call the Random Entry module.
   itemized taker fees, spread and fixed impact, net return, Decimal equity
   curve, peak-to-trough drawdown, drawdown duration, exposure time and turnover.
   It does not model perpetual funding, leverage or liquidation.
-- `src/backtesting/random_entry.py` implements the frozen SplitMix64-v1
-  candidate permutation, SHA-256 path-seed derivation and balanced side
-  selection.
+- `src/backtesting/random_entry.py` implements SplitMix64-v1, SHA-256 path-seed
+  derivation, a deterministic partial Fisher-Yates sample of 1,000 unique
+  timestamps per path sorted chronologically, sample/universe hashes, and
+  balanced side selection.
 - `PartialFillConfig` and `LiquidationExecutionConfig` support an optional
   fixed impact in basis points per actual fill. The legacy participation-scaled
   impact remains the default for backwards compatibility. Stage 9.3 must
@@ -165,10 +170,11 @@ return −55.6014%, net return −55.7097%, maximum drawdown 67.2563%, final equ
 benchmark, not a directly comparable perpetual strategy.
 
 The versioned execution-assumption contract is implemented and unit-tested.
-The integrated 1,000-path Random Entry lifecycle runner and its evaluation
-against the reference dataset are not yet implemented or executed. Dynamic
-2R-from-average-fill and synthetic end-of-data settlement remain lifecycle
-integration requirements. Stage 9.3
+The deterministic 1,000-timestamp-per-path sampling primitive is now
+implemented and regression-tested. The integrated 1,000-path Random Entry
+lifecycle runner and evaluation against the reference dataset are not yet
+implemented or executed. Dynamic 2R-from-average-fill and synthetic
+end-of-data settlement are integrated into the unified lifecycle runner. Stage 9.3
 remains open; no H1 performance conclusion is available.
 
 ## 5. Required outputs and checks
