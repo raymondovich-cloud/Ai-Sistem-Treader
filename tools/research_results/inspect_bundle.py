@@ -10,7 +10,10 @@ import zipfile
 from pathlib import PurePosixPath
 from typing import Any
 
-from tools.research_results.audit_market_bundle import audit_payloads
+try:
+    from .audit_market_bundle import audit_payloads
+except ImportError:  # Direct CLI execution places this directory on sys.path.
+    from audit_market_bundle import audit_payloads
 
 
 MAX_ENTRIES = 2_000
