@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved and complete; Stage 9.2 dataset freeze next  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 baselines next  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.1.0  
 **Prepared:** 2026-12-05
@@ -9,7 +9,7 @@
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 must freeze the exact dataset artifact and Stage 9.3 must establish control baselines before Stage 9.4 strategy implementation and performance testing. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 must establish control baselines before Stage 9.4 strategy implementation and performance testing. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
 
 ## 2. Research scope and fixed model boundary
 
@@ -165,8 +165,8 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
-3. **9.2 Reference dataset freeze — NEXT:** pin the exact archive, UTC range, manifest, and dataset SHA-256 as the experiment input.
-4. **9.3 Baselines:** implement/evaluate NO_TRADE, buy-and-hold, and random-entry controls with comparable execution costs.
+3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
+4. **9.3 Baselines — NEXT:** first freeze baseline execution/cost/risk assumptions, then implement/evaluate NO_TRADE, buy-and-hold, and random-entry controls on comparable eligible timestamps.
 5. **9.4 Backtest:** implement the approved deterministic signals and lifecycle evaluation; signal at close N, earliest execution at open N+1, with no lookahead.
 6. **9.5–9.6 Chronological validation:** freeze train/validation/test splits, open final test once, and conduct walk-forward evaluation.
 7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
@@ -176,6 +176,8 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
 ## 11. Current data evidence and limitations
+
+The Stage 9.2 reference dataset is frozen as `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`. Its exact artifact and hashes are maintained in the linked reference record above; do not reconstruct this reference from a newer download or substitute another archive.
 
 As of 2026-12-06, the user-supplied Bybit V5 BTCUSDT 730-day bundle was audited over `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`:
 
