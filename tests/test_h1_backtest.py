@@ -119,11 +119,18 @@ INTERVAL_60M = 60 * 60 * 1000
 
 
 def test_h1_validation_runner_executes_only_at_next_candle_open_and_reconciles():
+    dataset = _dataset()
     result = run_h1_validation_backtest(
-        _dataset(), code_revision="test-revision",
+        dataset, code_revision="test-revision",
         evaluation_start_ms=VALIDATION_START,
         evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
     )
+    repeated = run_h1_validation_backtest(
+        dataset, code_revision="test-revision",
+        evaluation_start_ms=VALIDATION_START,
+        evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
+    )
+    assert result == repeated
     assert result["status"] == "COMPLETED"
     assert result["completed_trades"] == 1
     trade = result["trades"][0]
@@ -184,6 +191,11 @@ def test_validation_runner_does_not_pass_post_boundary_candles_to_feature_builde
         paired_15m=dataset.paired_15m + (future_pair,),
     )
 
+    baseline_result = run_h1_validation_backtest(
+        dataset, code_revision="test-revision",
+        evaluation_start_ms=VALIDATION_START,
+        evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
+    )
     observed = {}
     original = h1_backtest.build_h1_features
 
@@ -193,10 +205,11 @@ def test_validation_runner_does_not_pass_post_boundary_candles_to_feature_builde
         return original(candles_15m, candles_1h)
 
     monkeypatch.setattr(h1_backtest, "build_h1_features", inspect_inputs)
-    run_h1_validation_backtest(
+    extended_result = run_h1_validation_backtest(
         extended, code_revision="test-revision",
         evaluation_start_ms=VALIDATION_START,
         evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
     )
+    assert extended_result == baseline_result
     assert observed["last_15m_open"] < VALIDATION_START + INTERVAL_15M
     assert observed["last_1h_open"] < VALIDATION_START + INTERVAL_15M
