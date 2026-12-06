@@ -230,3 +230,38 @@ Tests must be offline and deterministic except for explicitly authorized, separa
 ---
 
 **Approval record (2026-12-06):** The user explicitly approved this Step 0 execution contract. Implementation and audit steps 1–4 and 6–7 are authorized within the scope above. H1 Validation recheck is authorized as a required regression gate; H2 historical Validation and all final-Test access remain unauthorized. No changes to frozen strategy rules, risk/cost assumptions, or historical research results are authorized.
+
+
+## Implementation progress — Step 1 contract slice (2026-12-06)
+
+**Status: implemented; legacy-engine migration remains in progress.**
+
+- Added `src/backtesting/strategy_contract.py` with an immutable
+  `StrategyDecision` contract. It requires the source candle open and exact
+  decision close timestamps, explicit strategy identity/version, a direction
+  or NO_TRADE, and a reason code. Only LONG/SHORT decisions can become an
+  `EntryIntent`; the supplied quantity remains the responsibility of the
+  separate risk-sizing layer.
+- Adapted the H1 and H2 Validation runners to normalize their existing signal
+  records through this contract before invoking the unified lifecycle.
+- Added deterministic contract tests for LONG/SHORT conversion, NO_TRADE
+  rejection, exact close-time semantics, malformed fields and invalid
+  intervals.
+- No H1/H2 signal rules, risk sizing, lifecycle behavior, cost assumptions,
+  funding policy, ledger logic, registered hashes or historical results were
+  changed. H2 historical Validation and all final-Test access remain closed.
+
+Commits: `eb514fae4d241085305643784146190614301c01` (contract),
+`90c44890f3812e04f0074800327ff6cb459a77d8` (contract tests),
+`7483c7d91676e72facd8d8c0f183c884f11ca415` (H1 adapter), and
+`be4ec11fb1770a6cd2fc2d30d5ac573635faaafb` (H2 adapter).
+
+GitHub Actions on the subsequent documentation commit
+`a77146facc257c650be50051bf71f9558766c5d6` passed:
+
+- Python tests: **672 passed** (run `47671536284`).
+- Python unit tests: **672 passed** (run `47671536169`).
+
+Local pytest was not run in this environment. The full CI suite is the current
+verification evidence. No historical strategy evaluation was triggered by
+these commits.
