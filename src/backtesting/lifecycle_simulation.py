@@ -546,12 +546,6 @@ def run_unified_lifecycle_simulation(
             # A flat, cancelled/expired entry has no remaining lifecycle.
             # Stop at the order's expiry boundary so a later sampled candidate
             # never follows market events that were consumed only by this idle order.
-            for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
-                if funding_event.event_id in processed_funding_ids:
-                    raise ValueError("funding event would be processed more than once")
-                events.append(funding_event)
-                processed_funding.append(funding_event.event_id)
-                processed_funding_ids.add(funding_event.event_id)
             events.append(MarkPriceEvent(
                 event_id=f"lifecycle-mark-close-{candle_end}",
                 timestamp_ms=candle_end,
