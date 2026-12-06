@@ -1690,7 +1690,7 @@ protective-stop and stop-distance sizing changes were committed later
 post-dynamic-stop regression.
 
 Post-change Stage 9.3 reruns are still pending: run `47673337441` is in
-progress and latest run `47674664972` is queued. The post-change gate passes
+progress; redundant run `47674664972` was cancelled by the workflow concurrency group. The post-change gate passes
 only after a report generated from a code revision after those changes
 completes with the approved semantic path SHA
 `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
