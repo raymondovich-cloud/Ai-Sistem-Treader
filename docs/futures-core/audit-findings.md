@@ -1788,3 +1788,20 @@ The legacy float engine is no longer a runtime execution option:
 Python tests and unit tests each passed 696 tests on commit 21077099bb3b8565e1f6f0d7d767ca8a05c9912a (runs 47676444257 and 47676444213). Stage 9.3 post-dynamic-stop semantic repeat passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six folds remain unchanged and rejected; H2 historical Validation and final-Test access remain untouched.
 
 **Disposition:** functional runtime consolidation is complete within the approved Step 0 scope. No claim is made that the legacy float model is historically or financially equivalent to the Decimal lifecycle. Deleting engine.py requires separate explicit approval.
+
+
+### AST legacy-engine import guard hardening (2026-12-06)
+
+The runtime import-boundary regression check in `tests/test_bundle_cli.py`
+now parses Python source with the standard-library AST instead of relying on
+a regular expression. It scans Python modules under both `src/` and
+`tools/`, excluding only the legacy reference module itself. It rejects
+absolute imports, `from src.backtesting import engine`, and resolvable
+package-relative imports of `src.backtesting.engine`. Focused detector
+cases cover supported import spellings and non-violating imports.
+
+This remains a static-import guard: it does not prove the absence of dynamic
+`importlib`, `__import__`, or reflective loading. It also does not establish
+financial parity or authorize physical deletion of `engine.py`. The updated
+guard is awaiting CI verification on branch
+`stage-9-4-ast-legacy-import-guard`.
