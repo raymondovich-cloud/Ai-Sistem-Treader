@@ -25,6 +25,7 @@ from src.backtesting.random_entry import (
 )
 from src.backtesting.research_baselines import maximum_drawdown
 from src.backtesting.research_dataset import FrozenResearchDataset
+from src.backtesting.risk_sizing import calculate_risk_limited_quantity
 from src.backtesting.stage_9_3_execution import stage_93_execution_assumptions
 
 _INITIAL_CAPITAL = Decimal("10000")
@@ -60,41 +61,18 @@ def _candidate_quantity(
     spread_bps: Decimal,
     impact_bps: Decimal,
 ) -> tuple[Decimal | None, Decimal | None, str | None]:
-    instrument = dataset.instrument
-    if not instrument.min_price <= stop <= instrument.max_price:
-        return None, None, "stop_outside_price_filters"
-    if stop % instrument.tick_size != _ZERO:
-        return None, None, "stop_not_aligned_to_tick_size"
-    entry_estimate = _estimate_entry_price(
-        entry_reference, side, spread_bps, impact_bps, instrument.tick_size
+    return calculate_risk_limited_quantity(
+        equity=equity,
+        side=side,
+        stop_price=stop,
+        entry_reference=entry_reference,
+        instrument=dataset.instrument,
+        risk_tiers=dataset.risk_tiers,
+        risk_fraction=_RISK_PER_TRADE,
+        max_leverage=_MAX_LEVERAGE,
+        spread_bps=spread_bps,
+        impact_bps=impact_bps,
     )
-    if not instrument.min_price <= entry_estimate <= instrument.max_price:
-        return None, None, "estimated_entry_outside_price_filters"
-    protective = stop < entry_estimate if side == "LONG" else stop > entry_estimate
-    if not protective:
-        return None, None, "stop_not_protective_vs_estimated_entry"
-
-    risk_distance = abs(entry_estimate - stop)
-    if risk_distance <= _ZERO:
-        return None, None, "zero_stop_distance"
-    risk_quantity = equity * _RISK_PER_TRADE / risk_distance
-    leverage_quantity = equity * _MAX_LEVERAGE / entry_estimate
-    quantity = _floor_step(
-        min(risk_quantity, leverage_quantity, instrument.max_market_order_qty),
-        instrument.qty_step,
-    )
-    if quantity < instrument.min_order_qty:
-        return None, None, "quantity_below_minimum"
-    if quantity * entry_estimate < instrument.min_notional_value:
-        return None, None, "notional_below_minimum"
-
-    notional = quantity * entry_estimate
-    tier = next((item for item in dataset.risk_tiers if notional <= item.risk_limit_value), None)
-    if tier is None:
-        return None, None, "notional_above_available_risk_limit"
-    if tier.max_leverage < _MAX_LEVERAGE:
-        return None, None, "risk_tier_leverage_below_configured_leverage"
-    return quantity, entry_estimate, None
 
 
 def _fill_payload(fill: Fill) -> dict[str, Any]:
