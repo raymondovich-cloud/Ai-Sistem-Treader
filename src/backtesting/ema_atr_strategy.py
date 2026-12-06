@@ -14,6 +14,19 @@ from src.market_data.models import Candle
 _ZERO = Decimal("0")
 _ONE = Decimal("1")
 _TWO = Decimal("2")
+_INTERVAL_MS = {
+    "1m": 60_000,
+    "3m": 180_000,
+    "5m": 300_000,
+    "15m": 900_000,
+    "30m": 1_800_000,
+    "1h": 3_600_000,
+    "2h": 7_200_000,
+    "4h": 14_400_000,
+    "6h": 21_600_000,
+    "12h": 43_200_000,
+    "1d": 86_400_000,
+}
 
 
 def _ema(values: Sequence[Decimal], period: int) -> tuple[Decimal | None, ...]:
@@ -80,6 +93,8 @@ def generate_ema_atr_decisions(
     symbol = candles[0].symbol
     previous_timestamp: int | None = None
     expected_interval = candles[0].interval
+    if _INTERVAL_MS.get(expected_interval) != interval_ms:
+        raise ValueError("candle interval label does not match interval_ms")
     for candle in candles:
         if candle.symbol != symbol:
             raise ValueError("EMA/ATR strategy accepts exactly one symbol")
