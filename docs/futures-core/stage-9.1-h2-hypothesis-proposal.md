@@ -1,7 +1,7 @@
 # Stage 9.1 — H2 hypothesis specification and registration
 
 **Status:** IMPLEMENTED_NOT_EVALUATED — signal engine and Validation-only runner implemented; historical evaluation not run  
-**Hypothesis ID/version:** H2 / 1.0.0 (proposed)  
+**Hypothesis ID/version:** H2 / 1.0.0 (registered)  
 **Prepared:** 2026-12-06  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research only  
 **Precondition:** H1 v1 remains immutable and REJECTED_ON_VALIDATION. This proposal does not modify H1 code, parameters, reports, or disposition.
