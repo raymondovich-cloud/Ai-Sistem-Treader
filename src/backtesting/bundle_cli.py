@@ -4,13 +4,10 @@ from __future__ import annotations
 import argparse
 import csv
 import io
-import json
-from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 
-from src.backtesting.engine import BacktestConfig, Bar, FundingEvent, result_to_dict, run_backtest
+from src.backtesting.engine import Bar, FundingEvent
 
 
 EXPECTED = {
