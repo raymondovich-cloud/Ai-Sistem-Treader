@@ -87,17 +87,25 @@ def run_h1_validation_backtest(
     ):
         raise ValueError("evaluation range is outside the frozen dataset")
 
+    full_open_times = tuple(row.open_time_ms for row in dataset.last_price_15m)
+    end_index = bisect_left(full_open_times, evaluation_end_ms)
+    end_hour_index = bisect_left(
+        tuple(row.open_time_ms for row in dataset.last_price_1h),
+        evaluation_end_ms,
+    )
+    # Do not even calculate features from candles at or after the evaluation
+    # boundary. This keeps the final Test outside the Validation computation.
     rows_15m, rows_1h, features = build_h1_features(
-        dataset.last_price_15m, dataset.last_price_1h
+        dataset.last_price_15m[:end_index],
+        dataset.last_price_1h[:end_hour_index],
     )
     open_times = tuple(row.open_time_ms for row in rows_15m)
-    paired = dataset.paired_15m
+    paired = dataset.paired_15m[:end_index]
     if (
         len(paired) != len(rows_15m)
         or tuple(row.last_price.timestamp_ms for row in paired) != open_times
     ):
         raise ValueError("paired execution candles do not align with Last Price 15m")
-    end_index = bisect_left(open_times, evaluation_end_ms)
     signal_start_index = bisect_left(
         open_times, evaluation_start_ms - INTERVAL_15M_MS
     )
@@ -142,6 +150,12 @@ def run_h1_validation_backtest(
         "evaluation_start_ms": evaluation_start_ms,
         "evaluation_end_ms_exclusive": evaluation_end_ms,
         "signal_execution": "close_N_then_open_N_plus_1",
+        "signal_price_source": "last_price",
+        "execution_price_source": "last_price",
+        "risk_price_source": "mark_price",
+        "funding_settlement_price": "mark_price_15m_open",
+        "category": "linear",
+        "symbol": "BTCUSDT",
         "risk_limit_snapshot_retrieved_at": dataset.risk_limit_snapshot_retrieved_at,
         "instrument_snapshot_retrieved_at": dataset.instrument_snapshot_retrieved_at,
     }
