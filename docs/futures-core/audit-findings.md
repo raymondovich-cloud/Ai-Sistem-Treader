@@ -74,7 +74,12 @@ GitHub Actions on commit 11f1a5963065cbb5025d5b54a1f712f6e82cec37:
 - Python unit tests: 572 passed.
 - Pages build and deployment: success.
 
-The two baseline calculation functions are not yet run against the frozen
+The NO_TRADE and Buy & Hold calculation functions are not yet run against the frozen
+730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
+Random Entry lifecycle runner remain outstanding. Stage 9.3 remains open,
+and H1 remains blocked.
+
+The NO_TRADE and Buy & Hold calculation functions are not yet run against the frozen
 730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
 Random Entry lifecycle runner remain outstanding. Stage 9.3 remains open,
 and H1 remains blocked.
