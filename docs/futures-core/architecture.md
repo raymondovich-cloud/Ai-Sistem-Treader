@@ -1100,7 +1100,7 @@ Corrected H1 Validation v2 excludes Funding events at or after the exclusive eva
 
 The legacy EMA/ATR indicator logic has been extracted to `src/backtesting/ema_atr_strategy.py` as a Decimal, execution-agnostic signal generator. Its `StrategyDecision` carries optional ATR stop distance into `EntryIntent`; the unified lifecycle derives the tick-rounded Stop Loss from actual average entry fill and recalculates it when partial fills change the average.
 
-A synthetic compatibility test compares extracted decisions with actual legacy engine trade entry timestamps and directions. The fixture closes each position before the next crossover to avoid conflating signal parity with the legacy engine's one-position-at-a-time execution gate. This is not a comparison of PnL, fills, fees, Mark Price risk or ledger semantics.
+A synthetic compatibility test compares extracted decisions with actual legacy engine trade entry timestamps and directions. The fixture contains two crossovers, one while a legacy position is open; the assertion explicitly verifies that the legacy engine suppresses the second entry while non-flat. This is not a comparison of PnL, fills, fees, Mark Price risk or ledger semantics.
 
 The Stage 9.3 Random Entry semantic regression after lifecycle changes passed: 1,000/1,000 paths, zero failures, semantic SHA-256 `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`. The updated raw gzip hash differs due to provenance `code_revision`, not path-level decisions or accounting values. Latest main commit `d4f98871c610ba0e3b6025eade3fafbddd749f7b` passed 694 tests in both Python workflows.
 
