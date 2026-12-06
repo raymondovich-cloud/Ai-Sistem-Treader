@@ -11,6 +11,8 @@ from typing import Literal, Sequence
 
 Side = Literal["LONG", "SHORT"]
 RNG_ALGORITHM = "splitmix64-v1"
+SAMPLING_ALGORITHM = "partial-fisher-yates-sorted-v1"
+DEFAULT_SAMPLE_SIZE = 1000
 _MASK_64 = (1 << 64) - 1
 _MODULUS_64 = 1 << 64
 _GOLDEN_GAMMA = 0x9E3779B97F4A7C15
@@ -58,7 +60,11 @@ class RandomEntryPathPlan:
     path_seed: int
     rng_algorithm: str
     candidate_order_ms: tuple[int, ...]
-    rng_state_after_permutation: int
+    sample_size: int
+    sampling_algorithm: str
+    candidate_universe_sha256: str
+    selected_timestamps_sha256: str
+    rng_state_after_sampling: int
 
 
 def derive_path_seed(master_seed: int, path_index: int) -> int:
@@ -73,13 +79,25 @@ def derive_path_seed(master_seed: int, path_index: int) -> int:
     return int.from_bytes(sha256(label).digest()[:8], byteorder="big", signed=False)
 
 
+def _timestamps_sha256(timestamps: Sequence[int]) -> str:
+    digest = sha256()
+    for timestamp in timestamps:
+        digest.update(timestamp.to_bytes(8, byteorder="big", signed=False))
+    return digest.hexdigest()
+
 def build_random_entry_path_plan(
     candidate_timestamps_ms: Sequence[int],
     *,
     master_seed: int,
     path_index: int,
+    sample_size: int = DEFAULT_SAMPLE_SIZE,
 ) -> RandomEntryPathPlan:
-    """Create one Fisher-Yates permutation of eligible signal-candle times."""
+    """Uniformly sample unique candidate times without replacement, then sort.
+
+    Partial Fisher-Yates selects exactly sample_size items from the frozen
+    ascending candidate universe. Sorting restores market chronology before
+    lifecycle processing. The RNG state continues into balanced side draws.
+    """
     timestamps = tuple(candidate_timestamps_ms)
     previous = -1
     for timestamp in timestamps:
@@ -88,22 +106,25 @@ def build_random_entry_path_plan(
         if timestamp < 0 or timestamp <= previous:
             raise ValueError("candidate timestamps must be non-negative and strictly increasing")
         previous = timestamp
-
+    if isinstance(sample_size, bool) or not isinstance(sample_size, int) or sample_size < 1:
+        raise ValueError("sample_size must be a positive integer")
+    if sample_size > len(timestamps):
+        raise ValueError("sample_size cannot exceed the candidate universe size")
     seed = derive_path_seed(master_seed, path_index)
     rng = SplitMix64(seed)
-    shuffled = list(timestamps)
-    for index in range(len(shuffled) - 1, 0, -1):
-        swap_index = rng.randbelow(index + 1)
-        shuffled[index], shuffled[swap_index] = shuffled[swap_index], shuffled[index]
-
+    selected = list(timestamps)
+    for index in range(sample_size):
+        swap_index = index + rng.randbelow(len(selected) - index)
+        selected[index], selected[swap_index] = selected[swap_index], selected[index]
+    chronological_sample = tuple(sorted(selected[:sample_size]))
     return RandomEntryPathPlan(
-        path_index=path_index,
-        path_seed=seed,
-        rng_algorithm=RNG_ALGORITHM,
-        candidate_order_ms=tuple(shuffled),
-        rng_state_after_permutation=rng.state,
+        path_index=path_index, path_seed=seed, rng_algorithm=RNG_ALGORITHM,
+        candidate_order_ms=chronological_sample, sample_size=sample_size,
+        sampling_algorithm=SAMPLING_ALGORITHM,
+        candidate_universe_sha256=_timestamps_sha256(timestamps),
+        selected_timestamps_sha256=_timestamps_sha256(chronological_sample),
+        rng_state_after_sampling=rng.state,
     )
-
 
 def next_candidate_after(
     plan: RandomEntryPathPlan,
@@ -114,9 +135,9 @@ def next_candidate_after(
 ) -> tuple[int, int] | None:
     """Return a candidate later than both prior processing and prior exit.
 
-    Fisher-Yates order is intentionally not chronological. A rejected candidate
-    still advances the chronological floor, so a later permutation element
-    cannot move the path backward in market time.
+    The sampled candidate list is already chronological. A rejected candidate
+    still advances the chronological floor; previous_candidate_ms remains an
+    explicit defensive guard for separate processing state.
     """
     if isinstance(cursor, bool) or not isinstance(cursor, int):
         raise ValueError("cursor must be an integer")
