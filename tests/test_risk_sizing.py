@@ -4,6 +4,7 @@ from decimal import Decimal
 from src.backtesting.bybit_market_data import InstrumentMetadata, RiskLimitTier
 from src.backtesting.risk_sizing import (
     calculate_risk_limited_quantity,
+    calculate_risk_limited_quantity_for_stop_distance,
     estimate_adverse_entry_price,
 )
 
@@ -116,3 +117,26 @@ def test_configured_leverage_must_fit_instrument_limits():
         entry_reference=D("100"), instrument=restricted, risk_tiers=tiers(),
     )
     assert result == (None, None, "configured_leverage_outside_instrument_limits")
+
+
+def test_stop_distance_sizing_derives_outward_tick_aligned_long_and_short_stops():
+    long = calculate_risk_limited_quantity_for_stop_distance(
+        equity=D("10000"), side="LONG", stop_distance=D("10.05"),
+        entry_reference=D("100"), instrument=instrument(), risk_tiers=tiers(),
+    )
+    short = calculate_risk_limited_quantity_for_stop_distance(
+        equity=D("10000"), side="SHORT", stop_distance=D("10.05"),
+        entry_reference=D("100"), instrument=instrument(), risk_tiers=tiers(),
+    )
+    assert long == (D("4.950"), D("100.1"), D("90.0"), None)
+    assert short == (D("4.950"), D("99.9"), D("110.0"), None)
+
+
+def test_stop_distance_sizing_rejects_invalid_distance():
+    import pytest
+
+    with pytest.raises(ValueError, match="finite positive Decimal"):
+        calculate_risk_limited_quantity_for_stop_distance(
+            equity=D("10000"), side="LONG", stop_distance=D("0"),
+            entry_reference=D("100"), instrument=instrument(), risk_tiers=tiers(),
+        )
