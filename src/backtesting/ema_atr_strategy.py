@@ -79,7 +79,7 @@ def generate_ema_atr_decisions(
         raise ValueError("not enough candles for configured indicators")
 
     symbol = candles[0].symbol
-    previous_timestamp = -interval_ms
+    previous_timestamp: int | None = None
     for candle in candles:
         if candle.symbol != symbol:
             raise ValueError("EMA/ATR strategy accepts exactly one symbol")
@@ -87,7 +87,7 @@ def generate_ema_atr_decisions(
             raise ValueError("candle interval must be present")
         if isinstance(candle.open_time_ms, bool) or not isinstance(candle.open_time_ms, int):
             raise ValueError("candle timestamp must be an integer")
-        if candle.open_time_ms - previous_timestamp != interval_ms:
+        if previous_timestamp is not None and candle.open_time_ms - previous_timestamp != interval_ms:
             raise ValueError("candles must form a continuous, evenly spaced time series")
         values = (
             candle.open, candle.high, candle.low, candle.close,
@@ -99,6 +99,8 @@ def generate_ema_atr_decisions(
             raise ValueError(f"non-positive OHLC at {candle.open_time_ms}")
         if candle.high < max(candle.open, candle.close, candle.low) or candle.low > min(candle.open, candle.close, candle.high):
             raise ValueError(f"invalid OHLC at {candle.open_time_ms}")
+        if candle.base_volume < _ZERO or candle.quote_volume < _ZERO:
+            raise ValueError(f"negative volume at {candle.open_time_ms}")
         previous_timestamp = candle.open_time_ms
 
     closes = tuple(candle.close for candle in candles)
