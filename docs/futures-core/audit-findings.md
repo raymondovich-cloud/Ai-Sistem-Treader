@@ -1190,7 +1190,12 @@ cryptographically authenticate the original exchange HTTP responses.
 structural and integrity checks, but the next data gate is the 24-month
 extension. Historical changes to funding interval and Risk Limit tiers remain
 unproven; current metadata snapshots must not be projected backward.
-\n\n## Stage 9.3 — approved baseline specification (2026-12-06)\n\nThe user approved the experiment package: 10,000 USDT initial capital; 0.5% equity risk budget per trade; 2x maximum leverage; Isolated / One-Way; 0.055% taker fee per entry/exit; 1 bp spread and 1 bp impact per execution; +50% spread/impact stress; explicit historical funding events with Mark Price 15m Open at the exact event timestamp; 1,000 Random Entry paths with seed 20261206. These assumptions and the full control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). The fee is not account-specific; spread/impact are scenario assumptions, not measured order-book history. Historical funding interval and Risk Limit changes remain unverified. Stage 9.3 remains OPEN pending implementation, tests, and committed reproducible outputs. No H1 strategy implementation or performance backtest is permitted yet.\n
+
+
+## Stage 9.3 — approved baseline specification (2026-12-06)
+
+The user approved the experiment package: 10,000 USDT initial capital; 0.5% equity risk budget per trade; 2x maximum leverage; Isolated / One-Way; 0.055% taker fee per entry/exit; 1 bp spread and 1 bp impact per execution; +50% spread/impact stress; explicit historical funding events with Mark Price 15m Open at the exact event timestamp; 1,000 Random Entry paths with seed 20261206. These assumptions and the full control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). The fee is not account-specific; spread/impact are scenario assumptions, not measured order-book history. Historical funding interval and Risk Limit changes remain unverified. Stage 9.3 remains OPEN pending implementation, tests, and committed reproducible outputs. No H1 strategy implementation or performance backtest is permitted yet.
+
 
 ### Stage 9.3 Random Entry chronology guard
 
@@ -1543,7 +1548,17 @@ comparable to leveraged perpetual controls. Existing limitations concerning
 historical funding interval, historical Risk Limit tiers, account-specific
 fees, and unmeasured spread/impact remain unchanged.
 
-Python tests and Python unit tests both passed 632 tests; Pages build
-succeeded. The full baseline calculation step took approximately 13m43s.
-Stage 9.4 is unblocked and is the next stage: enforce signal-at-close-N /
-earliest-execution-at-open-N+1 with explicit no-lookahead regression tests.
+The first test run on calculation revision d4c04a4 failed one regression
+because the test fixture used a shallow copy and shared its nested metrics.
+The fixture was isolated in test-only commit
+`b0194c384275f454cef001ea8709f3a862492a5e`; no simulation code changed.
+On that commit, Python tests passed 632/632, Python unit tests passed 632/632,
+and Pages build/deployment succeeded (runs 47653874932, 47653874964 and
+47653874421). The full baseline calculation step took approximately 13m43s.
+
+Stage 9.4 is the next gate, but H1 implementation and performance evaluation
+have not started. Before them, freeze chronological train/validation/test
+boundaries, walk-forward fold schedule and bootstrap block length. The
+capital, risk, leverage, fee, spread/impact and funding assumptions are
+already frozen in the Stage 9.3 specification. Stage 9.4 must enforce signal
+at candle N close, earliest fill at candle N+1 open, and no-lookahead tests.
