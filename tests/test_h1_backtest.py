@@ -11,9 +11,8 @@ from src.backtesting.bybit_market_data import (
 )
 from src.backtesting import h1_backtest
 from src.backtesting.h1_backtest import run_h1_validation_backtest
-from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
 from src.backtesting.ledger import FundingSettlementEvent
-from src.backtesting import h1_backtest
+from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
 from src.backtesting.research_dataset import FrozenResearchDataset
 from src.market_data.models import Candle
 
