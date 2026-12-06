@@ -10,11 +10,7 @@ import csv
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from decimal import Decimal
 from typing import Iterable, Literal
-
-from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
-from src.market_data.models import Candle
 
 Side = Literal[1, -1]
 
@@ -140,6 +136,39 @@ def load_csv(path: str | Path, *, require_verified: bool = True) -> list[Bar]:
     if len(timestamps) != len(set(timestamps)):
         raise ValueError("duplicate candle timestamps")
     return bars
+
+
+def _ema(values: list[float], period: int) -> list[float | None]:
+    result: list[float | None] = [None] * len(values)
+    if len(values) < period:
+        return result
+    alpha = 2.0 / (period + 1)
+    current = sum(values[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(values)):
+        current = alpha * values[index] + (1 - alpha) * current
+        result[index] = current
+    return result
+
+
+def _atr(bars: list[Bar], period: int) -> list[float | None]:
+    true_ranges: list[float] = []
+    for index, bar in enumerate(bars):
+        if index == 0:
+            true_ranges.append(bar.high - bar.low)
+        else:
+            previous_close = bars[index - 1].close
+            true_ranges.append(max(bar.high - bar.low, abs(bar.high - previous_close), abs(bar.low - previous_close)))
+    result: list[float | None] = [None] * len(bars)
+    if len(bars) < period:
+        return result
+    current = sum(true_ranges[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(bars)):
+        current = ((period - 1) * current + true_ranges[index]) / period
+        result[index] = current
+    return result
+
 
 
 def _resolve_intrabar_exit(
@@ -285,38 +314,18 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
     if len(intervals) != 1 or next(iter(intervals)) <= 0:
         raise ValueError("candles must form a continuous, evenly spaced time series")
 
-    bar_interval_ms = next(iter(intervals))
-    strategy_candles = tuple(
-        Candle(
-            symbol=bar.symbol,
-            interval="legacy",
-            open_time_ms=bar.timestamp_ms,
-            open=Decimal(str(bar.open)),
-            high=Decimal(str(bar.high)),
-            low=Decimal(str(bar.low)),
-            close=Decimal(str(bar.close)),
-            base_volume=Decimal("0"),
-            quote_volume=Decimal("0"),
-        )
-        for bar in rows
-    )
-    decisions = generate_ema_atr_decisions(
-        strategy_candles,
-        interval_ms=bar_interval_ms,
-        fast_ema=cfg.fast_ema,
-        slow_ema=cfg.slow_ema,
-        atr_period=cfg.atr_period,
-        stop_atr_multiple=Decimal(str(cfg.stop_atr_multiple)),
-    )
-    decision_by_candle_open = {
-        item.source_candle_open_ms: item for item in decisions
-    }
+    closes = [bar.close for bar in rows]
+    fast = _ema(closes, cfg.fast_ema)
+    slow = _ema(closes, cfg.slow_ema)
+    atr = _atr(rows, cfg.atr_period)
     equity = cfg.initial_equity
     peak = equity
     max_drawdown = 0.0
     trades: list[Trade] = []
     position: dict | None = None
     pending: tuple[Side, float] | None = None
+
+    bar_interval_ms = next(iter(intervals))
 
     def close_position(
         bar: Bar,
@@ -415,15 +424,13 @@ def run_backtest(bars: Iterable[Bar], config: BacktestConfig | None = None) -> B
                 )
 
         # Signal is known only after this candle has closed; never fill on same bar.
-        if position is None and index + 1 < len(rows):
-            decision = decision_by_candle_open.get(bar.timestamp_ms)
-            if decision is not None:
-                assert decision.stop_distance is not None
-                # This conversion is confined to the legacy float execution path.
-                pending = (
-                    1 if decision.decision == "LONG" else -1,
-                    float(decision.stop_distance),
-                )
+        if position is None and index + 1 < len(rows) and fast[index] is not None and slow[index] is not None and fast[index - 1] is not None and slow[index - 1] is not None and atr[index] is not None:
+            previous_diff = fast[index - 1] - slow[index - 1]
+            current_diff = fast[index] - slow[index]
+            if previous_diff <= 0 < current_diff:
+                pending = (1, atr[index] * cfg.stop_atr_multiple)
+            elif previous_diff >= 0 > current_diff:
+                pending = (-1, atr[index] * cfg.stop_atr_multiple)
 
     if position is not None:
         close_position(rows[-1], rows[-1].close, "end_of_data")
