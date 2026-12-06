@@ -19,8 +19,8 @@
   },
   "provenance": {
     "registration_base_revision": "b4494cd579e798a94bad0bc5c6ecf87988965103",
-    "implementation_revision": "20174bc6b699a886c20fa5a0c17ec0d4ffdb5f70",
-    "verification_revision": "ddf73da8b461540e5c1afce21d8e38cae6dd36e7",
+    "implementation_revision": "fbe15d3569d0864ad339a6d0a6daaf6f1aca50a2",
+    "verification_revision": "d630823e650f31d08e9df821c97f0ac3d3ab0755",
     "implementation_files": [
       "src/backtesting/h2_strategy.py",
       "src/backtesting/h2_backtest.py",
@@ -29,10 +29,10 @@
     ],
     "synthetic_verification": {
       "status": "PASSED",
-      "python_tests_run_id": 47668447029,
-      "python_unit_tests_run_id": 47668446880,
+      "python_tests_run_id": 47668922508,
+      "python_unit_tests_run_id": 47668922524,
       "tests_passed": 662,
-      "code_revision": "ddf73da8b461540e5c1afce21d8e38cae6dd36e7"
+      "code_revision": "d630823e650f31d08e9df821c97f0ac3d3ab0755"
     },
     "historical_evaluation": "NOT_RUN_NOT_AUTHORIZED",
     "configuration_sha256": "687035a88eeb08e443276ea79aa41bba544229787a604257a9f9d70ccaa2d38b",
