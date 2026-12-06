@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -16,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from src.backtesting.research_baselines import BaselineResult, run_buy_and_hold_baseline, run_no_trade_baseline
+from src.backtesting.random_entry_baselines import run_random_entry_control
+from src.backtesting.research_dataset import load_frozen_research_dataset
 from src.market_data.models import Candle
 from tools.research_results.inspect_bundle import inspect_archive
 
@@ -172,10 +175,29 @@ def run_frozen_bundle_baselines(
         spread_bps=Decimal(assumptions["buy_and_hold_spread_bps_per_execution"]),
         impact_bps=Decimal(assumptions["buy_and_hold_fixed_impact_bps_per_execution"]),
     )
+    frozen_dataset = load_frozen_research_dataset(archive_file, reference_path)
+    random_entry = run_random_entry_control(
+        frozen_dataset, code_revision=code_revision, path_count=1000,
+        master_seed=20261206, sample_size_per_path=1000,
+    )
+    path_details = random_entry.pop("paths")
+    random_entry["path_summaries"] = [
+        {
+            "path_index": path["path_index"],
+            "path_seed": path["path_seed"],
+            "status": path["status"],
+            "failure": path["failure"],
+            "sample_size": path["sample_size"],
+            "selected_timestamps_sha256": path["selected_timestamps_sha256"],
+            "metrics": path["metrics"],
+        }
+        for path in path_details
+    ]
+    random_entry["path_details"] = path_details
     return {
-        "schema_version": 1,
-        "experiment_id": "STAGE_9_3_CONTROL_BASELINES_V1",
-        "status": "COMPLETED",
+        "schema_version": 2,
+        "experiment_id": "STAGE_9_3_CONTROL_BASELINES_V2",
+        "status": "COMPLETED" if random_entry["status"] == "COMPLETED" else "INCOMPLETE",
         "reference_dataset_id": REFERENCE_ID,
         "reference_range_utc": scope,
         "archive_sha256": archive_sha,
@@ -195,8 +217,9 @@ def run_frozen_bundle_baselines(
         "baselines": {
             "NO_TRADE": _result_payload(no_trade),
             "BUY_AND_HOLD": _result_payload(buy_hold),
+            "RANDOM_ENTRY": random_entry,
         },
-        "scope_note": "Only NO_TRADE and descriptive Buy & Hold are included. No Random Entry paths, perpetual execution results, or H1 strategy results are included.",
+        "scope_note": "NO_TRADE, descriptive Buy & Hold, and the 1,000-path Random Entry perpetual control are included. No H1 strategy results are included.",
     }
 
 
@@ -205,6 +228,7 @@ def main() -> None:
     parser.add_argument("--archive", default="research-results/inbox/BTCUSDT_historical_bundle 2.zip")
     parser.add_argument("--reference", default="research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--random-entry-details-output", default="research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz")
     parser.add_argument("--code-revision", default=os.environ.get("GITHUB_SHA", "working-tree-uncommitted"))
     args = parser.parse_args()
     report = run_frozen_bundle_baselines(args.archive, args.reference, code_revision=args.code_revision)
@@ -217,6 +241,9 @@ def main() -> None:
         "last_price_15m_rows": report["last_price_15m_rows"],
         "config_sha256": report["config_sha256"],
         "output": str(output),
+        "random_entry_status": random_entry["status"],
+        "random_entry_paths": random_entry["aggregates"]["paths_requested"],
+        "random_entry_details": str(details_path),
     }, ensure_ascii=False))
 
 
