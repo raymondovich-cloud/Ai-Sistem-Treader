@@ -1,15 +1,16 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 is next after experiment-plan freeze  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 implementation gate open under frozen Protocol 0.2.0  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
-**Protocol version:** 0.1.0  
+**Protocol version:** 0.2.0
+**Experiment-plan freeze:** approved by user on 2026-12-06  
 **Prepared:** 2026-12-05
 
 ## 1. Purpose and stage boundary
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 baseline assumptions and all three controls are complete and independently verified in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). Stage 9.4 is the next gate, but H1 implementation and performance evaluation must wait until the remaining pre-registered inputs are frozen: chronological train/validation/test boundaries, walk-forward fold schedule, and bootstrap block length. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 baseline assumptions and all three controls are complete and independently verified in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The remaining experiment-plan inputs were approved and frozen by the user on 2026-12-06: chronological train/validation/test boundaries, six expanding-window walk-forward folds, and a seven-calendar-day moving-block bootstrap. Stage 9.4 is now eligible to begin implementation under this protocol; performance evaluation remains subject to the no-lookahead and reproducibility gates below. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
 
 ## 2. Research scope and fixed model boundary
 
@@ -118,10 +119,12 @@ The existing EMA 20/50 + ATR stop + 2R implementation is a software baseline onl
 ## 7. Experiment design and leakage controls
 
 - Preserve chronological order. Random train/test shuffling is prohibited.
-- Split into training, validation, and one final untouched test period.
-- Use walk-forward folds that simulate repeated historical deployment: fit/select on past data, evaluate only on the next unseen window, then roll forward.
-- Exact split boundaries, fold count, minimum sample size, and statistical acceptance thresholds must be fixed in a reviewed experiment plan **before** strategy tuning. They are intentionally not invented in this protocol draft.
-- The final test period is opened once for the frozen candidate set. If test results influence a strategy change, that period becomes development data and a new untouched test window is required.
+- Use the frozen half-open UTC partitions of the 730-day reference interval `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`: Train `[2024-12-06T00:00:00Z, 2025-12-06T00:00:00Z)` (365 days); Validation `[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` (182 days); Test `[2026-06-06T00:00:00Z, 2026-12-06T00:00:00Z)` (183 days).
+- Boundaries are half-open and aligned to the 15m UTC grid. No candle belongs to more than one partition. The exact reference dataset end remains exclusive.
+- H1 is a fully specified, non-optimized hypothesis. Train is historical context and may be used for indicator warm-up and descriptive diagnostics only; it is not permission to fit or select H1 parameters. Validation is used for chronological out-of-sample stability assessment. No H1 rule, EMA length, signal condition, stop, target, risk parameter, or cost assumption may be selected by looking at validation outcomes.
+- Validation uses six consecutive monthly OOS folds, each with expanding historical context and a one-month evaluation window: WF-1 `[2025-12-06, 2026-01-06)`, WF-2 `[2026-01-06, 2026-02-06)`, WF-3 `[2026-02-06, 2026-03-06)`, WF-4 `[2026-03-06, 2026-04-06)`, WF-5 `[2026-04-06, 2026-05-06)`, WF-6 `[2026-05-06, 2026-06-06)` (all timestamps UTC). For each fold, only data strictly earlier than its evaluation start may initialize indicators or any permitted state; evaluation metrics include only trades attributed to that fold. H1 has no fitted parameters, so “expanding training window” means expanding causal history, not refitting or tuning.
+- Walk-forward consistency is at least 70% positive folds; with six folds this means at least five of six. A fold with no completed trades has undefined expectancy and does not count as positive.
+- The final Test period remains closed until H1 implementation, code/config hashes, and all validation decisions are frozen. It is opened once for the frozen candidate. If any test result influences a strategy or protocol change, the test period is consumed and cannot be reused as untouched evidence; a new untouched dataset/window is required.
 - Record every experiment, including failed hypotheses and parameter variants, to expose multiple-testing and selection bias.
 - No feature, parameter, or hypothesis may be selected by inspecting final-test outcomes.
 - Include market-regime coverage and avoid claiming robustness if a regime is absent or underrepresented.
@@ -155,11 +158,44 @@ Report per fold, aggregate out-of-sample, and by market regime:
 - long/short breakdown;
 - distribution of trade returns and tail losses;
 - sensitivity to fees, slippage, funding and reasonable parameter perturbations;
-- uncertainty intervals / resampling method, with assumptions documented.
+- uncertainty intervals using the pre-registered seven-calendar-day Moving Block Bootstrap described below.
 
 Win rate is descriptive only and never a standalone acceptance criterion. Report the no-trade baseline and compare every candidate on the same eligible time windows and cost model.
 
 No universal numeric pass threshold is set here. Acceptance criteria must be approved before tuning and must consider sample size, uncertainty, drawdown, cost robustness, regime coverage, and consistency across walk-forward folds—not just a positive aggregate return.
+
+### 9.1 Pre-registered uncertainty procedure — frozen 2026-12-06
+
+The final-test net-expectancy interval uses a Moving Block Bootstrap over the
+daily test-period series:
+
+- Block length: **7 consecutive UTC calendar days**.
+- Input series: one record for every calendar day in the final Test window,
+  including zero-trade days, with that day's aggregate realized net PnL and
+  completed-trade count. Net PnL includes the frozen fees, spread, impact and
+  explicit funding model.
+- Sampling unit: contiguous, non-circular seven-day blocks drawn from the
+  observed Test daily series with replacement. Concatenate sampled blocks
+  until the original Test-window day count is reached; truncate only the final
+  sampled block to that exact length.
+- Replications: **10,000**; deterministic seed **20261206**. The bootstrap
+  algorithm/version and implementation revision must be recorded with every
+  result.
+- Each replication's net expectancy is total sampled net PnL divided by total
+  sampled completed trades. A replication with zero completed trades has
+  undefined expectancy; it must be counted and reported as invalid, never
+  assigned a synthetic value.
+- Report the percentile 95% interval using the 2.5th and 97.5th percentiles,
+  plus valid/invalid replication counts. The H1 acceptance gate remains that
+  the lower confidence bound is strictly above zero.
+- This is a pre-registered uncertainty estimate, not a guarantee of
+  independence or stationarity. The seven-day block length is fixed and may
+  not be changed after inspecting results.
+
+The same seven-day block length and resampling implementation must be used for
+the final-test expectancy interval in the H1 acceptance report. Walk-forward
+fold expectancy is reported separately; fold results are not pooled into the
+final-test bootstrap.
 
 ## 10. Stage 9 sub-gates
 
@@ -167,8 +203,8 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
 4. **9.3 Baselines — COMPLETE:** NO_TRADE, descriptive Buy & Hold and 1,000 Random Entry paths completed on the frozen reference. Run #42 passed with 1,000/1,000 paths and zero failures. Original and repeat path artifacts match under a versioned semantic SHA-256 that excludes only the per-path code-revision provenance field; all trading, event and financial fields remain covered. Details and artifact hashes are in [the Stage 9.3 specification](stage-9.3-baseline-spec.md) and [audit findings](audit-findings.md).
-5. **9.4 Backtest — NEXT AFTER EXPERIMENT-PLAN FREEZE:** implement H1 exactly as approved; signal at close N, earliest execution at open N+1, with no lookahead. Freeze chronological train/validation/test boundaries, walk-forward fold schedule and bootstrap block length before implementation or performance evaluation.
-6. **9.5–9.6 Chronological validation:** freeze train/validation/test splits, open final test once, and conduct walk-forward evaluation.
+5. **9.4 Backtest — NEXT:** implement H1 exactly as approved; signal at close N, earliest execution at open N+1, with no lookahead. The experiment plan is frozen in Protocol 0.2.0.
+6. **9.5–9.6 Chronological validation:** apply the frozen 365/182/183-day partitions and six expanding-history monthly validation folds; open the final 183-day Test exactly once after implementation and validation decisions are frozen.
 7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
 8. **9.8–9.9 Statistical evaluation:** net expectancy, drawdown, trade count, uncertainty, and multiple-testing adjustment.
 9. **9.10 Hypothesis catalogue:** record accepted and rejected candidates with code/config/data hashes.
