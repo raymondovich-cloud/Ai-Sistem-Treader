@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 NO_TRADE and descriptive Buy & Hold results committed; dynamic 2R and synthetic terminal close integrated in lifecycle; Random Entry sampling and 1,000-path lifecycle runner integrated; full 1,000 × 1,000 run attempted but INCOMPLETE due funding/exit chronology ambiguity; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 NO_TRADE and descriptive Buy & Hold results committed; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; first 1,000 × 1,000 Random Entry run was INCOMPLETE under the earlier policy and a full rerun is in progress; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -117,8 +117,10 @@ funding settlements, and ledger replay. Synthetic lifecycle cases and the
 Stage 8.5 real-history SHORT/LONG regression scenarios run through this
 single runner. Optional complete 1m data refines event ordering only;
 execution fills, volume participation and `max_candles` remain on the parent
-interval. The runner fails closed on ambiguous funding/event boundaries and
-checks ledger invariants.
+interval. Funding at a 15m boundary is posted after the preceding candle's
+modeled events and before next-candle fills; funding strictly inside a candle
+and invalid same-timestamp event ordering fail closed. Ledger invariants are
+checked.
 
 Post-merge GitHub Actions on the current `main` commit
 `10ddbcff685a972d64f4e323af9b94807d37678d` completed successfully on
@@ -164,7 +166,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current engineering gate: Stage 9.3 — control baselines IN PROGRESS.** The approved baseline assumptions and Random Entry algorithm are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The repository contains the SplitMix64-v1 PRNG and partial Fisher-Yates unique timestamp sampler with SHA-256 domain-separated path seeds and balanced side assignment. The execution model supports fixed impact per actual fill across entry, protective exits, and liquidation IOC, and each Fill records separate spread and impact bps. The SHA-verified frozen-dataset loader is covered by an integration test against the committed 730-day ZIP. NO_TRADE and descriptive unleveraged Buy & Hold have been run and their reproducible results are committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. Buy & Hold is spot-like descriptive exposure, not a directly comparable perpetual strategy. The integrated 1,000-path Random Entry lifecycle runner is implemented and synthetic-tested. The first 1,000 × 1,000 frozen-dataset run completed INCOMPLETE (0/1,000 paths completed) because funding collided with fill/protective-exit timestamps; aggregate metrics are null. A rerun after lifecycle fixes is in progress. H1 strategy implementation and performance testing remain blocked until a valid Stage 9.3 control result is committed. H1 strategy implementation and performance testing remain blocked until Stage 9.3 is complete. No paper trading, testnet, or live execution follows from dataset freeze alone.
+**Current engineering gate: Stage 9.3 — control baselines IN PROGRESS.** The approved baseline assumptions and Random Entry algorithm are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The repository contains the SplitMix64-v1 PRNG and partial Fisher-Yates unique timestamp sampler with SHA-256 domain-separated path seeds and balanced side assignment. The execution model supports fixed impact per actual fill across entry, protective exits, and liquidation IOC, and each Fill records separate spread and impact bps. The SHA-verified frozen-dataset loader is covered by an integration test against the committed 730-day ZIP. NO_TRADE and descriptive unleveraged Buy & Hold have been run and their reproducible results are committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. Buy & Hold is spot-like descriptive exposure, not a directly comparable perpetual strategy. The integrated 1,000-path Random Entry lifecycle runner is implemented and synthetic-tested. The first 1,000 × 1,000 frozen-dataset run was INCOMPLETE (0/1,000 paths completed) under the earlier rule that rejected funding/fill/exit timestamp collisions. On 2026-12-06 the user approved and the repository implemented funding-first ordering at exact 15m boundaries: settle after preceding-candle events and before fills at the next boundary; funding strictly inside a candle remains invalid. Python tests and unit tests passed (622 each) on commit `c15bf544719d09d4312698cfaa189145fad32a73`. The full frozen-dataset rerun is in progress. H1 strategy implementation and performance testing remain blocked until Stage 9.3 is complete. No paper trading, testnet, or live execution follows from dataset freeze alone.
 
 ## 11. Non-negotiable safety rule
 
