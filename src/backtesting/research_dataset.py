@@ -123,7 +123,7 @@ def _snapshot_rows(snapshot: dict[str, Any], name: str) -> tuple[list[dict[str, 
         elif page_time != exchange_time_ms:
             raise ValueError(f"{name}: pages have inconsistent exchange timestamps")
         rows.extend(row for row in page_rows if isinstance(row, dict))
-    retrieved_at = snapshot.get("retrieved_at_utc")
+    retrieved_at = snapshot.get("retrieved_at")
     if not isinstance(retrieved_at, str) or not retrieved_at.endswith("Z"):
         raise ValueError(f"{name}: retrieved_at_utc must be explicit UTC")
     return rows, exchange_time_ms or 0, retrieved_at
@@ -367,8 +367,8 @@ def load_frozen_research_dataset(
     range_data = manifest.get("range", {})
     if range_data.get("start") != "2024-12-06T00:00:00Z" or range_data.get("end") != "2026-12-06T00:00:00Z" or range_data.get("semantics") != "[start,end)":
         raise ValueError("bundle range does not match the frozen 730-day reference")
-    start_ms = int(range_data["start_time_ms"])
-    end_ms = int(range_data["end_time_ms_exclusive"])
+    start_ms = 1_733_443_200_000
+    end_ms = 1_796_515_200_000
 
     last_15 = _parse_last_candles(_csv_rows(payloads["BTCUSDT_last_price_15m.csv"], "Last Price 15m"), "15m")
     last_1h = _parse_last_candles(_csv_rows(payloads["BTCUSDT_last_price_1h.csv"], "Last Price 1h"), "1h")
