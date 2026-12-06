@@ -1,12 +1,12 @@
 # Stage 9.1 — H2 hypothesis specification and registration
 
-**Status:** APPROVED_AND_REGISTERED — implementation not yet started  
+**Status:** IMPLEMENTED_NOT_EVALUATED — signal engine and Validation-only runner implemented; historical evaluation not run  
 **Hypothesis ID/version:** H2 / 1.0.0 (proposed)  
 **Prepared:** 2026-12-06  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research only  
 **Precondition:** H1 v1 remains immutable and REJECTED_ON_VALIDATION. This proposal does not modify H1 code, parameters, reports, or disposition.
 
-> User approval recorded 2026-12-06. H2 v1 is registered in `research-results/hypotheses/H2-v1.json`. This authorizes registration and implementation planning only. No H2 code, backtest, parameter search, Validation run, or Test access is authorized by this approval.
+> User approval recorded 2026-12-06. H2 v1 is registered in `research-results/hypotheses/H2-v1.json`. The user subsequently authorized implementation and deterministic synthetic unit/integration tests. The H2 signal engine and Validation-only lifecycle runner are implemented. No historical dataset backtest, Validation run, parameter search, or Test access has been authorized or performed.
 
 ## 1. Falsifiable hypothesis
 
@@ -131,7 +131,7 @@ A negative result is valid. Do not relax thresholds, alter H2 v1, or open the fi
 
 ## 9. Approval checklist and status
 
-**Current status: APPROVED_AND_REGISTERED — NOT IMPLEMENTED OR TESTED.**
+**Current status: IMPLEMENTED_NOT_EVALUATED.** Synthetic strategy and lifecycle tests pass in CI. Historical dataset backtest, Validation, and Test remain unrun.
 
 User approval covers the following frozen items:
 
@@ -142,4 +142,4 @@ User approval covers the following frozen items:
 5. The Validation and walk-forward rejection gates.
 6. The requirement to freeze a multiplicity-adjustment method before any final-Test access.
 
-The approval authorizes registration and implementation planning for H2 v1 only. It does not authorize backtest execution, Validation, final-Test access, parameter optimization, paper trading, testnet, or live execution.
+The subsequent implementation authorization covers code and deterministic synthetic tests only. It does not authorize historical dataset backtest execution, Validation, final-Test access, parameter optimization, paper trading, testnet, or live execution.
