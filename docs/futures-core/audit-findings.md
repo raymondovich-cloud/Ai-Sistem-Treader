@@ -88,9 +88,10 @@ GitHub Actions:
 - Local pytest was not run because the execution environment cannot clone
   GitHub.
 
-These results close only the execution/reporting portion of NO_TRADE and
-Buy & Hold. Random Entry lifecycle paths are not yet implemented or run.
-Stage 9.3 remains open; H1 remains blocked.
+At this historical checkpoint, these results closed only the execution/reporting
+portion of NO_TRADE and Buy & Hold; Random Entry lifecycle paths had not yet
+been implemented. The later implementation and first full-run failure are
+recorded in the current Stage 9.3 checkpoint above. Stage 9.3 remains open.
 
 
 ### Stage 9.3 implementation checkpoint — deterministic Random Entry primitives
