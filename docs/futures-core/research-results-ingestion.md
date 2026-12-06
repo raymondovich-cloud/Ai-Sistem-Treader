@@ -1,7 +1,7 @@
 # Research results intake
 
 **Stage:** 9.0 — historical data acquisition and audit  
-**Status:** intake automation implemented; semantic Stage 9.0 audit remains mandatory.
+**Status:** intake automation implemented; the 730-day Stage 9.0 bundle audit passed on 2026-12-06.
 
 ## User workflow
 
@@ -11,6 +11,19 @@
 4. Tell the assistant: `Загрузил`.
 
 A push-triggered GitHub Actions workflow checks ZIP CRC/integrity, rejects unsafe paths and oversized expanded archives, inventories CSV/JSON members, parses JSON documents, and verifies SHA-256 declarations it can resolve. It then runs the deterministic Stage 9.0 semantic auditor over the five required datasets and both metadata snapshots. The JSON report is written to `research-results/reports/<archive-name>.report.json`; `INTAKE_OK` means the archive is structurally safe, while `stage_9_0_audit.status` reports the separate market-data result.
+
+## Latest verified 730-day upload
+
+- Archive: `research-results/inbox/BTCUSDT_historical_bundle 2.zip`
+- Report: `research-results/reports/BTCUSDT_historical_bundle 2.report.json`
+- UTC range: `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`
+- Result: `INTAKE_OK`, `data_quality_status=PASS`, `status=PASS_WITH_LIMITATIONS`
+- Last/Mark 15m: 70,080 rows each; Last/Mark 1h: 17,520 rows each; Funding: 2,190 events.
+- Missing/duplicate/invalid/out-of-range rows: zero; Last/Mark grids align; exact Decimal 15m→1h aggregation mismatches: zero; all declared SHA-256 hashes match.
+- Funding intervals observed: 2,189 intervals of 8 hours. This is the observed series cadence, not proof of the exchange's historical configured interval.
+- Instrument Metadata and Risk Limit are current snapshots only (1 instrument row, 35 Risk Limit rows), not historical parameter records.
+
+Stage 9.0's 730-day data-quality gate is closed with the above limitations. Strategy implementation remains prohibited until the Stage 9.1 research protocol is approved.
 
 ## Important limitations
 
