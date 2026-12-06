@@ -48,16 +48,21 @@ jobs:
               fi
             done
 
-            # A workflow-only push can safely reprocess a single existing archive.
+            # A workflow-only push reprocesses the most recently added ZIP.
             if [ -z "$archive" ]; then
-              mapfile -t existing_archives < <(find research-results/inbox -maxdepth 1 -type f -name '*.zip' -print | sort)
-              if [ "${#existing_archives[@]}" -eq 1 ]; then
-                archive="${existing_archives[0]}"
-              fi
+              newest_time=-1
+              while IFS= read -r -d '' candidate; do
+                candidate_time="$(git log -1 --format=%ct -- "$candidate")"
+                candidate_time="${candidate_time:-0}"
+                if [ "$candidate_time" -gt "$newest_time" ]; then
+                  newest_time="$candidate_time"
+                  archive="$candidate"
+                fi
+              done < <(find research-results/inbox -maxdepth 1 -type f -name '*.zip' -print0)
             fi
           fi
 
-          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._-]*[.]zip$ ]]; then
+          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._ -]*[.]zip$ ]]; then
             echo "Select exactly one ZIP directly inside research-results/inbox/." >&2
             exit 1
           fi
