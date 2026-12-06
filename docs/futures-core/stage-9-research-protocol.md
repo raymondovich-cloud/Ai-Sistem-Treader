@@ -280,10 +280,7 @@ Train `[2024-12-06T00:00:00Z, 2025-12-06T00:00:00Z)` (365 days), Validation
 monthly expanding-history validation folds; seven-calendar-day Moving Block
 Bootstrap with 10,000 replications, seed `20261206`, percentile 95% interval.
 Train is causal indicator history only; H1 has no fitted parameters. The final
-Test remains unopened until H1 implementation and validation decisions are
-frozen. Stage 9.4 is unblocked for implementation and must enforce signal at
-candle N close and earliest execution at candle N+1 open, with no-lookahead
-regression tests. No H1 performance conclusion is yet available.
+Test remains unopened. H1 implementation and corrected half-open Validation are complete; H1 v1 is rejected on Validation because net expectancy is negative and 0/6 walk-forward folds are positive. See the corrected v2 result below.
 
 
 ### Historical H1 Validation v1 report — superseded by boundary audit
