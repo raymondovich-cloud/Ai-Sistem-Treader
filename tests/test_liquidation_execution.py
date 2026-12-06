@@ -291,8 +291,8 @@ def test_non_triggered_mark_price_fails_closed(config):
         )
 
 
-def test_liquidation_settlement_and_funding_same_timestamp_is_rejected(config):
-    with pytest.raises(ValueError, match="share a timestamp"):
+def test_liquidation_settlement_before_funding_at_same_timestamp_is_rejected(config):
+    with pytest.raises(ValueError, match="funding settlement must precede"):
         replay_ledger(config, (
             MarkPriceEvent("m1", 1000, "50000"),
             FillEvent("open", 1000, "BUY", "0.010", "50000", "0.50", "entry"),
