@@ -1,6 +1,6 @@
 """Versioned deterministic random-entry control primitives.
 
-This module only creates a reproducible candidate-time permutation. It does not
+This module creates a reproducible unique chronological candidate-time sample. It does not
 create H1 signals, inspect market outcomes, or execute trades.
 """
 from __future__ import annotations
@@ -142,7 +142,7 @@ def next_candidate_after(
     if isinstance(cursor, bool) or not isinstance(cursor, int):
         raise ValueError("cursor must be an integer")
     if not 0 <= cursor <= len(plan.candidate_order_ms):
-        raise ValueError("cursor is outside the candidate permutation")
+        raise ValueError("cursor is outside the candidate sample")
     if isinstance(strictly_after_ms, bool) or not isinstance(strictly_after_ms, int):
         raise ValueError("strictly_after_ms must be an integer")
     if strictly_after_ms < -1:
