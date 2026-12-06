@@ -77,7 +77,7 @@ def _candidate_quantity(
     risk_quantity = equity * _RISK_PER_TRADE / risk_distance
     leverage_quantity = equity * _MAX_LEVERAGE / entry_estimate
     quantity = _floor_step(
-        min(risk_quantity, leverage_quantity, instrument.max_order_qty),
+        min(risk_quantity, leverage_quantity, instrument.max_market_order_qty),
         instrument.qty_step,
     )
     if quantity < instrument.min_order_qty:
@@ -148,6 +148,7 @@ def _path_metrics(
     completed_trades: int,
     accepted_entries: int,
     rejected_candidates: int,
+    skipped_candidates: int,
     unfilled_entries: int,
     liquidation_count: int,
     long_trades: int,
@@ -172,6 +173,7 @@ def _path_metrics(
         "completed_trades": completed_trades,
         "accepted_entries": accepted_entries,
         "rejected_candidates": rejected_candidates,
+        "skipped_candidates": skipped_candidates,
         "unfilled_entries": unfilled_entries,
         "open_at_end": 0,
         "liquidation_count": liquidation_count,
@@ -252,7 +254,7 @@ def run_random_entry_control(
         equity = _INITIAL_CAPITAL
         equity_curve: list[Decimal] = [equity]
         gross_pnl = fees_paid = spread_cost = impact_cost = funding_cashflow = turnover = _ZERO
-        completed_trades = accepted_entries = rejected_candidates = unfilled_entries = 0
+        completed_trades = accepted_entries = rejected_candidates = skipped_candidates = unfilled_entries = 0
         liquidation_count = long_trades = short_trades = exposure_time_ms = 0
         accepted_longs = accepted_shorts = 0
         cursor = 0
@@ -264,16 +266,27 @@ def run_random_entry_control(
         failure: str | None = None
 
         while equity > _ZERO:
-            selected = next_candidate_after(
-                plan,
-                cursor=cursor,
-                strictly_after_ms=previous_exit_candle_open_ms,
-                previous_candidate_ms=previous_candidate_ms,
+            signal_timestamp: int | None = None
+            chronological_floor = max(
+                previous_exit_candle_open_ms,
+                previous_candidate_ms if previous_candidate_ms is not None else -1,
             )
-            if selected is None:
+            while cursor < len(plan.candidate_order_ms):
+                candidate_timestamp = plan.candidate_order_ms[cursor]
+                cursor += 1
+                previous_candidate_ms = candidate_timestamp
+                if candidate_timestamp <= chronological_floor:
+                    decisions.append({
+                        "signal_timestamp_ms": candidate_timestamp,
+                        "decision": "skipped",
+                        "reason": "candidate_overlaps_open_position_or_exit_candle",
+                    })
+                    skipped_candidates += 1
+                    continue
+                signal_timestamp = candidate_timestamp
                 break
-            signal_timestamp, cursor = selected
-            previous_candidate_ms = signal_timestamp
+            if signal_timestamp is None:
+                break
             signal_index = timestamp_to_index.get(signal_timestamp)
             if signal_index is None or signal_index >= len(paired) - 1:
                 path_status = "failed"
@@ -504,6 +517,7 @@ def run_random_entry_control(
             completed_trades=completed_trades,
             accepted_entries=accepted_entries,
             rejected_candidates=rejected_candidates,
+            skipped_candidates=skipped_candidates,
             unfilled_entries=unfilled_entries,
             liquidation_count=liquidation_count,
             long_trades=long_trades,
@@ -523,6 +537,10 @@ def run_random_entry_control(
             "status": path_status,
             "failure": failure,
             "candidate_universe_sha256": candidate_hash,
+            "sample_size": plan.sample_size,
+            "sampling_algorithm": plan.sampling_algorithm,
+            "selected_timestamps_sha256": plan.selected_timestamps_sha256,
+            "selected_timestamps_ms": list(plan.candidate_order_ms),
             "reference_dataset_id": dataset.reference_id,
             "code_revision": code_revision,
             "config_sha256": config_hash,
@@ -537,6 +555,7 @@ def run_random_entry_control(
     metric_names = (
         "final_equity", "net_return", "max_drawdown",
         "net_expectancy_per_completed_trade", "completed_trades",
+        "skipped_candidates",
         "fees_paid", "spread_cost", "impact_cost", "funding_cashflow",
     )
     aggregates: dict[str, Any] = {
