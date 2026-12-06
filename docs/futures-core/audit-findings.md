@@ -70,8 +70,8 @@ additional baseline metrics; commit
 gapped series in fail-closed validation.
 
 GitHub Actions on commit 11f1a5963065cbb5025d5b54a1f712f6e82cec37:
-- Python tests: 571 passed.
-- Python unit tests: 571 passed.
+- Python tests: 572 passed.
+- Python unit tests: 572 passed.
 - Pages build and deployment: success.
 
 The two baseline calculation functions are not yet run against the frozen
