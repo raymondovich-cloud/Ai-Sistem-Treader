@@ -45,6 +45,12 @@ class ProtectiveExitConfig:
     def __post_init__(self) -> None:
         if not isinstance(self.allow_empty, bool):
             raise ValueError("allow_empty must be a boolean")
+        if (
+            self.stop_loss_price is None
+            and self.take_profit_price is None
+            and not self.allow_empty
+        ):
+            raise ValueError("at least one protective exit must be configured")
         for name in ("stop_loss", "take_profit"):
             price = getattr(self, f"{name}_price")
             source = getattr(self, f"{name}_source")
