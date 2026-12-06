@@ -3,11 +3,11 @@
   "hypothesis_id": "H2",
   "hypothesis_version": "1.0.0",
   "title": "Donchian breakout with volume confirmation",
-  "status": "REGISTERED_NOT_IMPLEMENTED",
+  "status": "IMPLEMENTED_NOT_EVALUATED",
   "approval": {
     "status": "USER_APPROVED",
     "approved_on_utc_date": "2026-12-06",
-    "scope": "Registration and implementation planning only; no backtest, Validation, Test access, optimization, paper trading, testnet, or live execution authorized."
+    "scope": "User approved implementation and deterministic synthetic unit/integration tests. Historical dataset backtest, Validation, final Test access, optimization, paper trading, testnet, and live execution remain unauthorized."
   },
   "protocol_version": "0.2.0",
   "registered_on_utc_date": "2026-12-06",
@@ -19,7 +19,21 @@
   },
   "provenance": {
     "registration_base_revision": "b4494cd579e798a94bad0bc5c6ecf87988965103",
-    "implementation_revision": null,
+    "implementation_revision": "ee1f5545e910deacf9907f407d05cb3e18f5c968",
+    "implementation_files": [
+      "src/backtesting/h2_strategy.py",
+      "src/backtesting/h2_backtest.py",
+      "tests/test_h2_strategy.py",
+      "tests/test_h2_backtest.py"
+    ],
+    "synthetic_verification": {
+      "status": "PASSED",
+      "python_unit_tests_run_id": 47668060553,
+      "python_tests_run_id": 47668060536,
+      "tests_passed": 661,
+      "code_revision": "ee1f5545e910deacf9907f407d05cb3e18f5c968"
+    },
+    "historical_evaluation": "NOT_RUN_NOT_AUTHORIZED",
     "configuration_sha256": "687035a88eeb08e443276ea79aa41bba544229787a604257a9f9d70ccaa2d38b",
     "validation_report_path": null,
     "final_test_report_path": null
@@ -111,7 +125,7 @@
     "Spread, impact and taker fee are frozen scenario assumptions, not measured historical order-book execution or account-specific fee evidence."
   ],
   "not_authorized": [
-    "backtest execution",
+    "historical dataset backtest execution",
     "parameter search or optimization",
     "Validation run",
     "final Test access",
