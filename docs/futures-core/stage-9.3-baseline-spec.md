@@ -115,7 +115,7 @@ H1 signals.
   Check stop geometry against the next candle's executable Last Price open.
   Reject and record the candidate if the stop is not protective, is not
   representable on tickSize, or risk/quantity/filter checks fail. The candidate
-  remains consumed; continue through the existing permutation without
+  remains consumed; continue through the remaining chronological sample without
   replacement. No future return or future candle range may influence the
   timestamp or side selection.
 - Entry is no earlier than the next 15m candle open. One position at a time;
@@ -176,8 +176,8 @@ signal-candle timestamps from the frozen 730-day 15m dataset, samples 1,000
 unique timestamps without replacement per path, sorts each sample
 chronologically, and processes 1,000 independently seeded paths. Each path
 records its sample hash, decisions, trades, fills, and lifecycle transitions.
-The full 1,000 × 1,000 reference-dataset evaluation has not yet completed;
-there are no Random Entry performance results yet. Dynamic 2R-from-average-fill
+The full 1,000 × 1,000 reference-dataset evaluation is pending GitHub Actions completion;
+no Random Entry performance result is accepted until its artifacts and hashes are committed. Dynamic 2R-from-average-fill
 and synthetic end-of-data settlement are integrated into the unified lifecycle
 runner. Stage 9.3
 remains open; no H1 performance conclusion is available.
@@ -253,8 +253,8 @@ behavior unless they explicitly opt in. This is terminal accounting, not an
 executable-liquidity claim; reports must expose the terminal fill and its
 quantity/costs.
 
-Random Entry performance paths are still blocked until the 1,000-path runner
-is integrated and tested.
+Random Entry performance paths are implemented and synthetic-tested. The full
+frozen-dataset run remains pending; do not treat synthetic tests as performance evidence.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
