@@ -8,11 +8,11 @@
 
 ## 1. Purpose and decision boundary
 
-This document proposes the execution contract that must be approved before changing either backtest engine.
+This document defines the execution contract approved by the user on 2026-12-06. It governs the ongoing consolidation work.
 
 The repository currently has two execution paths:
 
-- Legacy `src/backtesting/engine.py`: float-based EMA/ATR strategy and backtester, still called by `cli.py` and `bundle_cli.py`.
+- Legacy `src/backtesting/engine.py`: float-based EMA/ATR strategy and backtester, retained only as a parity-test reference. `cli.py` and `bundle_cli.py` are fail-closed stubs; the obsolete bundle data adapters have been removed.
 - Decimal lifecycle path: strategy signals are passed to `src/backtesting/lifecycle_simulation.py`; H1, H2 and Random Entry use this path.
 
 The target architecture is one canonical trade-execution and accounting implementation: the existing Decimal lifecycle runner. Strategy logic remains separate from execution. The legacy engine must not remain a second implementation of fills, fees, funding, margin, liquidation or trade accounting.
@@ -269,7 +269,7 @@ these commits.
 
 ## Implementation progress — EMA/ATR extraction and dynamic Stop Loss (2026-12-06)
 
-**Status: signal extraction, sizing primitive and lifecycle support implemented; legacy CLI/workflow migration and full engine consolidation remain open.**
+**Status: signal extraction, sizing primitive and lifecycle support implemented; legacy CLI/workflow paths are disabled; full engine consolidation remains open.**
 
 - Added `src/backtesting/ema_atr_strategy.py`: Decimal EMA and Wilder ATR signal generation. It emits normalized `StrategyDecision` records only; it does not size, fill, or account.
 - Added parity tests against a frozen copy of the pre-extraction legacy EMA/ATR calculation. The test compares crossover timestamps/directions and ATR stop distances. Future-candle invariance and timestamp/data-quality checks are also covered.
@@ -288,7 +288,7 @@ Verification after the dynamic Stop Loss implementation was frozen:
 - Local pytest was not run. No H2 historical evaluation or final-Test access occurred.
 - Stage 9.3 Random Entry semantic repeat completed after the lifecycle changes. The frozen report is `COMPLETED`, all 1,000/1,000 paths succeeded, and semantic SHA-256 remained `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`. The raw gzip artifact changed only because per-path `code_revision` provenance changed; its new SHA-256 is `e660a5539ea49e3b86b7f973ecc5159bdd726e0d4476de60de76d779bd9d9a58`.
 
-Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter; compare identical signals and paired data through the legacy reference and unified lifecycle at event/ledger level without opening final Test; then migrate or explicitly disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
+Remaining work at that point was to compare identical signals and paired data through the legacy reference and unified lifecycle, then safely disposition the legacy CLI/workflow. Later sections record the controlled synthetic event/ledger comparison and fail-closed retirement. A historical paired Last/Mark/Funding adapter has not been built for the legacy EMA/ATR baseline, and no new historical EMA/ATR hypothesis is authorized. Do not execute H2 Validation without separate authorization.
 
 
 ## Verification update — dynamic-stop integration and H1 regression (2026-12-06)
@@ -300,7 +300,7 @@ Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatib
 - After the dynamic-stop lifecycle code was in place, the frozen H1 Validation plus all six walk-forward folds were rerun successfully (workflow run `47673109858`). The report was repeated byte-for-byte. The H1 result changed only its provenance `code_revision`; all trade records, configuration hashes and financial metrics remained identical. H1 remains rejected: 559 trades, net expectancy −13.0824 USDT/trade, PF 0.4205, max DD 74.0628%, 0/6 positive folds. Final Test remains unopened.
 - The synthetic EMA/ATR lifecycle test is not a historical performance run. No H2 historical evaluation or final-Test access occurred.
 
-The dynamic stop primitive, interval semantics, partial-entry re-anchoring and H1 regression gate are now verified. Remaining consolidation work is the same-signal/same-data event-level comparison and the safe disposition/migration of the legacy CLI and six-dataset workflow. The six-dataset Last-only contract remains a blocker for direct lifecycle migration.
+This earlier progress note is superseded by the later event/ledger parity and CLI retirement sections below. The six-dataset Last-only contract remains a blocker for direct lifecycle migration.
 
 
 ## Additional parity and partial-fill regression (2026-12-06)
@@ -320,9 +320,9 @@ This parity is a deterministic synthetic compatibility check, not a historical p
 - Partial-entry ATR Stop Loss re-anchoring is covered separately: when a later partial fill changes average entry VWAP, the lifecycle recalculates the protective stop from the new actual average fill.
 - Added a controlled one-trade event/ledger parity test between the legacy float engine and the Decimal lifecycle. With identical signal, quantity, zero fees/spread/impact and full fills, entry/exit timestamps, prices, quantity, gross PnL and final ledger balance reconcile. This is a synthetic accounting-contract test, not a historical performance comparison.
 - Latest Python tests and Python unit tests each passed **693 tests** on verification commit `221222fbd8ebef82c6688b71d3b9bd31f971e173` (runs `47675054118`, `47675054174`).
-- The committed Stage 9.3 baseline report still has calculation `code_revision=be4ec11fb1770a6cd2fc2d30d5ac573635faaafb` (16:10 UTC), which predates the dynamic-stop lifecycle changes at 16:22–16:23 UTC. Its 1,000/1,000 completion and matching semantic SHA prove the earlier baseline, not the post-change code. The post-change baseline workflow is not complete yet: run `47673337441` is in progress; the redundant run `47674664972` was cancelled by the workflow concurrency group. Do not mark this regression gate passed until a report from a post-change code revision completes with the same semantic SHA.
+- Historical status at the time of this note: the post-change baseline workflow was still in progress. This was superseded by the completed run 47673337441 and matching semantic SHA recorded in the later verification section.
 
-**Remaining blockers:** the legacy engine's execution/accounting path is still float-based and is not equivalent to the Decimal lifecycle. The single-dataset CLI and six-dataset CLI now fail closed; the six-dataset Actions workflow is disabled. Its bundle still supplies Last-only OHLCV plus a minute Mark proxy for Funding, not paired Last/Mark OHLC + explicit Funding + instrument/risk metadata. It must not be migrated by substituting Last for Mark or assuming current Risk Limit metadata is historical. A controlled synthetic one-trade event/ledger parity test now compares entry/exit timestamps and prices, quantity, realized PnL, fees, funding and final balance. It reuses the legacy-sized quantity and uses zero fees/funding; it does not compare sizing, cost sensitivity, Last/Mark divergence or historical portfolio behavior. Keep `engine.py` as a parity-test reference until all callers/tests are migrated; physical deletion still requires separate approval.
+Historical status at the time of this note: the one-trade parity test initially used zero fees and reused the legacy quantity. The later superseding section expands it to a 0.00055 taker-fee vector and independent Decimal sizing on the zero-fee vector. Full parity under Stage 9.3 spread/impact, partial fills, Funding, Mark/Last divergence, liquidation and historical portfolio paths remains unproven. Keep `engine.py` as a parity-test reference; physical deletion still requires separate approval.
 
 
 ## Legacy adapter retirement and event-ledger parity (2026-12-06)
