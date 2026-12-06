@@ -73,9 +73,11 @@ matching/ledger sequence has been independently observed:
 - At boundary T, modeled events in the preceding candle (including protective
   exits and liquidation handling) are processed first. Funding then applies to
   the remaining position at T.
-- Funding is replayed before any fill or liquidation settlement carrying
-  the same timestamp. A same-timestamp entry opened after funding is not included
-  in that settlement. A flat account records zero funding cashflow.
+- Funding is replayed after the preceding candle's Mark Price close observation,
+  but before the next candle's Mark Price open observation, any fill, or
+  liquidation settlement carrying the same timestamp. A same-timestamp entry
+  opened after funding is not included in that settlement. A flat account
+  records zero funding cashflow.
 - Funding at the first supplied candle open is included and posted before the
   first entry fill. Later boundaries are posted at the end of the preceding
   candle. The synthetic end-of-data close remains after any funding at the
@@ -86,8 +88,11 @@ matching/ledger sequence has been independently observed:
 Implementation:
 - ValidatedFundingSeries.window() now includes the first-open boundary.
 - run_unified_lifecycle_simulation() validates 15m boundary alignment,
-  posts first-open funding before fills, and posts later funding after the
-  preceding candle's protective/liquidation events and Mark Price close.
+  posts first-open funding before the next candle's Mark Price open and fills,
+  and posts later funding after the preceding candle's protective/liquidation
+  events and Mark Price close. A regression test asserts the exact event order
+  and verifies that the funding snapshot uses the settlement Mark Price before
+  the next candle's open observation replaces the ledger Mark Price.
 - replay_ledger() permits same-timestamp funding only when funding precedes
   all fills and liquidation settlement; reversed order fails closed.
 - Random Entry no longer rejects candidates merely because the next candle
