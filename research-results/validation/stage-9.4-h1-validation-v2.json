@@ -1,6 +1,6 @@
 {
   "candidate_assessment": "REJECTED_ON_VALIDATION",
-  "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+  "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
   "experiment_id": "H1_STAGE_9_4_VALIDATION_V2",
   "final_test_opened": false,
   "limitations": [
@@ -26,7 +26,7 @@
   "validation": {
     "accepted_signals": 559,
     "breakeven_trades": 0,
-    "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+    "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
     "completed_trades": 559,
     "config_sha256": "ea6031a0116b4c355eeb7684f4723ade562e3986432c8e3c377e081db83d861a",
     "configuration": {
@@ -30382,7 +30382,7 @@
         "result": {
           "accepted_signals": 101,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 101,
           "config_sha256": "c46f415296bb547410e76627007f16ddc1432b22436e5c9ec5781b7d89f296e8",
           "configuration": {
@@ -35950,7 +35950,7 @@
         "result": {
           "accepted_signals": 102,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 102,
           "config_sha256": "bcb9d032d668772714a022d651612fdb64942d339dd21110ec545bd888082118",
           "configuration": {
@@ -41562,7 +41562,7 @@
         "result": {
           "accepted_signals": 90,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 90,
           "config_sha256": "c2aba4c6a4be2235e8b3d510bf84ff8db0cd3b1fa3725ac01904aca8cbf1f8cb",
           "configuration": {
@@ -46532,7 +46532,7 @@
         "result": {
           "accepted_signals": 94,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 94,
           "config_sha256": "f0a0c7489e0d1d990d5e9d94f75a418b6e086fc7226e001f1d7fff79401ab0c6",
           "configuration": {
@@ -51711,7 +51711,7 @@
         "result": {
           "accepted_signals": 86,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 86,
           "config_sha256": "9ef446de0e55ab4980f706c68291aa1f0028a89526f86a9a865608d30eda2811",
           "configuration": {
@@ -56475,7 +56475,7 @@
         "result": {
           "accepted_signals": 91,
           "breakeven_trades": 0,
-          "code_revision": "aa8bae7b415c6f35a7eb46b222a46998ab6ba501",
+          "code_revision": "11da8d39431b91241056b7e8df8fe2117fb42505",
           "completed_trades": 91,
           "config_sha256": "1424df1ef019faf2c2c38f17060bd46db72e5c2a0010001ef8f69cde7e4c993f",
           "configuration": {
