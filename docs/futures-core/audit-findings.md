@@ -1624,11 +1624,11 @@ The shared risk_sizing.py module replaced duplicated sizing logic in Random Entr
 
 A post-run audit of H1 Validation v1 found that the runner passed the full frozen Funding event series into each subrange. The unified lifecycle includes events through the final candle close timestamp, so the v1 Validation calculation charged Funding event 1780704000000 (2026-06-06T00:00:00Z), exactly the exclusive Validation/Test boundary. The last synthetic terminal trade records this event ID. This is Test-boundary information and invalidates v1 as a decision-grade Validation result.
 
-The v1 report and H1 catalogue entry are retained but marked superseded / VALIDATION_RECHECK_PENDING. No final rejection decision should rely on v1 metrics.
+The v1 report is retained but superseded. The catalogue now records the final REJECTED_ON_VALIDATION disposition from corrected v2; v1 metrics are not used for that decision.
 
 Correction in src/backtesting/h1_backtest.py: construct the validated Funding series only from events with timestamp_ms strictly less than evaluation_end_ms. Funding at evaluation_start remains eligible and is processed before a fill at that boundary. Funding at a monthly fold end or Validation end is excluded from that half-open fold/window. The execution-policy identifier was versioned; tests/test_h1_backtest.py now asserts that an event exactly at evaluation_end_ms is not passed to the lifecycle.
 
-Corrected report target: research-results/validation/stage-9.4-h1-validation-v2.json. The complete Validation and six folds must be repeated byte-for-byte before H1 disposition is finalized. Final Test remains unopened. Stage 9.3 Random Entry semantic rerun is also still pending.
+Corrected report: research-results/validation/stage-9.4-h1-validation-v2.json. The complete Validation and six folds were repeated byte-for-byte successfully; corrected metrics and rejection decision are recorded in the later v2 audit section. Final Test remains unopened. Stage 9.3 Random Entry semantic rerun is still pending.
 
 
 
