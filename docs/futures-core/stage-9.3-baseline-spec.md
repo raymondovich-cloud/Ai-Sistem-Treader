@@ -304,10 +304,16 @@ executable-liquidity claim; reports must expose the terminal fill and its
 quantity/costs.
 
 Random Entry performance paths are implemented and synthetic-tested. The first
-full run under the former timestamp policy was INCOMPLETE. The approved
-boundary-ordering rule above is implemented and the full frozen-dataset rerun
-is in progress; do not treat synthetic tests or the earlier partial paths as
-performance evidence.
+full run under the former timestamp policy was INCOMPLETE. After implementing
+the approved boundary-ordering rule, the frozen-reference run completed
+1,000/1,000 paths with zero failures. The mean net return was −93.05%, median
+−93.14%, mean net expectancy −9.797 USDT per completed trade, and mean maximum
+drawdown 93.12%. The full event-level archive is stored as a GitHub Actions
+Artifact, not in Git. Its SHA-256 and exact run metadata are recorded in the
+audit findings. The workflow's artifact upload succeeded, but committing the
+large gzip through the GitHub Contents API failed with HTTP 504. A repeat run
+with the same simulation-code revision is required for byte-for-byte
+reproducibility confirmation.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
@@ -331,3 +337,28 @@ Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, test
   (peak-to-recovery or peak-to-latest-observation, in milliseconds), in
   addition to completed trades, rejected/skipped candidates, unfilled entries,
   liquidations, exposure, turnover, fees, spread, impact and funding.
+
+
+## 7. Frozen-reference Random Entry run — initial completed result
+
+- GitHub Actions run: `47628485151`.
+- Simulation code revision: `9a97ecf5b6bbeb34f605efa6c7de75f8be515734`.
+- Frozen dataset: `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.
+- Candidate universe: 70,079 eligible paired timestamps.
+- Paths: 1,000 requested, 1,000 completed, 0 failed.
+- Sample: 1,000 unique timestamps per path, without replacement.
+- Mean net return: −93.0498600982%; median: −93.1362847806%.
+- Mean final equity: 695.0139901771 USDT; median: 686.3715219420 USDT.
+- Mean maximum drawdown: 93.1181680621%.
+- Mean net expectancy: −9.7970540845 USDT per completed trade.
+- Mean completed trades per path: 949.837.
+- Detailed gzip archive: 158,628,607 bytes; SHA-256
+  `ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3`.
+- Storage: GitHub Actions Artifact, 90-day retention; no event-level archive
+  is committed to the repository. The compact JSON summary remains committed.
+- The initial artifact's gzip integrity check passed. A repeat run using the
+  same simulation-code revision must produce the same archive SHA-256 before
+  the deterministic control is accepted as reproducible.
+
+This result is descriptive control evidence only. It is not H1 performance,
+does not justify parameter tuning, and does not close Stage 9.3 by itself.
