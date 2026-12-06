@@ -10,7 +10,7 @@
 
 **Ограничения:** Bybit V5 BTCUSDT USDT linear, Isolated / One-Way. Mark Price используется для маржи и ликвидации, Last Price — для моделируемых исполнений. 1m refinement уточняет порядок событий только до минутных OHLC; tick-level chronology не восстанавливается. Нет Cross Margin, Hedge Mode, private account reconciliation и live order execution. Legacy float-based `engine.py` не заменён. Stage 8.6 не подтверждает прибыльность стратегии.
 
-**Текущий этап — Stage 9.0: протокол и аудит исторических данных.** Согласован целевой горизонт 12 месяцев с возможностью расширения до 24 месяцев, если Bybit предоставит полный согласованный набор Last Price 15m/1h, Mark Price 15m/1h, Funding Rate и timestamped instrument/risk-tier snapshots. Полный набор пока не получен. Протокол исследования подготовлен как отдельный документ и требует review до написания стратегий: [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+**Текущий этап — Stage 9.0: аудит 366-дневной исторической базы пройден по качеству данных с документированными ограничениями.** Все пять наборов полны и согласованы; 24-месячное расширение ещё не получено. Текущие Instrument Metadata и Risk Limit snapshots не доказывают исторические изменения параметров, а наблюдаемая периодичность Funding не доказывает историческое расписание. Подробный результат: [Stage 9.0 audit](docs/futures-core/audit-findings.md#stage-90--366-day-bundle-audit-2026-12-06). Протокол исследования: [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
 
 Paper trading, testnet и live execution не начинаются автоматически после Stage 8.6 или только на основании положительного backtest.
 
@@ -33,7 +33,7 @@ Paper trading, testnet и live execution не начинаются автома�
 ## Актуальная последовательность разработки
 
 1. **Stage 8.6 — закрыт.** Единый Decimal lifecycle runner интегрирован в `main`; synthetic и real-history LONG/SHORT сценарии проходят через него. Ограничения модели зафиксированы выше.
-2. **Stage 9.0 — протокол и аудит данных.** Целевой горизонт — 12 месяцев, расширение до 24 месяцев только при наличии полного согласованного набора Last/Mark 15m/1h, Funding Rate и timestamped metadata. Сначала подтвердить фактическую доступность и качество данных.
+2. **Stage 9.0 — 366-дневная база прошла аудит качества.** Следующий шаг — расширение до 24 месяцев и повторная проверка полного набора; текущие snapshots и наблюдаемая периодичность funding не доказывают исторические параметры.
 3. **Stage 9.1–9.4 — исследование.** Утвердить фальсифицируемые гипотезы, реализовать детерминированные LONG/SHORT/NO_TRADE сигналы, провести lifecycle evaluation и walk-forward/out-of-sample проверку. Порядок и критерии — в [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
 4. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
 
@@ -53,9 +53,9 @@ Testnet и live execution не входят в текущий этап и тре
 
 ## Загрузка исследовательских ZIP-архивов
 
-После скачивания bundle с сайта загрузи ZIP в [research-results/inbox/](research-results/inbox/README.md) и сделай commit в `main`. GitHub Actions автоматически проверит целостность архива и манифесты, затем сохранит JSON-отчёт в `research-results/reports/`. После этого напиши в ChatGPT: **«Загрузил»**.
+После скачивания bundle с сайта загрузи ZIP в [research-results/inbox/](research-results/inbox/README.md) и сделай commit в `main`. GitHub Actions автоматически проверит целостность архива, SHA-256, покрытие свечей, дубли, синхронизацию Last/Mark, точную Decimal-агрегацию 15m→1h, Funding и текущие snapshots. JSON-отчёт появится в `research-results/reports/`. После этого напиши в ChatGPT: **«Загрузил»**.
 
-Подробный порядок и ограничения: [Research results intake](docs/futures-core/research-results-ingestion.md). Это первичная проверка архива; полный аудит Stage 9.0 выполняется отдельно. Загружай каждый архив под новым именем. GitHub web upload имеет ограничения размера, а ZIP в Git увеличивают историю репозитория.
+Подробный порядок и ограничения: [Research results intake](docs/futures-core/research-results-ingestion.md). Различай `INTAKE_OK` (архив безопасен и читается) и `stage_9_0_audit.status` (семантическое качество рынка). Загружай каждый архив под новым именем. GitHub web upload имеет ограничения размера, а ZIP в Git увеличивают историю репозитория.
 
 ## Исторические данные
 
