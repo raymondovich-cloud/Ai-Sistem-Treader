@@ -216,14 +216,25 @@ def test_funding_at_candle_boundary_precedes_next_candle_entry_fill():
     assert result.ledger.final.signed_position_quantity == D("0.010")
 
 
-def test_funding_at_first_execution_open_precedes_new_entry_fill():
+def test_funding_at_first_execution_open_precedes_mark_open_and_entry_fill():
     result = run(funding=(FundingSettlementEvent(
-        "first-open-funding", INTERVAL, D("0.001"), D("50000")
+        "first-open-funding", INTERVAL, D("0.001"), D("50050")
     ),))
     assert result.status == "open_at_end"
     assert result.funding_event_ids == ("first-open-funding",)
     assert result.ledger.final.funding_cashflow == D("0")
     assert result.ledger.final.signed_position_quantity == D("0.010")
+
+    event_ids = result.ledger.event_ids
+    funding_index = event_ids.index("first-open-funding")
+    mark_open_index = event_ids.index(f"lifecycle-mark-open-{INTERVAL}")
+    entry_index = next(
+        index for index, event_id in enumerate(event_ids)
+        if event_id.startswith("lifecycle-entry-")
+    )
+    assert funding_index < mark_open_index < entry_index
+    assert result.ledger.snapshots[funding_index].mark_price == D("50050")
+    assert result.ledger.snapshots[mark_open_index].mark_price == D("50000")
 
 
 def test_funding_at_candle_close_posts_after_protective_exit():
