@@ -8,7 +8,11 @@ from typing import Any, Sequence
 
 from src.backtesting.integrated_simulation import EntryIntent
 from src.backtesting.ledger import LedgerConfig
-from src.backtesting.lifecycle_simulation import run_unified_lifecycle_simulation
+from src.backtesting.lifecycle_simulation import (
+    ValidatedExecutionMarketSeries,
+    ValidatedFundingSeries,
+    run_unified_lifecycle_simulation,
+)
 from src.backtesting.partial_fills import Fill
 from src.backtesting.protective_exits import ProtectiveExitConfig
 from src.backtesting.random_entry import (
@@ -202,6 +206,8 @@ def run_random_entry_control(
     paired = dataset.paired_15m
     if len(paired) < 2:
         raise ValueError("Random Entry requires at least two paired 15m candles")
+    validated_market_bars = ValidatedExecutionMarketSeries(paired, _INTERVAL_MS)
+    validated_funding_events = ValidatedFundingSeries(dataset.funding_events)
     candidate_timestamps = tuple(row.last_price.timestamp_ms for row in paired[:-1])
     timestamp_to_index = {
         row.last_price.timestamp_ms: index
@@ -365,14 +371,11 @@ def run_random_entry_control(
                 instrument=dataset.instrument,
                 risk_tiers=dataset.risk_tiers,
             )
-            funding_for_trade = tuple(
-                event for event in dataset.funding_events
-                if execution_bar.last_price.timestamp_ms < event.timestamp_ms <= dataset.end_time_ms_exclusive
-            )
             try:
                 result = run_unified_lifecycle_simulation(
                     intent=EntryIntent(signal_timestamp, side, quantity),
-                    market_bars=paired[execution_index:],
+                    market_bars=validated_market_bars,
+                    market_bars_start_index=execution_index,
                     interval_ms=_INTERVAL_MS,
                     ledger_config=ledger_config,
                     partial_fill=assumptions.partial_fill_config(),
@@ -383,7 +386,7 @@ def run_random_entry_control(
                     liquidation=assumptions.liquidation_config(),
                     take_profit_r_multiple=Decimal("2"),
                     close_at_end=True,
-                    funding_events=funding_for_trade,
+                    funding_events=validated_funding_events,
                 )
             except Exception as exc:
                 path_status = "failed"
