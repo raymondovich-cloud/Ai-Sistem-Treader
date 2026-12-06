@@ -1,6 +1,6 @@
 # Stage 9.4 — Engine consolidation: Step 0 execution contract
 
-**Status:** DRAFT — pending explicit user approval  
+**Status:** APPROVED — user confirmed the Step 0 contract on 2026-12-06. Implementation authorized within the stated scope.  
 **Prepared:** 2026-12-06  
 **Target branch:** `main`  
 **Scope:** Research/backtesting engine consolidation only  
@@ -229,4 +229,4 @@ Tests must be offline and deterministic except for explicitly authorized, separa
 
 ---
 
-**Approval requested:** approve or reject this Step 0 execution contract. Until approval, this document is a draft and no engine code, research configuration, historical H1/H2 result, CLI or workflow is changed.
+**Approval record (2026-12-06):** The user explicitly approved this Step 0 execution contract. Implementation and audit steps 1–4 and 6–7 are authorized within the scope above. H1 Validation recheck is authorized as a required regression gate; H2 historical Validation and all final-Test access remain unauthorized. No changes to frozen strategy rules, risk/cost assumptions, or historical research results are authorized.
