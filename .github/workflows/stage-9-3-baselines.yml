@@ -6,6 +6,11 @@ on:
     paths:
       - "tools/research_results/run_stage_9_3_baselines.py"
       - "src/backtesting/research_baselines.py"
+      - "src/backtesting/random_entry_baselines.py"
+      - "src/backtesting/lifecycle_simulation.py"
+      - "src/backtesting/stage_9_3_execution.py"
+      - "src/backtesting/random_entry.py"
+      - "src/backtesting/research_dataset.py"
       - "research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json"
       - ".github/workflows/stage-9-3-baselines.yml"
   workflow_dispatch:

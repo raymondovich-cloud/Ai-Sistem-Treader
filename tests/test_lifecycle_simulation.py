@@ -653,3 +653,24 @@ def test_dynamic_take_profit_rejects_static_take_profit_configuration():
             ),
             take_profit_r_multiple=D("2"),
         )
+
+
+def test_market_bars_start_index_uses_next_execution_candle_without_copying_contract():
+    rows = (market_bar(), market_bar(2 * INTERVAL))
+    result = run_unified_lifecycle_simulation(
+        intent=EntryIntent(0, "LONG", D("0.010")),
+        market_bars=rows,
+        market_bars_start_index=0,
+        interval_ms=INTERVAL,
+        ledger_config=ledger_config(),
+        partial_fill=partial_config(),
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("1900000"), take_profit_source="last_price"
+        ),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+    )
+    assert result.filled_entry_quantity == D("0.010")
