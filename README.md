@@ -163,17 +163,15 @@ python -m src.market_data.bybit_history_bundle \
 
 ## Legacy-бэктестер (ранний прототип, не Stage 9 baseline)
 
-**Не запускать для исследований в текущем состоянии.** Этот CLI всё ещё вызывает
-float-based `src/backtesting/engine.py` и передаёт в `BacktestConfig`
-несуществующий аргумент `funding_rate_per_8h`, поэтому завершается ошибкой
-при создании конфигурации. Команда ниже сохранена только как историческая
-справка, а не как рабочая инструкция.
+**Не запускать для исследований.** Однопарный CLI намеренно отключён и
+завершается явным сообщением до выполнения расчётов. Он не импортирует
+float-based `engine.py` и не является поддерживаемым интерфейсом.
 
-Workflow **Six-dataset backtest** также остаётся legacy: он использует Last
-Price OHLCV для BTC/ETH/SOL и не получает полный парный Mark Price OHLC,
-явные Funding events и актуальный risk metadata contract, необходимые
-унифицированному Decimal lifecycle. Его результаты не decision-grade и
-не должны использоваться в Stage 9.
+Workflow **Six-dataset backtest** также отключён; его CLI fail-closed. Его
+старый пакет содержит Last Price OHLCV для BTC/ETH/SOL и не содержит полного
+парного Mark Price OHLC, явных Funding events и актуального risk metadata
+contract, необходимых унифицированному Decimal lifecycle. Артефакты старого
+workflow не являются decision-grade и не должны использоваться в Stage 9.
 
 
 Исторические параметры раннего прототипа (справочно; сейчас не исполняются):
