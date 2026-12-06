@@ -68,6 +68,28 @@ H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The 
 
 H2 v1 is the separately registered Donchian breakout with volume confirmation in `stage-9.1-h2-hypothesis-proposal.md` and `research-results/hypotheses/H2-v1.json`. `src/backtesting/h2_strategy.py` implements the fixed 32-candle prior Donchian extrema, 20-candle prior base-volume mean, 1.50 volume multiple and 0.75/0.25 close-location thresholds using Decimal only. `src/backtesting/h2_backtest.py` routes H2 decisions through the shared Decimal risk sizing and unified lifecycle, restricted to the frozen Validation interval and half-open evaluation ranges. Synthetic strategy and lifecycle tests pass in CI. No historical dataset backtest or Validation has been executed; H2 is not a validated or profitable strategy. H1 code and reports remain unchanged.
 
+### Dynamic ATR Stop Loss execution contract
+
+The legacy EMA/ATR signal extraction is implemented separately in
+`src/backtesting/ema_atr_strategy.py` and emits a Decimal stop distance, not a
+precomputed price. `StrategyDecision` carries that optional distance into
+`EntryIntent`. When present, the unified lifecycle calculates the protective
+Stop Loss from the actual average entry fill on each entry-fill update:
+LONG rounds down to tickSize; SHORT rounds up. Stop triggers use Last Price;
+execution uses Last Price fills; liquidation arbitration remains Mark Price
+based. A dynamic R-multiple Take Profit is derived from the tick-rounded stop.
+
+Pre-trade quantity sizing uses
+`calculate_risk_limited_quantity_for_stop_distance`, which anchors a sizing
+stop to the estimated adverse entry. This estimate can differ from actual
+partial-fill VWAP and execution costs; the lifecycle stop is therefore
+recomputed from actual fills and realized risk is not guaranteed to equal the
+budget. Existing H1/H2 runners omit `stop_distance` and retain their frozen
+signal-candle-extreme stops. This dynamic-stop capability is a shared engine
+primitive; it does not mean the legacy EMA/ATR strategy has been historically
+backtested on the canonical paired dataset.
+
+
 ## 6. Futures accounting and execution assumptions
 
 Backtests and paper trading must model:
