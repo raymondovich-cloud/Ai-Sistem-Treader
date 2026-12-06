@@ -327,13 +327,13 @@ This parity is a deterministic synthetic compatibility check, not a historical p
 
 ## Legacy adapter retirement and event-ledger parity (2026-12-06)
 
-- Added a controlled synthetic one-trade comparison between the legacy float engine and the Decimal lifecycle. Both consume the same Last OHLC and the same EMA/ATR decision. For this isolated fixture the Mark OHLC is a separately supplied synthetic series equal to Last; it is not historical Mark data. Funding, fees, spread and impact are zero, fills are complete, and Mark risk does not trigger.
+- Added a controlled synthetic one-trade comparison between the legacy float engine and the Decimal lifecycle. Both consume the same Last OHLC and the same EMA/ATR decision. For this isolated fixture the Mark OHLC is a separately supplied synthetic series equal to Last; it is not historical Mark data. The initial vector used zero costs; the later superseding test covers both zero fee and 0.00055 taker fee, with spread, impact and Funding zero, full fills and no Mark liquidation.
 - The test verifies next-open entry, stop-distance-derived SL/2R target, entry/exit event timestamps and prices, quantity, realized PnL, fees, funding cashflow and final balance. The Decimal risk-sizing helper also matches legacy quantity on this zero-cost vector. This is a narrow contract-parity test only; it does not establish parity for production costs, partial fills, liquidation, funding, Last/Mark divergence or historical portfolio paths.
 - Removed the obsolete bundle_cli.py Last-only CSV parser and historical Funding adapter that sampled a one-minute Mark Price candle as a settlement proxy. bundle_cli.py is now a fail-closed stub with no exchange HTTP client or legacy-engine imports. cli.py remains a fail-closed stub; the six-dataset Actions workflow remains disabled.
 - Tests on commit 221222fbd8ebef82c6688b71d3b9bd31f971e173: Python tests 693 passed (run 47675054118); Python unit tests 693 passed (run 47675054174).
 - Local pytest was not run because the execution environment could not resolve github.com for a repository clone. No H2 historical Validation or final-Test access occurred.
 
-**Remaining:** legacy engine still exists as a float reference used only in compatibility tests. Full parity under Stage 9.3 fees/spread/impact, partial fills, Mark Price liquidation, Funding events and portfolio-level ledger behavior is not established. The post-dynamic-stop Stage 9.3 Random Entry semantic regression remains pending (run 47673337441 in progress; run 47674664972 cancelled). Do not close this gate until a post-change 1,000-path report matches the frozen semantic SHA.
+**Historical note:** when this section was first written, the post-dynamic-stop Stage 9.3 Random Entry semantic regression was still running. That status was superseded by the completed run documented below. Remaining engine-parity limits are unchanged: Stage 9.3 spread/impact, partial fills, Mark Price liquidation, Funding events and portfolio-level ledger behavior are not fully comparable to the legacy engine.
 
 
 ## Superseding verification — fee parity and Stage 9.3 regression closed (2026-12-06)
