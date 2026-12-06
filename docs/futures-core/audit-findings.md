@@ -1593,3 +1593,25 @@ Implemented after the initial signal checkpoint:
  GitHub Actions on commit `29d841c75051de6413ab224ff124b632caf9d5f9`: Python tests **647 passed**; Python unit tests **647 passed**. A subsequent change only clarified the daily attribution field name and its non-bootstrap status; CI for the latest commit is pending.
  
  **Still open:** full frozen-data Validation run, six-fold walk-forward attribution/reporting, final Test protocol execution (still closed), and statistical acceptance gates. No H1 performance conclusion is available. Current Risk Limit and historical funding-interval limitations remain unchanged.
+
+
+
+## Stage 9.4–9.6 — H1 full Validation result (2026-12-06)
+
+The frozen H1 implementation was evaluated on Validation [2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z) and six pre-registered monthly walk-forward folds. Full machine-readable report: research-results/validation/stage-9.4-h1-validation-v1.json; catalogue disposition: research-results/hypotheses/H1-v1.json.
+
+- Calculation source revision: 9a213d13d8705fd5a36453d8be85e111bcb0bf48.
+- H1 config SHA-256: 3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34.
+- Frozen archive SHA-256: 8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf.
+- 559 completed trades; final equity 2,686.9821 USDT from 10,000 USDT; net return −73.1302%; net expectancy −13.0823 USDT/trade.
+- Net profit factor 0.4205; maximum drawdown 74.0628%.
+- Fees 5,294.9592 USDT; spread 962.7199 USDT; impact 962.7199 USDT; funding cashflow −2.1606 USDT; zero liquidations.
+- All six monthly folds had negative net expectancy; 0/6 positive against the frozen 5/6 requirement.
+- Full Validation was repeated byte-for-byte; Stage 9.4 workflow run #5 (47662822961) succeeded and retained artifact ID 15993308108 until 2027-03-06.
+- Python tests and Python unit tests each passed 650 tests on commit 2c590d94a6a5c56b7ca4e1ec7472343ce928e529; Pages deployment succeeded on the report commit.
+
+**Disposition: H1 v1 REJECTED ON VALIDATION.** The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed. Validation rejection is not a final-Test result. A new hypothesis requires separate pre-registration and must count H1 as a prior tested hypothesis for multiple-testing purposes.
+
+### Stage 9.3 shared risk-sizing refactor verification pending
+
+The shared risk_sizing.py module replaced duplicated sizing logic in Random Entry and H1. Unit/integration CI passed, but the full Stage 9.3 deterministic 1,000-path semantic rerun triggered by this refactor is still queued as workflow run #58 (47662817696). Do not claim unchanged Random Entry outputs until that run passes its frozen semantic checksum gate.
