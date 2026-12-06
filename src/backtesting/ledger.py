@@ -248,10 +248,11 @@ def replay_ledger(
 ) -> LedgerResult:
     """Replay ordered ledger events and return a reconciled snapshot per event.
 
-    Events with equal timestamps are processed in the supplied order. This
-    permits Mark Price update -> fill at the same candle open. A fill and
-    funding settlement at the same timestamp are rejected because OHLC/history
-    cannot establish which occurred first.
+    Events with equal timestamps are processed in the supplied order. A
+    funding settlement may share a boundary timestamp with fills or liquidation
+    settlement only when it is ordered before them. This models the approved
+    convention: settle funding on the pre-boundary position before next-candle
+    execution. Other same-timestamp ordering remains guarded below.
     """
     rows = tuple(events)
     event_ids: set[str] = set()
@@ -259,8 +260,10 @@ def replay_ledger(
     fill_timestamps: set[int] = set()
     funding_timestamps: set[int] = set()
     liquidation_timestamps: set[int] = set()
+    funding_indices: dict[int, list[int]] = {}
+    post_funding_indices: dict[int, list[int]] = {}
 
-    for event in rows:
+    for index, event in enumerate(rows):
         if not event.event_id or event.event_id in event_ids:
             raise ValueError("event_id values must be non-empty and unique")
         event_ids.add(event.event_id)
@@ -271,19 +274,19 @@ def replay_ledger(
         previous_timestamp = event.timestamp_ms
         if isinstance(event, FillEvent):
             fill_timestamps.add(event.timestamp_ms)
+            post_funding_indices.setdefault(event.timestamp_ms, []).append(index)
         elif isinstance(event, FundingSettlementEvent):
             funding_timestamps.add(event.timestamp_ms)
+            funding_indices.setdefault(event.timestamp_ms, []).append(index)
         elif isinstance(event, LiquidationSettlementEvent):
             liquidation_timestamps.add(event.timestamp_ms)
+            post_funding_indices.setdefault(event.timestamp_ms, []).append(index)
 
-    if fill_timestamps & funding_timestamps:
-        raise ValueError(
-            "fill and funding settlement share a timestamp; event order is ambiguous"
-        )
-    if liquidation_timestamps & funding_timestamps:
-        raise ValueError(
-            "liquidation settlement and funding share a timestamp; event order is ambiguous"
-        )
+    for timestamp in funding_timestamps & (fill_timestamps | liquidation_timestamps):
+        if max(funding_indices[timestamp]) > min(post_funding_indices[timestamp]):
+            raise ValueError(
+                "funding settlement must precede fills and liquidation settlement at the same timestamp"
+            )
     for timestamp in liquidation_timestamps & fill_timestamps:
         same_timestamp_fills = [
             (index, event)
