@@ -315,7 +315,7 @@ This parity is a deterministic synthetic compatibility check, not a historical p
 
 ## Verification update — legacy signal parity and Stage 9.3 semantic regression (2026-12-06)
 
-- The EMA/ATR extraction parity fixture now forces the first legacy position to close before the next crossover, so the legacy engine's one-position-at-a-time rule does not suppress a valid later entry. This avoids comparing all raw crossover signals with only the subset of entries actually accepted while a position is open.
+- The EMA/ATR extraction parity fixture contains two crossovers, one while a legacy position is open. The test explicitly applies the legacy flat-only gate and checks that the second crossover is suppressed in the legacy trade-entry stream.
 - The extracted Decimal EMA/ATR decisions match the legacy engine's actual trade entry timestamps and directions on that deterministic synthetic OHLC fixture. This is signal/execution compatibility evidence only; it is not a historical performance comparison.
 - Partial-entry ATR Stop Loss re-anchoring is covered separately: when a later partial fill changes average entry VWAP, the lifecycle recalculates the protective stop from the new actual average fill.
 - Stage 9.3 Random Entry was rerun on the frozen dataset after lifecycle changes. All 1,000 paths completed, zero failures; semantic path SHA-256 matches the approved baseline exactly: `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
