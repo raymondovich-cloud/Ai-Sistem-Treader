@@ -74,7 +74,7 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 
 ### 4.3 Random Entry
 
-### Frozen Random Entry selection algorithm
+#### Frozen Random Entry selection algorithm
 
 The control uses a repository-owned, runtime-independent PRNG implementation:
 **SplitMix64 v1** (splitmix64-v1). It does not use Python's random module or

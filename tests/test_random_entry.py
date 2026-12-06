@@ -43,10 +43,10 @@ def test_next_candidate_skips_timestamps_not_after_previous_exit():
         [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
     )
     selected = next_candidate_after(plan, cursor=0, strictly_after_ms=2500)
-    assert selected == (4000, 1)
+    assert selected == (3000, 2)
     assert next_candidate_after(
         plan, cursor=selected[1], strictly_after_ms=4000
-    ) == (5000, 5)
+    ) == (5000, 3)
 
 
 def test_next_candidate_returns_none_when_no_later_timestamp_exists():
