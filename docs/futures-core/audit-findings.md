@@ -1822,3 +1822,29 @@ The CLI's network behavior was not exercised as part of this source repair.
 Both offline CI workflows passed on PR head `cc630d6661b05ea2a19c677f2e138676938ce1db`:
 Python tests **697 passed** (run `47677486438`) and Python unit tests
 **697 passed** (run `47677486444`). No local pytest run is claimed.
+
+
+### Additional matched-scope legacy/lifecycle parity vector (2026-12-06)
+
+Added a second controlled one-trade regression that compares the legacy float
+engine and Decimal lifecycle with:
+- 10 bps adverse execution adjustment on entry and protective exit. In the
+  lifecycle fixture this is represented by 10 bps fixed spread; it is an
+  arithmetic mapping of the legacy slippage parameter, not a calibrated
+  market-spread estimate.
+- 0.00055 taker fee per side.
+- One positive Funding event exactly at a candle boundary while the position
+  remains open. The test verifies the legacy positive funding charge against
+  the lifecycle ledger's negative funding cashflow convention.
+- Full fills, zero impact, synthetic Mark Price equal to Last Price, and no
+  liquidation.
+
+The test compares entry/exit timing and prices, quantity, gross PnL, fees,
+funding and final balance within an explicit Decimal tolerance. It does not
+establish partial-fill, impact, Mark/Last-divergence, liquidation or
+historical-portfolio parity.
+
+Both Python CI workflows passed on commit
+`73a34d0e30624a6c1621b785250a12de11f064e6`: Python tests **698 passed**
+(run `47678020855`) and Python unit tests **698 passed**
+(run `47678020884`). Local pytest was not run.
