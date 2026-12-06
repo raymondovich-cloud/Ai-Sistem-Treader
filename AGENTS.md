@@ -106,15 +106,15 @@ Stage 9 is governed by `docs/futures-core/stage-9-research-protocol.md` Protocol
 7. 9.10: catalogue accepted and rejected hypotheses with code, configuration and dataset provenance.
 
 Stage 9.4 H1 implementation uses:
-- `src/backtesting/h1_strategy.py`: fixed Decimal EMA20/EMA50 signal rules.
-- `src/backtesting/risk_sizing.py`: shared Decimal risk sizing for H1 and Random Entry.
-- `src/backtesting/h1_backtest.py`: Validation-only unified lifecycle runner.
+- `src/backtesting/h1_strategy.py` / `h1_backtest.py`: frozen H1 EMA20/EMA50 signal rules and Validation-only runner.
+- `src/backtesting/h2_strategy.py` / `h2_backtest.py`: frozen H2 Donchian/volume signal rules and Validation-only runner; H2 is implemented but not historically evaluated.
+- `src/backtesting/risk_sizing.py`: shared Decimal risk sizing for H1, H2 and Random Entry.
 - `tools/research_results/run_h1_validation.py`: full Validation and six pre-registered monthly walk-forward folds.
 - `.github/workflows/stage-9-4-h1-validation.yml`: reproducible report and byte-for-byte repeat check.
 
 The H1 Validation runner must preserve half-open evaluation ranges. It must not pass market candles at or after the evaluation end into feature calculation, and must not pass Funding events at or after `evaluation_end_ms` into the lifecycle. Funding at the evaluation start is processed before any fill at that boundary. The runner must refuse dates outside the frozen Validation interval; it is not an interface for opening final Test.
 
-**Current research disposition (2026-12-06):** H1 v1 is `REJECTED_ON_VALIDATION` on corrected report `research-results/validation/stage-9.4-h1-validation-v2.json`: 559 completed trades, net expectancy −13.0824 USDT/trade, and 0/6 positive walk-forward folds versus 5/6 required. The initial v1 report is superseded because it included Funding at the exclusive Validation/Test boundary. H2 v1 is user-approved and registered as `REGISTERED_NOT_IMPLEMENTED` in `research-results/hypotheses/H2-v1.json`; its Donchian/volume rules and configuration hash are frozen, but no H2 code or evaluation is authorized/performed. The current untouched Test family contains H1 and H2 and uses Bonferroni family-wise alpha 0.05; H2's future Test bootstrap must use the two-sided 97.5% interval (1.25/98.75 percentiles). Final Test remains unopened. Do not tune H1 or re-label modified rules as H1 v1. Stage 9 as a whole remains open; no hypothesis has passed the full protocol.
+**Current research disposition (2026-12-06):** H1 v1 is `REJECTED_ON_VALIDATION` on corrected report `research-results/validation/stage-9.4-h1-validation-v2.json`: 559 completed trades, net expectancy −13.0824 USDT/trade, and 0/6 positive walk-forward folds versus 5/6 required. The initial v1 report is superseded because it included Funding at the exclusive Validation/Test boundary. H2 v1 is `IMPLEMENTED_NOT_EVALUATED` in `research-results/hypotheses/H2-v1.json`: fixed Decimal Donchian/volume signals and a Validation-only lifecycle runner are implemented; synthetic tests pass. No historical H2 backtest, Validation, or final Test has run. The current untouched Test family contains H1 and H2 and uses Bonferroni family-wise alpha 0.05; H2's future Test bootstrap must use the two-sided 97.5% interval (1.25/98.75 percentiles). Final Test remains unopened. Do not tune H1 or re-label modified rules as H1 v1. Stage 9 as a whole remains open; no hypothesis has passed the full protocol.
 
 The shared risk-sizing extraction was verified by Stage 9.3 workflow run #52: 1,000/1,000 Random Entry paths, zero failures, and the original semantic path SHA-256. Preserve this checksum gate for future changes to Random Entry or its lifecycle dependencies.
 
