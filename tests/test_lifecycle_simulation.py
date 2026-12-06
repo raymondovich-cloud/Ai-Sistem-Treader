@@ -202,7 +202,7 @@ def test_liquidation_wins_same_candle_conflict_with_protective_exit():
 def test_funding_at_candle_boundary_precedes_next_mark_open_and_entry_fill():
     rows = (
         market_bar(volume="0", mark_close="49900"),
-        market_bar(2 * INTERVAL, volume="1", mark_open="50000"),
+        market_bar(2 * INTERVAL, volume="1", mark_open="50050"),
     )
     result = run(
         bars=rows,
@@ -226,13 +226,16 @@ def test_funding_at_candle_boundary_precedes_next_mark_open_and_entry_fill():
     assert prior_close_index < funding_index < next_open_index < entry_index
     assert result.ledger.snapshots[prior_close_index].mark_price == D("49900")
     assert result.ledger.snapshots[funding_index].mark_price == D("50050")
-    assert result.ledger.snapshots[next_open_index].mark_price == D("50000")
+    assert result.ledger.snapshots[next_open_index].mark_price == D("50050")
 
 
 def test_funding_at_first_execution_open_precedes_mark_open_and_entry_fill():
-    result = run(funding=(FundingSettlementEvent(
-        "first-open-funding", INTERVAL, D("0.001"), D("50050")
-    ),))
+    result = run(
+        bars=(market_bar(mark_open="50050"),),
+        funding=(FundingSettlementEvent(
+            "first-open-funding", INTERVAL, D("0.001"), D("50050")
+        ),),
+    )
     assert result.status == "open_at_end"
     assert result.funding_event_ids == ("first-open-funding",)
     assert result.ledger.final.funding_cashflow == D("0")
