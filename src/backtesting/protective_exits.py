@@ -55,6 +55,8 @@ class ProtectiveExitConfig:
                     raise ValueError(f"{name} price must be a finite positive Decimal")
                 if source not in ("last_price", "mark_price"):
                     raise ValueError(f"{name} source must be last_price or mark_price")
+        if self.stop_loss_price is None and self.take_profit_price is None and not self.allow_empty:
+            raise ValueError("at least one protective exit must be configured")
 
 
 @dataclass(frozen=True, slots=True)
