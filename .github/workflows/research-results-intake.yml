@@ -62,10 +62,19 @@ jobs:
             fi
           fi
 
-          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._ -]*[.]zip$ ]]; then
-            echo "Select exactly one ZIP directly inside research-results/inbox/." >&2
-            exit 1
-          fi
+          case "$archive" in
+            research-results/inbox/*.zip)
+              archive_name="${archive#research-results/inbox/}"
+              if [ -z "$archive_name" ] || [[ "$archive_name" == */* ]] || [[ "$archive_name" == .* ]]; then
+                echo "Select a ZIP directly inside research-results/inbox/ with a non-hidden filename." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Select a ZIP directly inside research-results/inbox/." >&2
+              exit 1
+              ;;
+          esac
           [ -f "$archive" ] || { echo "Archive not found: $archive" >&2; exit 1; }
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
           echo "report=research-results/reports/$(basename "${archive%.zip}").report.json" >> "$GITHUB_OUTPUT"
