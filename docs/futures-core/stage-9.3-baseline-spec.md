@@ -187,7 +187,7 @@ supplied candle open is included and posted before its entry fill. The
 full-dataset rerun is in progress; no Random Entry performance conclusion is
 available until all 1,000 paths complete and artifacts are committed.
 Dynamic 2R-from-average-fill and synthetic end-of-data settlement remain
-integrated. Stage 9.3 remains open.
+integrated. Stage 9.3 was subsequently closed; see Section 10.
 
 ## 4.5 Funding boundary event ordering (approved 2026-12-06)
 
@@ -314,10 +314,8 @@ audit findings. In the initial run, artifact upload succeeded, but committing
 the large gzip through the GitHub Contents API failed with HTTP 504. The
 workflow has been corrected to retain the detailed archive as a 90-day
 Actions Artifact and commit only the compact JSON summary. Deterministic
-repeat run #38 (47638208735) is executing with the same simulation-code
-revision. A checksum assertion for the expected path-archive SHA-256 has also
-been added to the workflow; final reproducibility acceptance remains pending
-until the repeated output is downloaded and verified.
+repeat run #38 (47638208735) is a historical timeout/cancellation checkpoint and is superseded by successful run #42. A checksum assertion for the expected path-archive SHA-256 has also
+been added to the workflow; final reproducibility acceptance was completed by run #42; see Section 10.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
@@ -328,7 +326,7 @@ until the repeated output is downloaded and verified.
 - Buy & Hold is spot-like descriptive exposure and is not directly comparable to leveraged perpetual controls.
 - The repository-owned SplitMix64 v1 algorithm and SHA-256 path-seed derivation are runtime-independent; record their version, master seed, derived path seed, code revision and candidate-universe hash in every path artifact.
 
-Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, tested, run against the frozen dataset, and their outputs are committed with reproducibility metadata. Stage 9.4 remains blocked until that evidence is reviewed and Stage 9.3 is formally closed.
+Stage 9.3 is **COMPLETE (2026-12-06)**. All three controls are implemented, tested, run against the frozen dataset, committed with reproducibility metadata, and independently repeat-verified in Section 10. Stage 9.4 is the next gate, but H1 implementation waits until chronological split boundaries, walk-forward fold schedule and bootstrap block length are frozen.
 
 
 ### Random Entry path accounting details
@@ -376,7 +374,7 @@ The lifecycle now uses LedgerReplaySession: each event is validated and applied 
 
 The workflow code revision now includes the complete backtesting and research source trees, including ledger, margin, liquidation, fill and execution dependencies. The repeat gate checks the frozen archive hash, Random Entry configuration hash and a semantic SHA-256 over all ordered path records. The semantic checksum excludes only each path's `code_revision` provenance field; decisions, selected timestamps, fills, event logs, accounting values, trade metrics and all other fields remain included. The report-level code revision and compressed artifact SHA-256 are retained independently. A byte-for-byte gzip checksum is expected to differ when provenance changes.
 
-Corrected code passed 630 Python tests and 630 Python unit tests. The full 1,000-path deterministic repeat remains pending; Stage 9.3 stays open until all paths complete and the output archive checksum is independently verified. Runtime improvement has not yet been quantified.
+After the provenance-aware checksum change, full Python tests and unit tests both passed 632 tests each. Run #42 completed all 1,000 paths; the semantic checksum and all path summaries/aggregates matched the original full run. Its raw gzip checksum, gzip integrity and artifact ZIP digest were independently verified. The calculation step took approximately 13m43s.
 
 
 ## 9. Run #41 — provenance-aware repeat validation
