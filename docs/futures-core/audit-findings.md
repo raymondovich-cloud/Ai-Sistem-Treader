@@ -1334,11 +1334,11 @@ The report's aggregate Random Entry distributions are null because no path
 completed. Partial per-path PnL is diagnostic only and must not be interpreted
 as Random Entry expectancy or performance.
 
-Next blocker: approve a deterministic funding-boundary ordering convention
-for funding events aligned to 15m candle opens. Events strictly inside a
-15m candle must remain fail-closed unless finer chronology is supplied.
-Until this convention is approved, do not rerun or publish performance
-conclusions. Stage 9.3 remains open; H1 remains blocked.
+At the time of this first run, the funding-boundary ordering convention
+had not yet been approved. The following section records the subsequent
+approval and implementation. Events strictly inside a 15m candle remain
+fail-closed unless finer chronology is supplied. The failed run remains
+historical diagnostic evidence only; it is not a performance result.
 
 
 ### Stage 9.3 — exact Mark Price boundary order regression
@@ -1363,3 +1363,47 @@ Pages build/deploy **success**. No local pytest run is claimed.
 The full 1,000-path × 1,000-candidate frozen-dataset Random Entry rerun on
 the implementation commit remains in progress; no aggregate performance
 conclusion is available yet.
+
+
+### Stage 9.3 — user-approved funding boundary convention
+
+The user approved the proposed deterministic convention on 2026-12-06.
+For every explicit frozen funding event whose timestamp aligns to a 15m
+boundary T, the lifecycle order is:
+
+1. Finish the preceding candle's modeled intrabar events and append its
+   Mark Price close observation.
+2. Apply the funding settlement to the remaining pre-boundary position,
+   using the event's exact Mark Price settlement value.
+3. Append the next candle's Mark Price open observation.
+4. Process next-candle entry fills and any liquidation checks/settlements at T.
+
+A new position filled after funding at T is excluded from that funding
+cashflow. If the lifecycle slice begins at T, funding is still posted before
+the first supplied Mark Price open and before any fill. Duplicate processing
+of a boundary event on the following loop iteration is prevented by event ID.
+Funding timestamps strictly inside a 15m candle remain fail-closed.
+
+This is an explicit research-model assumption. It does not claim that Bybit's
+private matching or funding engine has been historically verified to follow
+this exact event sequence. The funding Mark Price comes from the frozen
+Mark Price 15m Open at the exact event timestamp; no nearest-candle
+substitution is permitted.
+
+Implementation: `src/backtesting/lifecycle_simulation.py` and the ledger's
+same-timestamp funding-before-fill/ liquidation-settlement invariant.
+Regression coverage includes prior-close < funding < next-open < entry fill,
+funding at the first supplied execution open, funding after a same-candle
+protective exit or liquidation, and exact settlement Mark Price propagation.
+
+Implementation commit: `ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`.
+Latest verified Python test commit at documentation review:
+`9825388214a157f6d6d481e99ecc82e2eb6a49e3`; Python tests and Python unit
+tests both passed (624 tests each). Local pytest was not run.
+
+The full 1,000-path × 1,000-candidate frozen-dataset rerun is executing in
+GitHub Actions run
+`47627621961` against implementation commit
+`ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`. No new Random Entry aggregate
+or performance conclusion is available until that run completes and its
+committed report is audited. Stage 9.3 remains IN PROGRESS; H1 remains blocked.
