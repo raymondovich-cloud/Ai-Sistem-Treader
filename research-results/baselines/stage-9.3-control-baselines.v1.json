@@ -59,7 +59,7 @@
       "turnover_usdt": "0"
     }
   },
-  "code_revision": "14b2b8e5b6158b5e387f8899e35aeb61e3cb647e",
+  "code_revision": "38950b26d74217225be29f491007383107de33ec",
   "config_sha256": "6cebc02ce3cfb5de407a87c9e40b3edfbf829dd04d4fc29f60e95eec4e2d63b9",
   "data_quality": {
     "audit_status": "PASS_WITH_LIMITATIONS",
