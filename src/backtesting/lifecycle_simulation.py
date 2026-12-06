@@ -460,6 +460,11 @@ def run_unified_lifecycle_simulation(
             interval_ms=candle_interval_ms,
         )
     )
+    for funding_event in funding:
+        if funding_event.timestamp_ms % candle_interval_ms:
+            raise ValueError(
+                "funding settlement timestamp is not aligned to candle boundary"
+            )
 
     events: list[LedgerEvent] = []
     ledger = replay_ledger(ledger_config, events)
@@ -682,7 +687,8 @@ def run_unified_lifecycle_simulation(
                 ledger = refresh_ledger()
                 if terminal_status is not None:
                     break
-                # A liquidation-winning candle cannot also execute SL/TP or funding.
+                # A liquidation-winning candle cannot also execute SL/TP.
+                # Boundary funding is posted after this candle's liquidation events.
                 continue
 
             protective_triggered = arbitration.winner in ("stop_loss", "take_profit")
@@ -732,9 +738,9 @@ def run_unified_lifecycle_simulation(
                     transition(candle_end, "POSITION_OPEN", "protective_order_ended_with_residual_position")
                 continue
 
-        # No unresolved trigger: append every explicit settlement once. A flat
-        # account posts zero cashflow, but retaining the event lets the ledger
-        # reject a later fill sharing the exact funding timestamp.
+        # Boundary funding is posted after this candle's intrabar events. A flat
+        # account posts zero cashflow; the next candle's fills at this same
+        # timestamp are replayed after the settlement.
         append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
 
         events.append(MarkPriceEvent(
