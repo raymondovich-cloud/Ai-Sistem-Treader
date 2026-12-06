@@ -1073,7 +1073,13 @@ def test_dynamic_atr_stop_reanchors_after_partial_entry_vwap_changes():
     assert result.final_position_quantity == D("0")
 
 
-def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_controlled_fixture():
+@pytest.mark.parametrize(
+    ("fee_rate", "risk_fraction"),
+    [("0", "0.005"), ("0.00055", "0.00510945")],
+)
+def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_controlled_fixture(
+    fee_rate, risk_fraction
+):
     # Three flat closes establish the slow EMA. The fourth candle creates one
     # bullish crossover; the fifth candle fills at 102 and reaches the 2R target.
     closes = (D("100"), D("100"), D("100"), D("102"), D("102"))
@@ -1100,8 +1106,8 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
         low=float(row.low), close=float(row.close),
     ) for row in candles)
     legacy = run_backtest(legacy_bars, BacktestConfig(
-        initial_equity=10_000.0, risk_per_trade=0.005, max_leverage=3.0,
-        fee_rate=0.0, slippage_rate=0.0, fast_ema=2, slow_ema=3,
+        initial_equity=10_000.0, risk_per_trade=float(risk_fraction), max_leverage=3.0,
+        fee_rate=float(fee_rate), slippage_rate=0.0, fast_ema=2, slow_ema=3,
         atr_period=2, stop_atr_multiple=2.0, reward_risk=2.0,
     ))
     assert len(legacy.trades) == 1
@@ -1114,23 +1120,24 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
     assert legacy_trade.quantity == 10.0
     assert legacy_trade.exit_reason == "target"
 
-    # With all execution costs set to zero, the independent Decimal sizing
-    # helper must agree with the legacy risk-budget sizing for this fixture.
-    sized_quantity, estimated_entry, sizing_stop, rejection = (
-        calculate_risk_limited_quantity_for_stop_distance(
-            equity=D("10000"), side="LONG", stop_distance=decision.stop_distance,
-            entry_reference=D("102"), instrument=instrument(), risk_tiers=tiers(),
-            risk_fraction=D("0.005"), max_leverage=D("3"),
-            spread_bps=D("0"), impact_bps=D("0"),
+    # On the zero-fee vector, independently verify Decimal risk sizing.
+    if D(fee_rate) == D("0"):
+        sized_quantity, estimated_entry, sizing_stop, rejection = (
+            calculate_risk_limited_quantity_for_stop_distance(
+                equity=D("10000"), side="LONG", stop_distance=decision.stop_distance,
+                entry_reference=D("102"), instrument=instrument(), risk_tiers=tiers(),
+                risk_fraction=D("0.005"), max_leverage=D("3"),
+                spread_bps=D("0"), impact_bps=D("0"),
+            )
         )
-    )
-    assert (sized_quantity, estimated_entry, sizing_stop, rejection) == (
-        D("10"), D("102"), D("97"), None
-    )
-    assert sized_quantity == D(str(legacy_trade.quantity))
+        assert (sized_quantity, estimated_entry, sizing_stop, rejection) == (
+            D("10"), D("102"), D("97"), None
+        )
+        assert sized_quantity == D(str(legacy_trade.quantity))
+    else:
+        sized_quantity = D(str(legacy_trade.quantity))
 
-    # Use the agreed quantity to isolate execution/accounting parity under
-    # the controlled zero-cost assumptions; production cost parity is separate.
+    # Use the legacy quantity to isolate event and accounting parity.
     intent = decision.to_entry_intent(
         interval_ms=INTERVAL, quantity=sized_quantity
     )
@@ -1141,11 +1148,11 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
     )
     result = run_unified_lifecycle_simulation(
         intent=intent, market_bars=(paired_bar,), interval_ms=INTERVAL,
-        ledger_config=ledger_config(leverage="1.5", fee_rate="0"),
+        ledger_config=ledger_config(leverage="1.5", fee_rate=fee_rate),
         partial_fill=PartialFillConfig(
             entry_participation_rate=D("1"), stop_exit_participation_rate=D("1"),
             policy="carry", max_candles=1, fixed_spread_bps=D("0"),
-            impact_bps_at_full_participation=D("0"), fee_rate=D("0"),
+            impact_bps_at_full_participation=D("0"), fee_rate=D(fee_rate),
         ),
         protective=ProtectiveExitConfig(allow_empty=True),
         liquidation=LiquidationExecutionConfig(
@@ -1164,8 +1171,9 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
     assert result.protective_fills[0].reference_open == D(str(legacy_trade.exit_price))
     assert result.protective_fills[0].execution_price == D(str(legacy_trade.exit_price))
     assert result.ledger.final.realized_pnl == D(str(legacy_trade.gross_pnl))
-    assert result.ledger.final.fees_paid == D(str(legacy_trade.fees)) == D("0")
+    assert result.ledger.final.fees_paid == D(str(legacy_trade.fees))
     assert result.ledger.final.funding_cashflow == D(str(legacy_trade.funding)) == D("0")
+    assert result.ledger.final.balance == D("10000") + D(str(legacy_trade.net_pnl))
     assert result.ledger.final.balance == D(str(legacy.final_equity))
     assert result.ledger.final.equity == result.ledger.final.balance
     assert result.final_position_quantity == D("0")
