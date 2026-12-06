@@ -954,7 +954,7 @@ def test_dynamic_atr_stop_uses_actual_entry_and_rounds_outward(
     result = run(
         side=side,
         stop_distance=stop_distance,
-        protective=ProtectiveExitConfig(),
+        protective=ProtectiveExitConfig(allow_empty=True),
         take_profit_r_multiple=D("2"),
         bars=(market_bar(
             last_high=last_high, last_low=last_low,
