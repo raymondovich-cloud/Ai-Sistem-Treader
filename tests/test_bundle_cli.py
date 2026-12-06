@@ -43,8 +43,8 @@ def test_backtesting_package_root_does_not_export_legacy_engine_api():
 def test_runtime_source_and_tools_do_not_import_legacy_engine():
     repository_root = Path(__file__).resolve().parents[1]
     legacy_import = re.compile(
-        r"^\\s*(?:from\\s+(?:src\\.backtesting\\.engine|\\.engine)\\s+import"
-        r"|import\\s+src\\.backtesting\\.engine\\b)",
+        r"^\s*(?:from\s+(?:src\.backtesting\.engine|\.engine)\s+import"
+        r"|import\s+src\.backtesting\.engine\b)",
         re.MULTILINE,
     )
     for directory in ("src", "tools"):
