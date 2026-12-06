@@ -2,7 +2,7 @@ name: Stage 9.3 control baselines
 
 concurrency:
   group: stage-9-3-control-baselines
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
@@ -51,28 +51,39 @@ jobs:
           ARCHIVE: ${{ inputs.archive || 'research-results/inbox/BTCUSDT_historical_bundle 2.zip' }}
         run: |
           set -euo pipefail
+          CODE_REVISION="$(git log -1 --format=%H -- \
+            tools/research_results/run_stage_9_3_baselines.py \
+            src/backtesting/research_baselines.py \
+            src/backtesting/random_entry.py \
+            src/backtesting/random_entry_baselines.py \
+            src/backtesting/research_dataset.py \
+            src/backtesting/lifecycle_simulation.py \
+            src/backtesting/stage_9_3_execution.py)"
+          test -n "$CODE_REVISION"
+          echo "Simulation code revision: $CODE_REVISION"
           python -m tools.research_results.run_stage_9_3_baselines \
             --archive "$ARCHIVE" \
             --output research-results/baselines/stage-9.3-control-baselines.v2.json \
-            --code-revision "$GITHUB_SHA"
+            --code-revision "$CODE_REVISION"
 
       - name: Upload baseline report
         uses: actions/upload-artifact@v4
         with:
-          name: stage-9-3-control-baselines
+          name: stage-9-3-control-baselines-v2
           path: |
             research-results/baselines/stage-9.3-control-baselines.v2.json
             research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz
           retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
 
-      - name: Commit reproducible baseline reports
+      - name: Commit compact baseline summary only (path details remain in artifact)
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
             const paths = [
-              'research-results/baselines/stage-9.3-control-baselines.v2.json',
-              'research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz'
+              'research-results/baselines/stage-9.3-control-baselines.v2.json'
             ];
             for (const path of paths) {
               const content = fs.readFileSync(path);
