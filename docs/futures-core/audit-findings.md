@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (693 tests in each Python workflow on the latest main commit). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (694 tests in each Python workflow on the latest main commit). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
 
 **Current-status precedence:** this top-level status and the H2 implementation note below supersede older dated checkpoint sections. Those sections are retained as audit history, not current status.
 
@@ -1669,7 +1669,7 @@ The initial H1 v1 run evaluated Validation [2025-12-06T00:00:00Z, 2026-06-06T00:
 
 **Superseded disposition: do not classify H1 v1 from these metrics.** Corrected half-open Validation v2 is decision-grade and H1 v1 is rejected on its negative expectancy and 0/6 positive folds. The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed.
 
-### Stage 9.3 shared risk-sizing refactor verification pending
+### Stage 9.3 shared risk-sizing refactor verification — completed
 
 The shared risk_sizing.py module replaced duplicated sizing logic in Random Entry and H1. Full Stage 9.3 workflow run #52 (47662251792) completed all controls and passed the deterministic semantic checksum gate: archive SHA, config SHA and semantic path SHA all match the frozen reference; 1,000/1,000 paths completed, zero failures. The Random Entry sizing/lifecycle/ledger/fill/data/assumption files are byte-identical between run revision 1b08cc9 and current main. A redundant latest-source run #60 is queued, but current Stage 9.3 calculation dependencies are already verified.
 
@@ -1715,3 +1715,15 @@ H2 v1 is registered and user-approved. Implementation is limited to the frozen s
 
 **Disposition:** `IMPLEMENTED_NOT_EVALUATED`. No historical H2 dataset run, Validation, walk-forward, cost stress, or final Test has been executed. This implementation evidence is synthetic and establishes neither historical data performance nor profitability. Final Test remains unopened; no optimization, paper, testnet, or live execution is authorized.
 
+
+
+## Stage 9.4 — engine consolidation verification update (2026-12-06)
+
+- EMA/ATR signal extraction is separated into `src/backtesting/ema_atr_strategy.py` and emits Decimal `StrategyDecision` values. Stop distance flows through the shared contract to the unified lifecycle; the lifecycle anchors the tick-rounded Stop Loss to actual average entry fill and reanchors it after partial-fill VWAP changes.
+- Deterministic parity test compares extracted EMA/ATR decisions to actual legacy engine trade entries on a fixture where each trade closes before the next crossover. It establishes signal timing/direction compatibility only; it does not establish parity of execution, risk, or PnL.
+- H1 Validation plus six walk-forward folds were rerun after dynamic-stop lifecycle implementation (run `47673109858`); the report was byte-for-byte reproducible and all financial metrics/trade records remained unchanged. H1 remains rejected: 559 trades, expectancy −13.0824 USDT/trade, PF 0.4205, max DD 74.06%, 0/6 positive folds. Final Test remains unopened.
+- Stage 9.3 Random Entry semantic repeat completed after lifecycle changes: 1,000/1,000 paths, zero failures, semantic SHA-256 `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`, matching the frozen approved baseline. Updated gzip SHA-256 `e660a5539ea49e3b86b7f973ecc5159bdd726e0d4476de60de76d779bd9d9a58`; raw artifact changed with provenance revision only.
+- Main commit `d4f98871c610ba0e3b6025eade3fafbddd749f7b`: Python tests and Python unit tests each passed 694 tests (runs `47673690647`, `47673690598`).
+- Legacy `engine.py` remains float-based. The single-dataset CLI still passes a non-existent `funding_rate_per_8h` field to `BacktestConfig`; the six-dataset workflow still consumes Last-only OHLCV and a minute Mark proxy for Funding. Neither meets the paired Last/Mark/Funding/instrument/risk metadata contract. They remain unsupported for research and are not migrated to the unified lifecycle. No Last→Mark substitution, synthetic Mark candles, or historical metadata assumptions are allowed.
+
+**Status:** strategy signal extraction and lifecycle support are implemented and regression-tested; full engine consolidation remains open pending a compatible paired-data contract and explicit migration of remaining legacy callers. H2 remains implemented but not historically evaluated; no H2 Validation or final-Test access occurred.
