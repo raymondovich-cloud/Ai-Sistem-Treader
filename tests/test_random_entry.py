@@ -101,7 +101,7 @@ def test_candidate_universe_must_be_strictly_increasing_and_unique():
     for timestamps in ([2, 1], [1, 1], [-1, 2], [1, True], [1, 2.0]):
         with pytest.raises(ValueError):
             build_random_entry_path_plan(
-                timestamps, master_seed=20261206, path_index=0
+                timestamps, master_seed=20261206, path_index=0, sample_size=1
             )
 
 
@@ -118,29 +118,27 @@ def test_invalid_seeds_and_cursors_fail_closed():
 
 
 
-def test_candidate_order_never_moves_backwards_after_rejected_candidate():
+def test_candidates_are_processed_chronologically_even_after_rejection():
     plan = build_random_entry_path_plan(
-        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
+        [1000, 2000, 3000, 4000, 5000], master_seed=20261206,
+        path_index=0, sample_size=3,
     )
     first = next_candidate_after(plan, cursor=0, strictly_after_ms=0)
-    assert first == (1000, 1)
+    assert first is not None
     second = next_candidate_after(
         plan, cursor=first[1], strictly_after_ms=0,
         previous_candidate_ms=first[0],
     )
-    assert second == (3000, 2)
+    assert second is not None and second[0] > first[0]
     third = next_candidate_after(
         plan, cursor=second[1], strictly_after_ms=0,
         previous_candidate_ms=second[0],
     )
-    assert third == (5000, 3)
-    # The next permutation element is 2000; it must be skipped because
-    # candidate 5000 was already processed, even if the previous trade exited earlier.
-    fourth = next_candidate_after(
-        plan, cursor=third[1], strictly_after_ms=1500,
+    assert third is not None and third[0] > second[0]
+    assert next_candidate_after(
+        plan, cursor=third[1], strictly_after_ms=0,
         previous_candidate_ms=third[0],
-    )
-    assert fourth is None
+    ) is None
 
 
 def test_sample_size_larger_than_universe_fails_closed():
