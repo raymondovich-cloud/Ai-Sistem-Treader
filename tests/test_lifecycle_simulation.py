@@ -6,6 +6,7 @@ from src.backtesting.bybit_market_data import InstrumentMetadata, MarkPriceBar, 
 from src.backtesting.integrated_simulation import EntryIntent
 from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
 from src.backtesting.engine import BacktestConfig, Bar, run_backtest
+from src.backtesting.risk_sizing import calculate_risk_limited_quantity_for_stop_distance
 from src.backtesting.intrabar_arbitration import IntrabarArbitrationPolicy
 from src.backtesting.ledger import FundingSettlementEvent, LedgerConfig
 from src.backtesting.liquidation_execution import LiquidationExecutionConfig
@@ -1113,10 +1114,25 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
     assert legacy_trade.quantity == 10.0
     assert legacy_trade.exit_reason == "target"
 
-    # Use the legacy-sized quantity to isolate execution/accounting parity;
-    # this test intentionally does not compare the two sizing implementations.
+    # With all execution costs set to zero, the independent Decimal sizing
+    # helper must agree with the legacy risk-budget sizing for this fixture.
+    sized_quantity, estimated_entry, sizing_stop, rejection = (
+        calculate_risk_limited_quantity_for_stop_distance(
+            equity=D("10000"), side="LONG", stop_distance=decision.stop_distance,
+            entry_reference=D("102"), instrument=instrument(), risk_tiers=tiers(),
+            risk_fraction=D("0.005"), max_leverage=D("3"),
+            spread_bps=D("0"), impact_bps=D("0"),
+        )
+    )
+    assert (sized_quantity, estimated_entry, sizing_stop, rejection) == (
+        D("10"), D("102"), D("97"), None
+    )
+    assert sized_quantity == D(str(legacy_trade.quantity))
+
+    # Use the agreed quantity to isolate execution/accounting parity under
+    # the controlled zero-cost assumptions; production cost parity is separate.
     intent = decision.to_entry_intent(
-        interval_ms=INTERVAL, quantity=D(str(legacy_trade.quantity))
+        interval_ms=INTERVAL, quantity=sized_quantity
     )
     paired_bar = market_bar(
         timestamp=4 * INTERVAL, last_open="102", last_high="113",
