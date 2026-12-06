@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. The loader's integration test validates the real committed archive in CI. The baseline calculations have not yet been executed/reported against that archive; the integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -33,6 +33,40 @@
 - Documentation was updated through PR #4 and the README current-stage correction through PR #5. Current `main` includes the later README fix at `e4e1a26a9098f3f0b2819097d0aac9630718324d`.
 
 ## Current Stage 9 gate
+
+### Stage 9.3 checkpoint — frozen NO_TRADE and Buy & Hold results
+
+The committed runner and workflow validate the frozen archive SHA-256 and
+rerun the complete Stage 9.0 semantic audit before computing controls. The
+result is committed at
+`research-results/baselines/stage-9.3-control-baselines.v1.json`.
+
+- Dataset: `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.
+- Last Price 15m: 70,080 rows; CSV SHA-256
+  `906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5`.
+- NO_TRADE: initial/final equity 10,000 USDT; zero PnL, costs and drawdown.
+- Buy & Hold: gross PnL −5,560.1431 USDT; gross return −55.6014%;
+  itemized taker fees 7.9419 USDT, spread 1.4440 USDT and impact
+  1.4440 USDT; net PnL −5,570.9730 USDT; net return −55.7097%;
+  maximum drawdown 67.2563%; final equity 4,429.0270 USDT.
+- Buy & Hold is unleveraged spot-like exposure, descriptive only. It does not
+  include perpetual funding, margin or liquidation and is not directly
+  comparable to a leveraged perpetual control.
+
+GitHub Actions:
+- Stage 9.3 baseline workflow: success; archive audit and report generation
+  completed, report committed.
+- Python tests and Python unit tests on test-fix commit
+  `0cd24ef87849381633cd3a3829c308b9476b5c13`: 582 passed in each workflow.
+- Pages deployment was cancelled by workflow concurrency; no frontend files
+  changed in this task.
+- Local pytest was not run because the execution environment cannot clone
+  GitHub.
+
+These results close only the execution/reporting portion of NO_TRADE and
+Buy & Hold. Random Entry lifecycle paths are not yet implemented or run.
+Stage 9.3 remains open; H1 remains blocked.
+
 
 ### Stage 9.3 implementation checkpoint — deterministic Random Entry primitives
 

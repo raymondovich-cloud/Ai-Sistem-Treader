@@ -132,26 +132,6 @@ and never imports or calls this module.
 
 The random control must not inspect H1 results to choose its timestamps, directions, count, or seed. If exact eligible-universe parity with H1 cannot be established without executing H1, use a separately frozen eligibility definition and disclose the difference; do not claim matched controls.
 
-## 4.4 Implemented control primitives
-
-- `src/backtesting/research_baselines.py` implements exact cash-only NO_TRADE
-  and descriptive unleveraged Buy & Hold. Buy & Hold reports gross PnL,
-  itemized taker fees, spread and fixed impact, net return, Decimal equity
-  curve, peak-to-trough drawdown, drawdown duration, exposure time and turnover.
-  It does not model perpetual funding, leverage or liquidation.
-- `src/backtesting/random_entry.py` implements the frozen SplitMix64-v1
-  candidate permutation, SHA-256 path-seed derivation and balanced side
-  selection.
-- `PartialFillConfig` and `LiquidationExecutionConfig` support an optional
-  fixed impact in basis points per actual fill. The legacy participation-scaled
-  impact remains the default for backwards compatibility. Stage 9.3 must
-  explicitly select the fixed mode.
-
-The NO_TRADE and Buy & Hold functions have hand-calculated tests. The
-integrated 1,000-path Random Entry runner and the evaluation on the frozen
-730-day reference dataset are not yet implemented or executed. No control
-performance report exists yet.
-
 ## 4.4 Implemented control and data primitives
 
 - `src/backtesting/research_baselines.py` implements exact cash-only NO_TRADE
