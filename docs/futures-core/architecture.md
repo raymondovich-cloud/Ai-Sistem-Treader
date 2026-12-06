@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; no live execution  
+**Status:** Design baseline; Stage 9.1 hypothesis specification in progress; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
