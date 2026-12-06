@@ -1774,3 +1774,19 @@ The post-dynamic-stop Stage 9.3 Random Entry semantic regression is now **comple
 H1 Validation and six walk-forward folds remain byte-for-byte reproducible after the dynamic-stop lifecycle change (run 47673109858), with the original rejected disposition and financial metrics unchanged. H2 historical Validation and final-Test access remain untouched.
 
 Full engine consolidation is still incomplete: the legacy float engine has no paired Mark risk/liquidation model, no partial-fill lifecycle, and a different funding/cost model. It remains only as a parity-test reference; physical deletion is separately gated.
+
+
+### Current engine-isolation guard — 2026-12-06
+
+The latest mainline commit hides the legacy float engine API from the
+`src.backtesting` package root; its explicit module path is retained for
+compatibility tests. A follow-up branch adds an AST-based regression guard
+that scans production modules under `src/backtesting/` and rejects imports
+of `src.backtesting.engine` (including package-relative imports). This
+prevents reintroducing a production dependency on the legacy execution path.
+The new guard has not yet been verified by CI at the time of this note.
+
+This boundary does not complete consolidation: the legacy float engine still
+exists as a test reference, and its behavior is not equivalent to the Decimal
+lifecycle under partial fills, Funding, spread/impact, Mark/Last divergence
+or liquidation. No physical deletion is proposed in this change.
