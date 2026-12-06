@@ -301,3 +301,13 @@ Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatib
 - The synthetic EMA/ATR lifecycle test is not a historical performance run. No H2 historical evaluation or final-Test access occurred.
 
 The dynamic stop primitive, interval semantics, partial-entry re-anchoring and H1 regression gate are now verified. Remaining consolidation work is the same-signal/same-data event-level comparison and the safe disposition/migration of the legacy CLI and six-dataset workflow. The six-dataset Last-only contract remains a blocker for direct lifecycle migration.
+
+
+## Additional parity and partial-fill regression (2026-12-06)
+
+- EMA/ATR extraction now rejects interval-label / interval-millisecond mismatches and supports only explicitly mapped Bybit candle intervals.
+- Added a direct parity test comparing extracted Decimal EMA/ATR decisions against actual legacy `run_backtest` trade entry timestamps and directions on the same deterministic OHLC fixture. The fixture ensures each position closes before the next signal, so no valid crossover is suppressed by the legacy one-position-at-a-time rule.
+- Added a lifecycle regression where a two-candle partial entry changes average entry price; the dynamic Stop Loss reanchors from the updated ledger VWAP and triggers at the outward tick-rounded level.
+- Python tests: **694 passed** (run `47673690647`). Python unit tests: **694 passed** (run `47673690598`).
+
+This parity is a deterministic synthetic compatibility check, not a historical performance comparison. The old engine still uses float arithmetic and a different execution/accounting model; no profitability conclusion can be drawn from the parity test.
