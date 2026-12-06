@@ -13,7 +13,11 @@ from src.backtesting.partial_fills import (
     PartialFillConfig,
 )
 from src.backtesting.protective_exits import ProtectiveExitConfig
-from src.backtesting.lifecycle_simulation import run_unified_lifecycle_simulation
+from src.backtesting.lifecycle_simulation import (
+    _dynamic_take_profit_config,
+    _funding_in_bucket,
+    run_unified_lifecycle_simulation,
+)
 
 D = Decimal
 INTERVAL = 300_000
@@ -674,3 +678,40 @@ def test_market_bars_start_index_uses_next_execution_candle_without_copying_cont
         ),
     )
     assert result.filled_entry_quantity == D("0.010")
+
+
+
+def test_dynamic_two_r_target_rounds_away_from_entry_for_both_sides():
+    long_config = _dynamic_take_profit_config(
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("49999.9"), stop_loss_source="last_price"
+        ),
+        side="LONG",
+        average_entry_price=D("50000.05"),
+        instrument=instrument(),
+        risk_multiple=D("2"),
+    )
+    short_config = _dynamic_take_profit_config(
+        protective=ProtectiveExitConfig(
+            stop_loss_price=D("50000.2"), stop_loss_source="last_price"
+        ),
+        side="SHORT",
+        average_entry_price=D("50000.05"),
+        instrument=instrument(),
+        risk_multiple=D("2"),
+    )
+    assert long_config.take_profit_price == D("50000.4")
+    assert short_config.take_profit_price == D("49999.7")
+
+
+def test_funding_bucket_uses_open_exclusive_close_inclusive_boundaries():
+    events = (
+        FundingSettlementEvent("f100", 100, D("0.001"), D("50000")),
+        FundingSettlementEvent("f200", 200, D("0.002"), D("50100")),
+        FundingSettlementEvent("f300", 300, D("0.003"), D("50200")),
+    )
+    assert tuple(item.event_id for item in _funding_in_bucket(events, 100, 200)) == ("f200",)
+    assert _funding_in_bucket(events, 200, 200) == ()
+    assert tuple(item.event_id for item in _funding_in_bucket(events, 0, 300)) == (
+        "f100", "f200", "f300"
+    )
