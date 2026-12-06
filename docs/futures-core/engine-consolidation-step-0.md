@@ -279,15 +279,16 @@ these commits.
 - Added `calculate_risk_limited_quantity_for_stop_distance` for pre-trade sizing. It anchors a tick-rounded sizing stop to the adverse estimated entry; the lifecycle independently recalculates the protective stop from actual fills. This remains an estimate, not a guarantee of maximum realized loss.
 - Empty `ProtectiveExitConfig` is permitted only with explicit `allow_empty=True`, for lifecycle-generated levels. Standalone protective-exit simulation still fails closed without an actual configured exit.
 
-Verification on commit `f0241de77d670d5ed2ad35eaf5377e499cf57d41`:
+Verification after the dynamic Stop Loss implementation was frozen:
 
-- Python tests: **690 passed** (run `47672821315`).
-- Python unit tests: **690 passed** (run `47672821368`).
-- H1 Validation and six walk-forward folds completed successfully on the prior compatible code revision `aa8bae7b415c6f35a7eb46b222a46998ab6ba501` (run `47672725501`); the frozen report changed only its `code_revision` provenance field. H1 metrics and disposition remained unchanged. This H1 run preceded the final lifecycle dynamic-stop implementation and must be repeated after that implementation is frozen.
-- A prior full-suite run on commit `38a431c557e8e985b0f94daba6399882842dce06` failed one protective-config invariant test because the empty-config opt-in check was missing. The defect was corrected in `f0241de77d670d5ed2ad35eaf5377e499cf57d41`; both subsequent Python CI workflows passed.
+- Python tests: **691 passed** (run `47673176386`, commit `8a5bf87d5fdeb5a45356df400c73277e10373ad8`).
+- Python unit tests: **691 passed** (run `47673176369`, same commit).
+- Added an end-to-end synthetic regression: Decimal EMA/ATR decision → shared `StrategyDecision` → `EntryIntent` → dynamic Stop Loss generated from actual lifecycle average fill → protective exit and ledger reconciliation.
+- H1 Validation and all six walk-forward folds were rerun after the dynamic-stop lifecycle changes. Workflow run `47673109858` succeeded on calculation source revision `11da8d39431b91241056b7e8df8fe2117fb42505`. The report retains 559 completed trades, net expectancy `-13.08242774594817584973166369` USDT/trade, PF `0.4205306285340089602709963446`, max drawdown `0.74062819702748287`, and 0/6 positive folds. H1 remains `REJECTED_ON_VALIDATION`; final Test remains unopened.
 - Local pytest was not run. No H2 historical evaluation or final-Test access occurred.
+- Stage 9.3 baseline semantic repeat after the lifecycle changes is still pending (workflow run `47673109837`); its result must be checked before declaring this consolidation slice fully regression-verified.
 
-Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter, compare same signals and data through legacy reference versus unified lifecycle at event level, complete H1 regression after final lifecycle changes, then migrate or disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
+Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter; compare identical signals and paired data through the legacy reference and unified lifecycle at event/ledger level without opening final Test; then migrate or explicitly disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
 
 
 ## Verification update — dynamic-stop integration and H1 regression (2026-12-06)
