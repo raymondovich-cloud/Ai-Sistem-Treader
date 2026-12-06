@@ -372,5 +372,6 @@ The guard only covers static Python import statements; dynamic loading through
 `importlib`, `__import__`, or reflection is not established by this check.
 This is a narrower, stronger architecture regression check—not proof of
 financial parity and not authorization to delete the legacy reference module.
-CI verification is pending on branch
-`stage-9-4-ast-legacy-import-guard`.
+CI passed on PR head `cc630d6661b05ea2a19c677f2e138676938ce1db`:
+Python tests **697 passed** (run `47677486438`) and Python unit tests
+**697 passed** (run `47677486444`).
