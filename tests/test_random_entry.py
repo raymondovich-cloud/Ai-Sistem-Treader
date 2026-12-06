@@ -71,7 +71,7 @@ def test_next_candidate_skips_timestamps_not_after_previous_exit():
     assert selected == (3000, 3)
     assert next_candidate_after(
         plan, cursor=selected[1], strictly_after_ms=4000
-    ) == (5000, 3)
+    ) == (5000, 5)
 
 
 def test_next_candidate_returns_none_when_no_later_timestamp_exists():
