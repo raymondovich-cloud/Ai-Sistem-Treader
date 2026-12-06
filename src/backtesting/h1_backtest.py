@@ -17,7 +17,7 @@ from src.backtesting.h1_strategy import (
     build_h1_features,
     evaluate_h1_signal,
 )
-from src.backtesting.integrated_simulation import EntryIntent
+from src.backtesting.strategy_contract import StrategyDecision
 from src.backtesting.ledger import LedgerConfig
 from src.backtesting.lifecycle_simulation import (
     ValidatedExecutionMarketSeries,
@@ -188,12 +188,20 @@ def run_h1_validation_backtest(
             features=features,
             index_15m=index,
         )
-        if signal.decision == "NO_TRADE":
-            no_trade_reasons[signal.reason_code] = no_trade_reasons.get(signal.reason_code, 0) + 1
+        decision = StrategyDecision(
+            strategy_id=signal.strategy_id,
+            strategy_version=signal.strategy_version,
+            decision=signal.decision,
+            source_candle_open_ms=signal.source_15m_open_ms,
+            decision_timestamp_ms=signal.decision_timestamp_ms,
+            reason_code=signal.reason_code,
+        )
+        if decision.decision == "NO_TRADE":
+            no_trade_reasons[decision.reason_code] = no_trade_reasons.get(decision.reason_code, 0) + 1
             index += 1
             continue
 
-        side = signal.decision
+        side = decision.decision
         stop = rows_15m[index].low if side == "LONG" else rows_15m[index].high
         execution_index = index + 1
         if execution_index >= end_index:
@@ -232,7 +240,10 @@ def run_h1_validation_backtest(
             risk_tiers=dataset.risk_tiers,
         )
         result = run_unified_lifecycle_simulation(
-            intent=EntryIntent(signal.source_15m_open_ms, side, quantity),
+            intent=decision.to_entry_intent(
+                interval_ms=INTERVAL_15M_MS,
+                quantity=quantity,
+            ),
             market_bars=market_series,
             market_bars_start_index=execution_index,
             prior_mark_price_close=paired[index].mark_price.close,
