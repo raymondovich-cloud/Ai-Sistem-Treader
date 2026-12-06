@@ -6,7 +6,7 @@ matching-engine replica.
 """
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from typing import Literal, Mapping, Sequence
@@ -193,7 +193,7 @@ class ValidatedFundingSeries(Sequence[FundingSettlementEvent]):
         return self._events[index]
 
     def window(self, *, first_open_ms: int, final_close_ms: int) -> _FundingEventWindow:
-        start = bisect_right(self._timestamps, first_open_ms)
+        start = bisect_left(self._timestamps, first_open_ms)
         end = bisect_right(self._timestamps, final_close_ms)
         return _FundingEventWindow(self._events, start, end)
 
@@ -259,6 +259,7 @@ def _validate_funding(
     *,
     first_open_ms: int,
     final_close_ms: int,
+    interval_ms: int,
 ) -> tuple[FundingSettlementEvent, ...]:
     if isinstance(funding_events, ValidatedFundingSeries):
         return funding_events.window(
@@ -275,8 +276,10 @@ def _validate_funding(
             raise ValueError("funding event IDs must be non-empty and unique")
         if not isinstance(event.timestamp_ms, int) or event.timestamp_ms <= previous:
             raise ValueError("funding events must be strictly ordered by timestamp")
-        if not first_open_ms < event.timestamp_ms <= final_close_ms:
+        if not first_open_ms <= event.timestamp_ms <= final_close_ms:
             raise ValueError("funding settlement timestamp is outside the market range")
+        if event.timestamp_ms % interval_ms:
+            raise ValueError("funding settlement timestamp is not aligned to candle boundary")
         identifiers.add(event.event_id)
         previous = event.timestamp_ms
     return rows
@@ -315,6 +318,15 @@ def _funding_in_bucket(
 ) -> tuple[FundingSettlementEvent, ...]:
     start_index = bisect_right(funding, start_ms, key=lambda item: item.timestamp_ms)
     end_index = bisect_right(funding, end_ms, key=lambda item: item.timestamp_ms)
+    return tuple(funding[start_index:end_index])
+
+
+def _funding_at_timestamp(
+    funding: Sequence[FundingSettlementEvent],
+    timestamp_ms: int,
+) -> tuple[FundingSettlementEvent, ...]:
+    start_index = bisect_left(funding, timestamp_ms, key=lambda item: item.timestamp_ms)
+    end_index = bisect_right(funding, timestamp_ms, key=lambda item: item.timestamp_ms)
     return tuple(funding[start_index:end_index])
 
 
@@ -444,7 +456,8 @@ def run_unified_lifecycle_simulation(
         funding_events.window(first_open_ms=first_open, final_close_ms=final_close)
         if isinstance(funding_events, ValidatedFundingSeries)
         else _validate_funding(
-            funding_events, first_open_ms=first_open, final_close_ms=final_close
+            funding_events, first_open_ms=first_open, final_close_ms=final_close,
+            interval_ms=candle_interval_ms,
         )
     )
 
@@ -483,6 +496,16 @@ def run_unified_lifecycle_simulation(
         _assert_ledger_invariants(result)
         return result
 
+    def append_funding_events(
+        funding_events_to_append: Sequence[FundingSettlementEvent],
+    ) -> None:
+        for funding_event in funding_events_to_append:
+            if funding_event.event_id in processed_funding_ids:
+                continue
+            events.append(funding_event)
+            processed_funding.append(funding_event.event_id)
+            processed_funding_ids.add(funding_event.event_id)
+
     for row in rows:
         timestamp = row.last_price.timestamp_ms
         candle_end = timestamp + candle_interval_ms
@@ -491,6 +514,11 @@ def run_unified_lifecycle_simulation(
             timestamp_ms=timestamp,
             mark_price=row.mark_price.open,
         ))
+        # A funding event exactly at the first supplied candle open is a
+        # boundary settlement before any fill at that same timestamp. Later
+        # boundaries are normally posted at the end of the preceding candle;
+        # this call is idempotent and covers sliced lifecycle windows.
+        append_funding_events(_funding_at_timestamp(funding, timestamp))
 
         # Entry slices are attempted only while the entry order remains active.
         if (
@@ -546,6 +574,7 @@ def run_unified_lifecycle_simulation(
             # A flat, cancelled/expired entry has no remaining lifecycle.
             # Stop at the order's expiry boundary so a later sampled candidate
             # never follows market events that were consumed only by this idle order.
+            append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
             events.append(MarkPriceEvent(
                 event_id=f"lifecycle-mark-close-{candle_end}",
                 timestamp_ms=candle_end,
@@ -603,10 +632,6 @@ def run_unified_lifecycle_simulation(
             arbitration_results.append(arbitration)
 
             if arbitration.winner == "liquidation":
-                if _funding_in_bucket(funding, timestamp, candle_end):
-                    raise ValueError(
-                        "funding settlement and intrabar liquidation share a candle; event order is ambiguous"
-                    )
                 entry_cancelled = entry_remaining > _ZERO and not entry_expired
                 transition(timestamp, "LIQUIDATION_REDUCTION", "mark_price_liquidation_trigger")
                 liquidation_result = simulate_liquidation_execution(
@@ -648,6 +673,7 @@ def run_unified_lifecycle_simulation(
                         else "POSITION_OPEN"
                     )
                     transition(timestamp, resumed_state, "liquidation_ioc_restored_threshold")
+                append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
                 events.append(MarkPriceEvent(
                     event_id=f"lifecycle-mark-close-{candle_end}",
                     timestamp_ms=candle_end,
@@ -666,10 +692,6 @@ def run_unified_lifecycle_simulation(
                 transition(timestamp, "PROTECTIVE_EXIT_PENDING", arbitration.winner)
 
             if protective_state.active or protective_triggered:
-                if protective_triggered and _funding_in_bucket(funding, timestamp, candle_end):
-                    raise ValueError(
-                        "funding settlement and intrabar protective exit share a candle; event order is ambiguous"
-                    )
                 selected = (
                     _selected_protective_config(effective_protective, protective_reason)
                     if protective_triggered and protective_reason is not None
@@ -684,20 +706,6 @@ def run_unified_lifecycle_simulation(
                     instrument=ledger_config.instrument,
                     state=protective_state,
                 )
-                if exit_result.fills and _funding_in_bucket(funding, timestamp, candle_end):
-                    raise ValueError(
-                        "funding settlement and protective fill share a candle; event order is ambiguous"
-                    )
-                if not exit_result.fills and not protective_triggered:
-                    # A previously triggered exit may remain active without a
-                    # fill in this candle. Funding still settles on the open
-                    # position when no new intrabar fill makes ordering ambiguous.
-                    for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
-                        if funding_event.event_id in processed_funding_ids:
-                            raise ValueError("funding event would be processed more than once")
-                        events.append(funding_event)
-                        processed_funding.append(funding_event.event_id)
-                        processed_funding_ids.add(funding_event.event_id)
                 for index, fill in enumerate(exit_result.fills, start=1):
                     protective_fills.append(fill)
                     events.append(fill_event_from_partial_fill(
@@ -708,6 +716,7 @@ def run_unified_lifecycle_simulation(
                 protective_state = exit_result.state
                 if exit_result.status in ("cancelled", "expired"):
                     protective_disabled = True
+                append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
                 events.append(MarkPriceEvent(
                     event_id=f"lifecycle-mark-close-{candle_end}",
                     timestamp_ms=candle_end,
@@ -726,13 +735,7 @@ def run_unified_lifecycle_simulation(
         # No unresolved trigger: append every explicit settlement once. A flat
         # account posts zero cashflow, but retaining the event lets the ledger
         # reject a later fill sharing the exact funding timestamp.
-        for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
-            if funding_event.event_id in processed_funding_ids:
-                raise ValueError("funding event would be processed more than once")
-            # replay_ledger rejects any same-timestamp fill/funding ambiguity.
-            events.append(funding_event)
-            processed_funding.append(funding_event.event_id)
-            processed_funding_ids.add(funding_event.event_id)
+        append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
 
         events.append(MarkPriceEvent(
             event_id=f"lifecycle-mark-close-{candle_end}",
