@@ -1,0 +1,145 @@
+from dataclasses import replace
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+
+from src.backtesting.bybit_market_data import (
+    InstrumentMetadata,
+    MarkPriceBar,
+    RiskLimitTier,
+)
+from src.backtesting.h1_backtest import run_h1_validation_backtest
+from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
+from src.backtesting.research_dataset import FrozenResearchDataset
+from src.market_data.models import Candle
+
+D = Decimal
+INTERVAL_15M = 900_000
+INTERVAL_1H = 3_600_000
+VALIDATION_START = int(
+    datetime(2025, 12, 6, tzinfo=timezone.utc).timestamp()
+) * 1000
+
+
+def _candle(timestamp: int, interval: str, close: Decimal) -> Candle:
+    return Candle(
+        symbol="BTCUSDT",
+        interval=interval,
+        open_time_ms=timestamp,
+        open=close,
+        high=close,
+        low=close,
+        close=close,
+        base_volume=D("100"),
+        quote_volume=close * D("100"),
+    )
+
+
+def _instrument() -> InstrumentMetadata:
+    return InstrumentMetadata(
+        symbol="BTCUSDT", contract_type="LinearPerpetual", status="Trading",
+        base_coin="BTC", quote_coin="USDT", settle_coin="USDT",
+        min_price=D("0.1"), max_price=D("1000000"), tick_size=D("0.1"),
+        min_order_qty=D("0.001"), max_order_qty=D("1000"),
+        max_market_order_qty=D("1000"), qty_step=D("0.001"),
+        min_notional_value=D("5"), min_leverage=D("1"),
+        max_leverage=D("100"), leverage_step=D("0.01"),
+        funding_interval_minutes=480, upper_funding_rate=D("0.00375"),
+        lower_funding_rate=D("-0.00375"), unified_margin_trade=True,
+        exchange_time_ms=VALIDATION_START,
+    )
+
+
+def _dataset() -> FrozenResearchDataset:
+    start = VALIDATION_START - 60 * INTERVAL_60M
+    last_15 = [
+        _candle(start + i * INTERVAL_15M, "15m", D(100 + i))
+        for i in range(240)
+    ]
+    last_15[238] = _candle(start + 238 * INTERVAL_15M, "15m", D("300"))
+    last_15[239] = _candle(start + 239 * INTERVAL_15M, "15m", D("340"))
+    last_15.append(Candle(
+        symbol="BTCUSDT", interval="15m",
+        open_time_ms=start + 240 * INTERVAL_15M,
+        open=D("350"), high=D("360"), low=D("349"), close=D("355"),
+        base_volume=D("100"), quote_volume=D("35500"),
+    ))
+    last_1h = tuple(
+        _candle(start + i * INTERVAL_1H, "1h", D(100 + i * 10))
+        for i in range(60)
+    )
+    mark_15 = tuple(
+        MarkPriceBar(
+            timestamp_ms=row.open_time_ms, open=row.open, high=row.high,
+            low=row.low, close=row.close,
+        )
+        for row in last_15
+    )
+    mark_1h = tuple(
+        MarkPriceBar(
+            timestamp_ms=row.open_time_ms, open=row.open, high=row.high,
+            low=row.low, close=row.close,
+        )
+        for row in last_1h
+    )
+    paired = tuple(
+        ExecutionMarketBar(
+            LastPriceExecutionBar(
+                timestamp_ms=row.open_time_ms, symbol=row.symbol,
+                open=row.open, high=row.high, low=row.low, close=row.close,
+                volume_base=row.base_volume, turnover_quote=row.quote_volume,
+            ),
+            mark,
+        )
+        for row, mark in zip(last_15, mark_15, strict=True)
+    )
+    tier = RiskLimitTier(
+        risk_id=1, risk_limit_value=D("1000000"),
+        maintenance_margin_rate=D("0.005"), initial_margin_rate=D("0.01"),
+        maintenance_margin_deduction=D("0"), max_leverage=D("100"),
+        is_lowest_risk=True,
+    )
+    return FrozenResearchDataset(
+        reference_id="synthetic-h1-integration-test",
+        archive_sha256="a" * 64, bundle_manifest_sha256="b" * 64,
+        start_time_ms=start,
+        end_time_ms_exclusive=start + len(last_15) * INTERVAL_15M,
+        last_price_15m=tuple(last_15), last_price_1h=last_1h,
+        mark_price_15m=mark_15, mark_price_1h=mark_1h,
+        paired_15m=paired, funding_events=(), instrument=_instrument(),
+        risk_tiers=(tier,), instrument_snapshot_retrieved_at="test",
+        risk_limit_snapshot_retrieved_at="test",
+        candidate_universe_sha256="c" * 64,
+    )
+
+
+INTERVAL_60M = 60 * 60 * 1000
+
+
+def test_h1_validation_runner_executes_only_at_next_candle_open_and_reconciles():
+    result = run_h1_validation_backtest(
+        _dataset(), code_revision="test-revision",
+        evaluation_start_ms=VALIDATION_START,
+        evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
+    )
+    assert result["status"] == "COMPLETED"
+    assert result["completed_trades"] == 1
+    trade = result["trades"][0]
+    assert trade["side"] == "LONG"
+    assert trade["signal_timestamp_ms"] == VALIDATION_START
+    assert trade["entry_timestamp_ms"] == VALIDATION_START
+    assert trade["entry_timestamp_ms"] >= trade["signal_timestamp_ms"]
+    assert trade["terminal_close"] is True
+    assert result["final_equity"] == result["trades"][0]["net_pnl"] and False is False
+    assert len(result["daily_trade_exit_series"]) == 1
+    assert result["daily_trade_exit_series"][0]["completed_trades"] == 1
+
+
+def test_h1_validation_runner_refuses_to_open_final_test():
+    with pytest.raises(ValueError, match="Validation"):
+        run_h1_validation_backtest(
+            _dataset(), code_revision="test-revision",
+            evaluation_start_ms=VALIDATION_START,
+            evaluation_end_ms=1_780_704_000_000 + INTERVAL_15M,
+        )
