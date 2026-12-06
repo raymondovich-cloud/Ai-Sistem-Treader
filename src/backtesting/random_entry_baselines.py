@@ -272,14 +272,13 @@ def run_random_entry_control(
         "spread_bps_per_fill": str(assumptions.spread_bps_per_fill),
         "fixed_impact_bps_per_fill": str(assumptions.fixed_impact_bps_per_fill),
         "end_of_data_policy": assumptions.end_of_data_policy,
-        "funding_policy": "explicit_frozen_events_only_exact_mark_15m_open",
+        "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
         "risk_limit_snapshot_retrieved_at": dataset.risk_limit_snapshot_retrieved_at,
         "instrument_snapshot_retrieved_at": dataset.instrument_snapshot_retrieved_at,
     }
     config_hash = hashlib.sha256(
         json.dumps(config_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-    funding_timestamps = {event.timestamp_ms for event in dataset.funding_events}
     paths: list[dict[str, Any]] = []
     completed_metrics: list[dict[str, Any]] = []
 
@@ -347,23 +346,6 @@ def run_random_entry_control(
             signal_bar = paired[signal_index].last_price
             execution_bar = paired[execution_index]
             stop = signal_bar.low if side == "LONG" else signal_bar.high
-
-            entry_attempt_opens = {
-                paired[index].last_price.timestamp_ms
-                for index in range(
-                    execution_index,
-                    min(execution_index + assumptions.max_partial_fill_candles, len(paired)),
-                )
-            }
-            if entry_attempt_opens & funding_timestamps:
-                decisions.append({
-                    "signal_timestamp_ms": signal_timestamp,
-                    "side": side,
-                    "decision": "rejected",
-                    "reason": "funding_at_possible_entry_fill_timestamp",
-                })
-                rejected_candidates += 1
-                continue
 
             quantity, estimated_entry, rejection = _candidate_quantity(
                 equity=equity,
