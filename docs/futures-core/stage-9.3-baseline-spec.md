@@ -1,6 +1,6 @@
 # Stage 9.3 — Control Baseline Specification
 
-**Status:** SPECIFICATION FROZEN; Stage 9.3 controls implemented, tested, executed and reproducibly verified; Stage 9.3 CLOSED (2026-12-06).  
+**Status:** SPECIFICATION FROZEN; Stage 9.3 controls were implemented, tested, executed and reproducibly verified on 2026-12-06. A later shared risk-sizing extraction replaced duplicated Random Entry sizing code; its full semantic regression rerun is pending before the current implementation can again be called verified.  
 **Approval:** User approved the parameter package on 2026-12-06.  
 **Reference dataset:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.  
 **Scope:** Offline control experiments only. H1 is a separate hypothesis and is not part of Stage 9.3 control calculations. No H1 parameter tuning, paper trading, testnet, private API, or live orders.
@@ -431,3 +431,10 @@ performance conclusion. H1 signal, shared Decimal risk sizing and a
 Validation-only lifecycle runner are now implemented under Stage 9.4. The
 frozen Test remains excluded; no H1 full-data performance result is included
 in this control specification.
+
+
+## 11. Shared risk-sizing extraction — semantic rerun pending (2026-12-06)
+
+The duplicated Random Entry position-sizing implementation was extracted into src/backtesting/risk_sizing.py and is now shared by Random Entry and H1. The frozen risk assumptions and intended quantity formula were not changed. Unit and integration CI pass, but the refactor must not be assumed behavior-preserving solely from unit tests.
+
+A full Stage 9.3 baseline workflow rerun is in progress/queued (workflow run #52: 47662251792; subsequent latest-source run #60: 47663708888). It must pass the frozen archive/config/semantic path checksum gate. Until the latest-source rerun passes, the historical Stage 9.3 closure evidence above remains valid for the prior implementation, but output equivalence of the current shared-sizing implementation is not yet re-established.
