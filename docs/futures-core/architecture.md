@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls previously closed, semantic rerun pending after shared sizing extraction; Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; corrected Validation v2 rejects H1; all six walk-forward folds negative; final Test unopened; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed; shared sizing extraction passed full 1,000-path semantic rerun; Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; corrected Validation v2 rejects H1; all six walk-forward folds negative; final Test unopened; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
