@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 H1 signal generation is partially implemented under frozen research protocol v0.2.0; lifecycle/backtest integration remains open (approved 2026-12-06): 365/182/183-day Train/Validation/Test, six monthly expanding-history validation folds, and seven-day Moving Block Bootstrap. Final Test remains unopened until H1 and validation decisions are frozen. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 H1 signal generation, shared Decimal risk sizing and a Validation-only lifecycle runner are implemented under frozen research protocol v0.2.0; full frozen-data Validation evaluation remains open (approved 2026-12-06): 365/182/183-day Train/Validation/Test, six monthly expanding-history validation folds, and seven-day Moving Block Bootstrap. Final Test remains unopened until H1 and validation decisions are frozen. Offline research/simulation only; no private order placement or live trading.
 
 ## Current implementation state
 
@@ -1570,7 +1570,7 @@ at candle N close and earliest execution at candle N+1 open, with no-lookahead
 regression tests. No performance conclusion is yet available.
 
 
-## Stage 9.4 — H1 signal engine implementation checkpoint (2026-12-06)
+## Stage 9.4 — H1 lifecycle integration checkpoint (2026-12-06)
 
 Implemented `src/backtesting/h1_strategy.py` with the approved H1 EMA20/EMA50 definitions:
 
@@ -1583,4 +1583,13 @@ Implemented `src/backtesting/h1_strategy.py` with the approved H1 EMA20/EMA50 de
 
 Regression coverage is in `tests/test_h1_strategy.py`: EMA seed/reference vector, LONG/SHORT signals, hourly-close boundary, open-position veto, future-candle mutation, and malformed/gapped data. GitHub Actions on commit `fff5ed804755bf3b8e3d4e730b35dd4fe0458e8e`: Python tests **640 passed**; Python unit tests **success**. The first run exposed two incorrect test expectations about the latest closed hourly candle and the no-lookahead fixture; those test defects were corrected and the final run passed.
 
-**Not implemented yet:** fixed 0.5%-equity stop-distance sizing and 2x leverage cap integration, H1 entry-intent orchestration, unified lifecycle backtest runner, fold-boundary trade attribution, daily bootstrap series, and H1 performance evaluation. No validation or final Test result exists. The final Test remains unopened. Current Risk Limit and historical funding-interval limitations remain unchanged.
+Implemented after the initial signal checkpoint:
+ 
+ - `src/backtesting/risk_sizing.py` centralizes adverse-entry tick rounding, 0.5%-equity stop-distance quantity, 2x leverage cap, quantity/notional filters, and current Risk Limit tier validation. `random_entry_baselines.py` now calls the same function, removing duplicate sizing formulas while preserving the frozen Stage 9.3 assumptions.
+ - `src/backtesting/h1_backtest.py` evaluates H1 only inside the frozen Validation interval, retains Train solely as indicator context, sizes the proposed order, and calls `run_unified_lifecycle_simulation(...)` with the frozen execution/funding assumptions. It refuses any range outside Validation, so this runner cannot open the untouched final Test.
+ - The runner records decisions/rejections, fills, fees, spread, impact, funding, ledger net PnL, drawdown, and daily trade-closure attribution. The daily closure attribution is explicitly descriptive and is **not** the approved bootstrap input.
+ - `tests/test_risk_sizing.py` covers LONG/SHORT hand-calculated vectors, adverse tick rounding, leverage cap, risk-tier leverage veto, invalid stop tick and missing tiers. `tests/test_h1_backtest.py` covers end-to-end synthetic lifecycle, close-N/open-N+1 timing, ledger equity reconciliation, and rejection of final-Test dates.
+ 
+ GitHub Actions on commit `29d841c75051de6413ab224ff124b632caf9d5f9`: Python tests **647 passed**; Python unit tests **647 passed**. A subsequent change only clarified the daily attribution field name and its non-bootstrap status; CI for the latest commit is pending.
+ 
+ **Still open:** full frozen-data Validation run, six-fold walk-forward attribution/reporting, final Test protocol execution (still closed), and statistical acceptance gates. No H1 performance conclusion is available. Current Risk Limit and historical funding-interval limitations remain unchanged.
