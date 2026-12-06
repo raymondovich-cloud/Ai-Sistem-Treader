@@ -14,7 +14,7 @@
 - A separate user-provided 90-day Mark Price-only bundle (15m and 1h) passed coverage, structure, hash and cross-timeframe aggregation checks. It is not a paired 90-day Last/Mark/Funding dataset.
 - A paired 730-day Bybit bundle was uploaded and semantically audited on 2026-12-06. Last/Mark 15m contain 70,080 candles each; Last/Mark 1h contain 17,520 candles each; Funding contains 2,190 events. All five datasets pass coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest-hash checks. The report is `research-results/reports/BTCUSDT_historical_bundle 2.report.json`.
 - GitHub-hosted Bybit access previously returned HTTP 403 in one runner environment. This is an environment-specific observation; the cause is not established and no regional restriction is to be bypassed.
-- The Stage 9 target is 12 months, extendable to 24 months only if all required series are complete and aligned. API page limits do not establish historical retention.
+- The original Stage 9 target was 12 months, with a conditional extension to 24 months. The 730-day extension is now complete and passed the semantic quality audit below. API page limits do not establish historical retention.
 
 ### Simulation and accounting baseline
 
