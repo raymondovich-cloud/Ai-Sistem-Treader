@@ -77,3 +77,23 @@ def test_bundle_cli_no_longer_exposes_fixed_eight_hour_funding():
     source = inspect.getsource(bundle_cli)
     assert "funding_rate_per_8h" not in source
     assert "--funding-8h" not in source
+
+
+
+def test_legacy_bundle_execution_is_disabled():
+    from argparse import Namespace
+
+    with pytest.raises(RuntimeError, match="Legacy six-dataset backtest is disabled"):
+        bundle_cli.run_bundle(Namespace(share_url="https://invalid.example/share/test"))
+
+
+def test_legacy_bundle_cli_entrypoint_is_disabled():
+    with pytest.raises(SystemExit, match="Legacy six-dataset workflow is disabled"):
+        bundle_cli.main()
+
+
+def test_legacy_single_dataset_cli_entrypoint_is_disabled():
+    from src.backtesting import cli
+
+    with pytest.raises(SystemExit, match="Legacy backtest CLI is disabled"):
+        cli.main()
