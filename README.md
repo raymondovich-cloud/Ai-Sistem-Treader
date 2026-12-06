@@ -4,7 +4,9 @@
 
 ## Текущий этап
 
-**Stage 8.6 закрыт и объединён в `main`** (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`). Единый runner `src/backtesting/lifecycle_simulation.py` реализует моделируемый жизненный цикл позиции с частичными входами/выходами, Mark Price risk/liquidation checks, арбитражем SL/TP, liquidation IOC / Bankruptcy Price takeover, явным funding и Decimal ledger replay.
+**Stage 9.2 — фиксация эталонного датасета (следующий незакрытый gate).** Stage 9.0 закрыт: 730-дневная база BTCUSDT прошла семантический аудит с результатом `PASS_WITH_LIMITATIONS`. Stage 9.1 также закрыт: пользователь утвердил H1, правила LONG/SHORT/NO_TRADE, стоп за экстремум сигнальной свечи, цель 2R и численные критерии приёмки. Сейчас необходимо закрепить точный ZIP, диапазон UTC, manifest и SHA-256; затем Stage 9.3 — контрольные ориентиры. Подробности — в [протоколе Stage 9](docs/futures-core/stage-9-research-protocol.md) и [спецификации H1](docs/futures-core/stage-9.1-hypothesis-spec.md).
+
+**Завершённая базовая модель Stage 8.6:** единый runner `src/backtesting/lifecycle_simulation.py` реализует моделируемый жизненный цикл позиции с частичными входами/выходами, Mark Price risk/liquidation checks, арбитражем SL/TP, liquidation IOC / Bankruptcy Price takeover, явным funding и Decimal ledger replay. Stage 8.6 закрыт и объединён в `main` (PR #3, merge commit `10ddbcff685a972d64f4e323af9b94807d37678d`).
 
 Оба Python workflow прошли на PR implementation history (548 тестов каждый); post-merge проверки `build`, `test`, `unit-tests`, GitHub Pages `deploy` и build-status report прошли на merge commit Stage 8.6. Документация Stage 8.6 обновлена PR #4 и PR #5.
 
@@ -12,7 +14,7 @@
 
 **Stage 9.0 закрыт:** 730-дневная историческая база прошла семантический аудит качества данных с документированными ограничениями. Все пять наборов полны и согласованы; 70 080 свечей Last/Mark 15m, 17 520 свечей Last/Mark 1h и 2 190 Funding-событий. Исторические изменения Funding interval и Risk Limit по текущим снимкам не доказаны. Подробный результат и SHA-256: [Stage 9.0 audit](docs/futures-core/audit-findings.md#stage-90--730-day-bundle-audit-2026-12-06). **Stage 9.1 закрыт:** пользователь утвердил H1 (трендовое продолжение после отката), правила LONG/SHORT/NO_TRADE, стоп за экстремум сигнальной свечи, цель 2R и численные критерии приёмки. Это утверждение исследовательской гипотезы, не подтверждение прибыльности.
 
-Paper trading, testnet и live execution не начинаются автоматически после Stage 8.6 или только на основании положительного backtest.
+Paper trading возможен только после закрытия Stage 9 и отдельного решения пользователя. Testnet и live execution также требуют отдельных явных решений и допусков; положительный backtest сам по себе не является разрешением на исполнение.
 
 ## Основная биржа и инструменты
 
@@ -581,16 +583,17 @@ bundle check only for that supplied seven-day sample; it does not establish a
 verified 90-day dataset or independently authenticate the archive's origin.
 
 
-## Stage 8.5 — main integration status
+## Историческая заметка — Stage 8.5 main integration (2026-12-05)
 
 Stage 8.5 was merged into `main` on 2026-12-05. Merge commit:
 `fb742a8105dc93f56b33ad02b032a48792af4313`. The PR-head Python CI workflows
 both passed with 515 tests. The tests were run in GitHub Actions; no local
-pytest run is claimed. Stage 8.6 (unified lifecycle integration) is the next
-planned engineering gate and has not yet been implemented.
+pytest run is claimed. На момент этой записи Stage 8.6 был следующим
+планируемым gate; позднее он был реализован и закрыт (см. актуальный статус
+в начале README).
 
 
-## Current engineering status — 2026-12-05
+## Исторический снимок инженерного статуса — 2026-12-05 (Stage 8.6)
 
 **Stage 8.6 — unified simulation lifecycle: CLOSED.** Integrated into
 `main` through PR #3 (merge commit
@@ -612,7 +615,6 @@ does not provide tick-level chronology, private account reconciliation, or
 real order execution. The legacy float-based `engine.py` remains unchanged.
 No profitability claim is made.
 
-**Next gate: Stage 9 — strategy research.** Follow the architecture
-specification's controls for falsifiable hypotheses, chronological
-train/validation/test splits, walk-forward analysis, and net performance
-after fees, funding and slippage, including drawdown.
+**На момент этого снимка следующим был Stage 9 — исследование стратегий.**
+Текущий статус обновлён в начале README: Stage 9.0 и 9.1 закрыты, Stage 9.2
+(фиксация эталонного датасета) — следующий gate.
