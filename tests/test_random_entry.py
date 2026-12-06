@@ -1,5 +1,7 @@
 from src.backtesting.random_entry import (
+    DEFAULT_SAMPLE_SIZE,
     RNG_ALGORITHM,
+    SAMPLING_ALGORITHM,
     SplitMix64,
     build_random_entry_path_plan,
     derive_path_seed,
@@ -19,16 +21,39 @@ def test_splitmix64_v1_matches_reference_vector():
     ]
 
 
-def test_path_plan_uses_reproducible_fisher_yates_permutation():
+def test_path_plan_samples_without_replacement_and_sorts_chronologically():
+    candidates = [1000, 2000, 3000, 4000, 5000]
     plan = build_random_entry_path_plan(
-        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
+        candidates, master_seed=20261206, path_index=0, sample_size=3
     )
     assert plan.rng_algorithm == RNG_ALGORITHM == "splitmix64-v1"
+    assert plan.sampling_algorithm == SAMPLING_ALGORITHM == "partial-fisher-yates-sorted-v1"
     assert plan.path_seed == 5363765248365439843
-    assert plan.candidate_order_ms == (1000, 3000, 5000, 2000, 4000)
+    assert plan.candidate_order_ms == (1000, 3000, 4000)
+    assert plan.sample_size == 3
+    assert len(plan.candidate_universe_sha256) == 64
+    assert len(plan.selected_timestamps_sha256) == 64
+    assert plan.rng_state_after_sampling == 2672421558915932066
     assert plan == build_random_entry_path_plan(
-        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
+        candidates, master_seed=20261206, path_index=0, sample_size=3
     )
+
+
+def test_default_path_sample_size_is_exactly_one_thousand():
+    plan = build_random_entry_path_plan(list(range(1, 2001)), master_seed=20261206, path_index=7)
+    assert plan.sample_size == DEFAULT_SAMPLE_SIZE == 1000
+    assert len(plan.candidate_order_ms) == 1000
+    assert len(set(plan.candidate_order_ms)) == 1000
+    assert tuple(sorted(plan.candidate_order_ms)) == plan.candidate_order_ms
+
+
+def test_each_path_has_a_distinct_reproducible_random_sample():
+    candidates = list(range(1, 1001))
+    first = build_random_entry_path_plan(candidates, master_seed=20261206, path_index=0, sample_size=100)
+    second = build_random_entry_path_plan(candidates, master_seed=20261206, path_index=1, sample_size=100)
+    assert first.candidate_order_ms != second.candidate_order_ms
+    assert first.selected_timestamps_sha256 != second.selected_timestamps_sha256
+    assert first.candidate_universe_sha256 == second.candidate_universe_sha256
 
 
 def test_path_seeds_are_deterministic_and_distinct():
@@ -40,7 +65,7 @@ def test_path_seeds_are_deterministic_and_distinct():
 
 def test_next_candidate_skips_timestamps_not_after_previous_exit():
     plan = build_random_entry_path_plan(
-        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
+        [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0, sample_size=5
     )
     selected = next_candidate_after(plan, cursor=0, strictly_after_ms=2500)
     assert selected == (3000, 2)
@@ -51,7 +76,7 @@ def test_next_candidate_skips_timestamps_not_after_previous_exit():
 
 def test_next_candidate_returns_none_when_no_later_timestamp_exists():
     plan = build_random_entry_path_plan(
-        [1000, 2000, 3000], master_seed=20261206, path_index=0
+        [1000, 2000, 3000], master_seed=20261206, path_index=0, sample_size=3
     )
     assert next_candidate_after(plan, cursor=0, strictly_after_ms=3000) is None
 
@@ -87,7 +112,7 @@ def test_invalid_seeds_and_cursors_fail_closed():
         derive_path_seed(-1, 0)
     with pytest.raises(ValueError):
         derive_path_seed(1, -1)
-    plan = build_random_entry_path_plan([1000], master_seed=20261206, path_index=0)
+    plan = build_random_entry_path_plan([1000], master_seed=20261206, path_index=0, sample_size=1)
     with pytest.raises(ValueError):
         next_candidate_after(plan, cursor=2, strictly_after_ms=0)
 
@@ -116,3 +141,22 @@ def test_candidate_order_never_moves_backwards_after_rejected_candidate():
         previous_candidate_ms=third[0],
     )
     assert fourth is None
+
+
+def test_sample_size_larger_than_universe_fails_closed():
+    import pytest
+    with pytest.raises(ValueError, match="cannot exceed"):
+        build_random_entry_path_plan([1000, 2000], master_seed=20261206, path_index=0, sample_size=3)
+
+
+def test_default_sample_size_requires_at_least_one_thousand_candidates():
+    import pytest
+    with pytest.raises(ValueError, match="cannot exceed"):
+        build_random_entry_path_plan(list(range(999)), master_seed=20261206, path_index=0)
+
+
+def test_selected_timestamp_hash_matches_exact_sorted_selection():
+    from hashlib import sha256
+    plan = build_random_entry_path_plan(list(range(1000, 11000, 1000)), master_seed=20261206, path_index=0, sample_size=5)
+    expected = sha256(b"".join(x.to_bytes(8, "big") for x in plan.candidate_order_ms)).hexdigest()
+    assert plan.selected_timestamps_sha256 == expected
