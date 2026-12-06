@@ -511,6 +511,23 @@ def run_unified_lifecycle_simulation(
             processed_funding.append(funding_event.event_id)
             processed_funding_ids.add(funding_event.event_id)
 
+    def append_candle_close_and_funding(
+        candle_open_ms: int,
+        candle_close_ms: int,
+        mark_close: Decimal,
+    ) -> None:
+        # The previous candle's close observation precedes its boundary
+        # settlement. Funding then sets Mark Price to the exact settlement
+        # Mark Price, before the next candle's open/fills at this timestamp.
+        events.append(MarkPriceEvent(
+            event_id=f"lifecycle-mark-close-{candle_close_ms}",
+            timestamp_ms=candle_close_ms,
+            mark_price=mark_close,
+        ))
+        append_funding_events(
+            _funding_in_bucket(funding, candle_open_ms, candle_close_ms)
+        )
+
     for row in rows:
         timestamp = row.last_price.timestamp_ms
         candle_end = timestamp + candle_interval_ms
@@ -579,12 +596,7 @@ def run_unified_lifecycle_simulation(
             # A flat, cancelled/expired entry has no remaining lifecycle.
             # Stop at the order's expiry boundary so a later sampled candidate
             # never follows market events that were consumed only by this idle order.
-            append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
-            events.append(MarkPriceEvent(
-                event_id=f"lifecycle-mark-close-{candle_end}",
-                timestamp_ms=candle_end,
-                mark_price=row.mark_price.close,
-            ))
+            append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
             ledger = refresh_ledger()
             if entry_cancelled:
                 terminal_status = "unfilled"
@@ -678,12 +690,7 @@ def run_unified_lifecycle_simulation(
                         else "POSITION_OPEN"
                     )
                     transition(timestamp, resumed_state, "liquidation_ioc_restored_threshold")
-                append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
-                events.append(MarkPriceEvent(
-                    event_id=f"lifecycle-mark-close-{candle_end}",
-                    timestamp_ms=candle_end,
-                    mark_price=row.mark_price.close,
-                ))
+                append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
                 ledger = refresh_ledger()
                 if terminal_status is not None:
                     break
@@ -722,12 +729,7 @@ def run_unified_lifecycle_simulation(
                 protective_state = exit_result.state
                 if exit_result.status in ("cancelled", "expired"):
                     protective_disabled = True
-                append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
-                events.append(MarkPriceEvent(
-                    event_id=f"lifecycle-mark-close-{candle_end}",
-                    timestamp_ms=candle_end,
-                    mark_price=row.mark_price.close,
-                ))
+                append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
                 ledger = refresh_ledger()
                 if ledger.final.signed_position_quantity == _ZERO:
                     terminal_status = "closed"
@@ -741,13 +743,7 @@ def run_unified_lifecycle_simulation(
         # Boundary funding is posted after this candle's intrabar events. A flat
         # account posts zero cashflow; the next candle's fills at this same
         # timestamp are replayed after the settlement.
-        append_funding_events(_funding_in_bucket(funding, timestamp, candle_end))
-
-        events.append(MarkPriceEvent(
-            event_id=f"lifecycle-mark-close-{candle_end}",
-            timestamp_ms=candle_end,
-            mark_price=row.mark_price.close,
-        ))
+        append_candle_close_and_funding(timestamp, candle_end, row.mark_price.close)
         ledger = refresh_ledger()
 
     if close_at_end and terminal_status is None and ledger.final.signed_position_quantity != _ZERO:
