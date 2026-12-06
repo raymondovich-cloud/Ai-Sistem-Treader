@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 implementation gate open under frozen Protocol 0.2.0  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 H1 signal engine implemented; lifecycle/backtest integration in progress under frozen Protocol 0.2.0  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.2.0
 **Experiment-plan freeze:** approved by user on 2026-12-06  
@@ -203,7 +203,7 @@ final-test bootstrap.
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
 4. **9.3 Baselines — COMPLETE:** NO_TRADE, descriptive Buy & Hold and 1,000 Random Entry paths completed on the frozen reference. Run #42 passed with 1,000/1,000 paths and zero failures. Original and repeat path artifacts match under a versioned semantic SHA-256 that excludes only the per-path code-revision provenance field; all trading, event and financial fields remain covered. Details and artifact hashes are in [the Stage 9.3 specification](stage-9.3-baseline-spec.md) and [audit findings](audit-findings.md).
-5. **9.4 Backtest — NEXT:** implement H1 exactly as approved; signal at close N, earliest execution at open N+1, with no lookahead. The experiment plan is frozen in Protocol 0.2.0.
+5. **9.4 Backtest — IN PROGRESS:** `src/backtesting/h1_strategy.py` implements the fixed Decimal EMA20/EMA50 signal rules and closed-1h context selection. Tests prove that future 15m and not-yet-closed 1h candles do not affect a past decision. Position sizing and integration with `run_unified_lifecycle_simulation(...)` are not yet implemented; no H1 performance run has occurred. The experiment plan remains frozen in Protocol 0.2.0.
 6. **9.5–9.6 Chronological validation:** apply the frozen 365/182/183-day partitions and six expanding-history monthly validation folds; open the final 183-day Test exactly once after implementation and validation decisions are frozen.
 7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
 8. **9.8–9.9 Statistical evaluation:** net expectancy, drawdown, trade count, uncertainty, and multiple-testing adjustment.
