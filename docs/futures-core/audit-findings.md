@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, SHA-verified frozen-data loader, and integrated Random Entry lifecycle runner are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner is implemented and synthetic-dataset tested. The first 1,000 × 1,000 frozen-dataset run is INCOMPLETE: 0/1,000 paths completed; 553 paths stopped on funding/protective-exit ambiguity and 447 on fill/funding same-timestamp ambiguity. Aggregate metrics are null. A rerun after lifecycle fixes is in progress; the funding-collision policy remains unresolved. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, SHA-verified frozen-data loader, and integrated Random Entry lifecycle runner are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner is implemented and synthetic-dataset tested. The first 1,000 × 1,000 frozen-dataset run was INCOMPLETE under the earlier timestamp policy: 0/1,000 paths completed; 553 paths stopped on funding/protective-exit ambiguity and 447 on fill/funding same-timestamp ambiguity. On 2026-12-06 the user approved and the repository implemented an explicit funding-first ordering rule at exact 15m boundaries; events strictly inside a candle still fail closed. Both Python test workflows passed with 622 tests each on test commit c15bf544719d09d4312698cfaa189145fad32a73. The full frozen-dataset rerun is in progress; no Random Entry performance result is accepted yet. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -36,8 +36,9 @@
 
 ### Stage 9.3 — first full Random Entry run: INCOMPLETE
 
-The full 1,000-path × 1,000-candidate evaluation ran against the frozen
-730-day reference dataset. Report:
+The first full 1,000-path × 1,000-candidate evaluation ran against the frozen
+730-day reference dataset under the previous policy that rejected any
+funding/fill/exit timestamp collision. Report:
 `research-results/baselines/stage-9.3-control-baselines.v2.json`.
 
 - Dataset archive SHA-256:
@@ -52,11 +53,60 @@ The full 1,000-path × 1,000-candidate evaluation ran against the frozen
   failure are diagnostics only and must not be interpreted as control
   performance.
 
-The run correctly failed closed under the currently frozen rule that refuses
-to guess funding/fill/exit chronology from 15m OHLC. A rerun on the later
-lifecycle corrections is in progress, but those corrections do not resolve
-this model ambiguity. Stage 9.3 remains open and H1 remains blocked pending
-an explicit funding-collision policy decision.
+The run correctly failed closed under the policy active at that time. The
+user subsequently approved a deterministic boundary convention, implemented
+in lifecycle_simulation.py and ledger.py: funding on an exact 15m boundary
+is posted after the preceding candle's modeled intrabar events and before
+fills or liquidation settlement at that timestamp; funding strictly inside a
+candle remains invalid. A full rerun using the new convention is in progress.
+Stage 9.3 remains open and H1 remains blocked until that rerun completes.
+
+
+### Stage 9.3 — approved funding-boundary policy and rerun
+
+The user approved this event-ordering convention on 2026-12-06. It is an
+explicit research assumption, not a claim that Bybit's internal historical
+matching/ledger sequence has been independently observed:
+
+- Funding timestamps must align exactly to the 15m candle grid. An event
+  strictly inside a candle is rejected.
+- At boundary T, modeled events in the preceding candle (including protective
+  exits and liquidation handling) are processed first. Funding then applies to
+  the remaining position at T.
+- Funding is replayed before any fill or liquidation settlement carrying
+  the same timestamp. A same-timestamp entry opened after funding is not included
+  in that settlement. A flat account records zero funding cashflow.
+- Funding at the first supplied candle open is included and posted before the
+  first entry fill. Later boundaries are posted at the end of the preceding
+  candle. The synthetic end-of-data close remains after any funding at the
+  exclusive data boundary.
+- The settlement price remains the exact Mark Price 15m Open at the funding
+  event timestamp from the frozen dataset.
+
+Implementation:
+- ValidatedFundingSeries.window() now includes the first-open boundary.
+- run_unified_lifecycle_simulation() validates 15m boundary alignment,
+  posts first-open funding before fills, and posts later funding after
+  preceding-candle protective/liquidation events.
+- replay_ledger() permits same-timestamp funding only when funding precedes
+  all fills and liquidation settlement; reversed order fails closed.
+- Random Entry no longer rejects candidates merely because the next candle
+  opens at a funding boundary; the lifecycle/ledger applies the approved
+  funding-first rule.
+- Added regression coverage for funding at first open, after TP, after
+  liquidation, while a carried protective exit remains open, at flat entry
+  expiry, funding-first fill ordering, reversed ordering, and inside-candle
+  rejection.
+
+GitHub Actions on commit
+c15bf544719d09d4312698cfaa189145fad32a73:
+- Python tests: 622 passed.
+- Python unit tests: 622 passed.
+
+The full 1,000 × 1,000 rerun was triggered on code revision
+684c6564b99ff67af34539ce63b07088353cbb05. It must complete all paths
+before Random Entry aggregate metrics can be accepted. Stage 9.3 remains open;
+H1 implementation and performance backtesting remain blocked.
 
 
 ### Stage 9.3 checkpoint — frozen NO_TRADE and Buy & Hold results
