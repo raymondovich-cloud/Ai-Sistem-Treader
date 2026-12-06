@@ -47,7 +47,8 @@ targets use that rounded stop distance. H1/H2 do not supply this field and
 retain their existing signal-candle-extreme stops. The risk-sizing module also
 has an ATR-distance sizing helper anchored to an adverse estimated entry; it
 is a pre-trade estimate, while the lifecycle recalculates the protective stop
-from actual fills.
+from actual fills. Regression coverage includes a partial-entry VWAP change
+and outward tick rounding.
 
 An empty `ProtectiveExitConfig` is allowed only with explicit
 `allow_empty=True` for lifecycle-generated levels. Standalone protective
@@ -73,7 +74,7 @@ tests in both Python workflows (runs `47672821315` and `47672821368`).
 The first H1 Validation regression run after the signal-extraction/sizing
 changes passed (run `47672725501`) and changed only the report's
 `code_revision`; it ran before the final dynamic-stop lifecycle change and
-was repeated after that change was frozen (run `47673109858`); it passed and the report changed only its `code_revision` provenance field. H1 metrics and disposition remained identical. No H2 historical evaluation has run.
+was repeated after that change was frozen (run `47673109858`); it passed and the report changed only its `code_revision` provenance field. H1 metrics and disposition remained identical. A synthetic same-input parity test now also compares extracted Decimal signal timestamps/directions against actual legacy engine trade entries; this is not a historical performance comparison. No H2 historical evaluation has run.
 
 These CLI/workflow paths must be disabled or migrated only after their input
 contracts are corrected. Do not feed Last-only data into the lifecycle or
