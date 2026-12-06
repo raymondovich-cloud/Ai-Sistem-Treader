@@ -1,64 +1,16 @@
-name: Six-dataset backtest
+name: DISABLED — Legacy six-dataset backtest
 
 on:
   workflow_dispatch:
-    inputs:
-      share_url:
-        description: "Cloudflare shared market-data URL (/share/<uuid>)"
-        required: true
-        default: "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev/share/b653e0bb-681d-4274-99cf-c5a6fe0d06d1"
-        type: string
-      initial_equity:
-        description: "Starting equity in USDT (applied independently to each dataset)"
-        required: true
-        default: "10000"
-        type: string
-      risk_per_trade:
-        description: "Risk fraction per trade (0.005 = 0.5%)"
-        required: true
-        default: "0.005"
-        type: string
-      fee_per_side:
-        description: "Fee fraction per side (0.00055 = 0.055%)"
-        required: true
-        default: "0.00055"
-        type: string
-      slippage_per_side:
-        description: "Slippage fraction per side (0.0002 = 0.02%)"
-        required: true
-        default: "0.0002"
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  backtest:
+  disabled:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-      - name: Run six-dataset backtest
+      - name: Explain why the legacy workflow is disabled
         run: |
-          python -m src.backtesting.bundle_cli \
-            --share-url "${{ inputs.share_url }}" \
-            --equity "${{ inputs.initial_equity }}" \
-            --risk "${{ inputs.risk_per_trade }}" \
-            --fee "${{ inputs.fee_per_side }}" \
-            --slippage "${{ inputs.slippage_per_side }}" \
-            --output backtest-six-datasets.json
-      - name: Upload full report
-        uses: actions/upload-artifact@v4
-        with:
-          name: backtest-six-datasets
-          path: backtest-six-datasets.json
-          if-no-files-found: error
-          retention-days: 30
+          echo "::error::This legacy workflow is disabled. Its bundle lacks paired Last/Mark OHLC, explicit Funding events, and complete instrument/risk metadata. Do not substitute Last Price for Mark Price."
+          exit 1
