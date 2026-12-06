@@ -89,16 +89,44 @@ class UnifiedLifecycleResult:
     transitions: tuple[LifecycleTransition, ...]
 
 
+
+class _MarketBarWindow(Sequence[ExecutionMarketBar]):
+    """Zero-copy sequence view beginning at a selected execution candle."""
+
+    def __init__(self, source: Sequence[ExecutionMarketBar], start_index: int) -> None:
+        self._source = source
+        self._start_index = start_index
+
+    def __len__(self) -> int:
+        return len(self._source) - self._start_index
+
+    def __getitem__(self, index: int | slice):
+        if isinstance(index, slice):
+            start, stop, step = index.indices(len(self))
+            return tuple(self._source[self._start_index + item] for item in range(start, stop, step))
+        if isinstance(index, bool) or not isinstance(index, int):
+            raise TypeError("market bar index must be an integer or slice")
+        normalized = index + len(self) if index < 0 else index
+        if not 0 <= normalized < len(self):
+            raise IndexError("market bar index out of range")
+        return self._source[self._start_index + normalized]
+
+
 def _validate_market_series(
     intent: EntryIntent,
     market_bars: Sequence[ExecutionMarketBar],
     interval_ms: int,
-) -> tuple[ExecutionMarketBar, ...]:
+    start_index: int = 0,
+) -> Sequence[ExecutionMarketBar]:
     if not isinstance(interval_ms, int) or interval_ms <= 0:
         raise ValueError("interval_ms must be a positive integer")
-    rows = tuple(market_bars)
-    if not rows:
+    if not market_bars:
         raise ValueError("at least one paired execution/Mark Price candle is required")
+    if isinstance(start_index, bool) or not isinstance(start_index, int) or not 0 <= start_index < len(market_bars):
+        raise ValueError("market_bars_start_index is outside the supplied market series")
+    rows: Sequence[ExecutionMarketBar] = (
+        market_bars if start_index == 0 else _MarketBarWindow(market_bars, start_index)
+    )
     if intent.signal_candle_open_ms % interval_ms:
         raise ValueError("signal candle timestamp is not interval-aligned")
     expected = intent.signal_candle_open_ms + interval_ms
@@ -238,6 +266,7 @@ def run_unified_lifecycle_simulation(
     liquidation: LiquidationExecutionConfig,
     take_profit_r_multiple: Decimal | None = None,
     close_at_end: bool = False,
+    market_bars_start_index: int = 0,
     arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
     funding_events: Sequence[FundingSettlementEvent] = (),
     one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
@@ -248,7 +277,9 @@ def run_unified_lifecycle_simulation(
     Last Price drives simulated fills and volume. If supplied, complete 1m
     refinements are validated against every parent candle before being used.
     """
-    parents = _validate_market_series(intent, market_bars, interval_ms)
+    parents = _validate_market_series(
+        intent, market_bars, interval_ms, market_bars_start_index
+    )
     if take_profit_r_multiple is not None:
         if not isinstance(take_profit_r_multiple, Decimal) or not take_profit_r_multiple.is_finite() or take_profit_r_multiple <= _ZERO:
             raise ValueError("take_profit_r_multiple must be a finite positive Decimal")
