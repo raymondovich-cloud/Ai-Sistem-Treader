@@ -601,6 +601,13 @@ def run_unified_lifecycle_simulation(
             spread_bps=partial_fill.fixed_spread_bps,
             impact_bps=impact_bps,
         )
+        # Carry the final observed Mark Price close to the synthetic terminal
+        # timestamp; the ledger requires a Mark Price observation for every fill.
+        events.append(MarkPriceEvent(
+            event_id=f"lifecycle-end-of-data-mark-{final_close + 1}",
+            timestamp_ms=final_close + 1,
+            mark_price=parents[-1].mark_price.close,
+        ))
         events.append(fill_event_from_partial_fill(
             terminal_close_fill,
             event_id=f"lifecycle-end-of-data-close-{final_close + 1}",

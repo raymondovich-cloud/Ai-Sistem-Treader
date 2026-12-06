@@ -235,7 +235,9 @@ The Stage 9.3 harness must enable it: full residual quantity at the last
 closed Last Price close, adverse spread and fixed impact, taker fee, and
 adverse tick rounding. The synthetic Fill timestamp is one millisecond after
 the exclusive dataset end so a funding event exactly at the boundary is
-posted first. Legacy lifecycle callers retain the previous `open_at_end`
+posted first. The last observed Mark Price close is carried forward by one
+millisecond solely to satisfy the ledger's same-timestamp Mark Price/fill
+contract; it is not a new market observation. Legacy lifecycle callers retain the previous `open_at_end`
 behavior unless they explicitly opt in. This is terminal accounting, not an
 executable-liquidity claim; reports must expose the terminal fill and its
 quantity/costs.
