@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved and complete; Stage 9.2 dataset freeze next; no live execution  
+**Status:** Design baseline; Stage 9.1 approved and Stage 9.2 dataset freeze complete; Stage 9.3 baselines next; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -156,12 +156,20 @@ rejection thresholds. The binding rules are recorded in
 [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Approval does not
 establish profitability.
 
-**Next engineering gate: Stage 9.2 — freeze the reference dataset.** Pin the
-exact 730-day ZIP, half-open UTC range, top-level manifest, and SHA-256 as the
-immutable experiment input. Stage 9.3 then establishes NO_TRADE,
-buy-and-hold, and random-entry controls. Do not implement H1 or run strategy
-performance tests before both gates are complete. No paper trading, testnet,
-or live execution follows from data-quality or hypothesis approval alone.
+**Stage 9.2 — reference dataset freeze COMPLETE (2026-12-06).** The immutable
+reference is `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`, recorded in
+[the reference dataset manifest](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json).
+It pins the exact ZIP SHA-256, Git blob identity, UTC `[start,end)` range,
+bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
+both current metadata snapshot hashes. Audit status remains
+`PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
+
+**Next engineering gate: Stage 9.3 — control baselines.** Freeze experiment
+assumptions before evaluating NO_TRADE, buy-and-hold, and random-entry controls
+on comparable eligible timestamps and cost/risk assumptions. H1 strategy
+implementation and performance testing remain blocked until Stage 9.3 is
+complete. No paper trading, testnet, or live execution follows from dataset
+freeze alone.
 
 ## 11. Non-negotiable safety rule
 
