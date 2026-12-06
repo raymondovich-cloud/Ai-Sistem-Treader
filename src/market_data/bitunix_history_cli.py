@@ -42,11 +42,19 @@ async def run(args):
             clean, quarantine, unverified = write_quality_split(
                 candles, output, verified_timestamps=verified
             )
-            print(f"{symbol.upper()} {interval}: {len(candles)} candles; "
-                  f"{len(missing)} missing; backtest-eligible CSV: {clean}")
-            if quarantine:\n                print(f"  Structurally invalid rows quarantined: {quarantine}")\n            if unverified:\n                print(f"  Unverified rows preserved separately: {unverified}")
+            print(
+                f"{symbol.upper()} {interval}: {len(candles)} candles; "
+                f"{len(missing)} missing; backtest-eligible CSV: {clean}"
+            )
+            if quarantine:
+                print(f"  Structurally invalid rows quarantined: {quarantine}")
+            if unverified:
+                print(f"  Unverified rows preserved separately: {unverified}")
             if missing:
-                print("  Missing UTC open times (first 20): " + ", ".join(map(str, missing[:20])))
+                print(
+                    "  Missing UTC open times (first 20): "
+                    + ", ".join(map(str, missing[:20]))
+                )
 
 
 def main():
