@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 
 from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
+from src.backtesting.engine import BacktestConfig, Bar, run_backtest
 from src.market_data.models import Candle
 
 
@@ -183,3 +184,33 @@ def test_ema_atr_strategy_rejects_interval_label_mismatch():
         generate_ema_atr_decisions(
             candles, interval_ms=300_000, fast_ema=2, slow_ema=3, atr_period=2,
         )
+
+
+def test_extracted_signals_match_actual_legacy_engine_trade_entries():
+    closes = (
+        [str(Decimal("100") + Decimal(index) * Decimal("0.2")) for index in range(60)]
+        + [str(Decimal("112") - Decimal(index) * Decimal("0.25")) for index in range(30)]
+        + [str(Decimal("104") + Decimal(index) * Decimal("0.3")) for index in range(40)]
+    )
+    candles = make_candles(closes)
+    decisions = generate_ema_atr_decisions(
+        candles, interval_ms=900_000, fast_ema=5, slow_ema=12,
+        atr_period=5, stop_atr_multiple=Decimal("2"),
+    )
+    legacy_bars = [Bar(
+        timestamp_ms=item.open_time_ms, symbol=item.symbol,
+        open=float(item.open), high=float(item.high), low=float(item.low),
+        close=float(item.close),
+    ) for item in candles]
+    legacy = run_backtest(legacy_bars, BacktestConfig(
+        fast_ema=5, slow_ema=12, atr_period=5,
+        stop_atr_multiple=2.0, reward_risk=2.0,
+        fee_rate=0.0, slippage_rate=0.0,
+    ))
+    expected_entries = [
+        (item.decision_timestamp_ms, item.decision) for item in decisions
+    ]
+    actual_entries = [
+        (trade.entry_time_ms, trade.side) for trade in legacy.trades
+    ]
+    assert actual_entries == expected_entries
