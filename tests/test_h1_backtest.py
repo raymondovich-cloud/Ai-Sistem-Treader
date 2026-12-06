@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -8,6 +9,7 @@ from src.backtesting.bybit_market_data import (
     MarkPriceBar,
     RiskLimitTier,
 )
+from src.backtesting import h1_backtest
 from src.backtesting.h1_backtest import run_h1_validation_backtest
 from src.backtesting.partial_fills import ExecutionMarketBar, LastPriceExecutionBar
 from src.backtesting.research_dataset import FrozenResearchDataset
@@ -143,3 +145,58 @@ def test_h1_validation_runner_refuses_to_open_final_test():
             evaluation_start_ms=VALIDATION_START,
             evaluation_end_ms=1_780_704_000_000 + INTERVAL_15M,
         )
+
+
+def test_validation_runner_does_not_pass_post_boundary_candles_to_feature_builder(monkeypatch):
+    dataset = _dataset()
+    future_open = dataset.end_time_ms_exclusive
+    future_last = Candle(
+        symbol="BTCUSDT", interval="15m", open_time_ms=future_open,
+        open=D("999999"), high=D("999999"), low=D("999999"),
+        close=D("999999"), base_volume=D("100"), quote_volume=D("99999900"),
+    )
+    future_mark = MarkPriceBar(
+        timestamp_ms=future_open, open=D("999999"), high=D("999999"),
+        low=D("999999"), close=D("999999"),
+    )
+    future_pair = ExecutionMarketBar(
+        LastPriceExecutionBar(
+            timestamp_ms=future_open, symbol="BTCUSDT",
+            open=D("999999"), high=D("999999"), low=D("999999"),
+            close=D("999999"), volume_base=D("100"),
+            turnover_quote=D("99999900"),
+        ),
+        future_mark,
+    )
+    future_hour_open = VALIDATION_START
+    future_hour = _candle(future_hour_open, "1h", D("999999"))
+    future_hour_mark = MarkPriceBar(
+        timestamp_ms=future_hour_open, open=D("999999"), high=D("999999"),
+        low=D("999999"), close=D("999999"),
+    )
+    extended = replace(
+        dataset,
+        end_time_ms_exclusive=future_open + INTERVAL_15M,
+        last_price_15m=dataset.last_price_15m + (future_last,),
+        last_price_1h=dataset.last_price_1h + (future_hour,),
+        mark_price_15m=dataset.mark_price_15m + (future_mark,),
+        mark_price_1h=dataset.mark_price_1h + (future_hour_mark,),
+        paired_15m=dataset.paired_15m + (future_pair,),
+    )
+
+    observed = {}
+    original = h1_backtest.build_h1_features
+
+    def inspect_inputs(candles_15m, candles_1h):
+        observed["last_15m_open"] = candles_15m[-1].open_time_ms
+        observed["last_1h_open"] = candles_1h[-1].open_time_ms
+        return original(candles_15m, candles_1h)
+
+    monkeypatch.setattr(h1_backtest, "build_h1_features", inspect_inputs)
+    run_h1_validation_backtest(
+        extended, code_revision="test-revision",
+        evaluation_start_ms=VALIDATION_START,
+        evaluation_end_ms=VALIDATION_START + INTERVAL_15M,
+    )
+    assert observed["last_15m_open"] < VALIDATION_START + INTERVAL_15M
+    assert observed["last_1h_open"] < VALIDATION_START + INTERVAL_15M
