@@ -60,21 +60,23 @@ canonical lifecycle:
 - `src/backtesting/engine.py` still performs strategy, sizing, execution and
   accounting in binary floating point. It has no paired Mark Price risk input
   and is not suitable as a second Stage 9 execution model.
-- `src/backtesting/cli.py` still imports that engine and currently passes
-  `funding_rate_per_8h` to `BacktestConfig`, although that field does not exist;
-  the CLI fails at configuration construction.
-- `src/backtesting/bundle_cli.py` and
-  `.github/workflows/backtest-six-datasets.yml` also call the legacy engine.
-  The six-dataset bundle is BTC/ETH/SOL Last Price OHLCV, not the paired
-  Last/Mark + explicit Funding + metadata contract required by the lifecycle.
-  Its one-minute Mark Price proxy used for Funding is not full Mark OHLC.
+- `src/backtesting/cli.py` is now an explicit fail-closed stub; it no
+  longer imports or invokes the legacy engine.
+- `src/backtesting/bundle_cli.py` fails closed from both `run_bundle` and
+  `main`; it no longer imports `BacktestConfig` or `run_backtest`. The
+  six-dataset Actions workflow is disabled with an explicit error. The old
+  bundle itself remains Last-only BTC/ETH/SOL OHLCV with a minute Mark proxy
+  for Funding, not paired Last/Mark OHLC + explicit Funding + metadata.
+- `src/backtesting/engine.py` remains float-based and is retained as a
+  compatibility reference for tests only. It is not a supported Stage 9
+  execution/accounting path.
 
 GitHub Actions on `f0241de77d670d5ed2ad35eaf5377e499cf57d41` passed 690
 tests in both Python workflows (runs `47672821315` and `47672821368`).
 The first H1 Validation regression run after the signal-extraction/sizing
 changes passed (run `47672725501`) and changed only the report's
 `code_revision`; it ran before the final dynamic-stop lifecycle change and
-was repeated after that change was frozen (run `47673109858`); it passed and the report changed only its `code_revision` provenance field. H1 metrics and disposition remained identical. A synthetic same-input parity test now also compares extracted Decimal signal timestamps/directions against actual legacy engine trade entries; this is not a historical performance comparison. No H2 historical evaluation has run.
+was repeated after that change was frozen (run `47673109858`); it passed and the report changed only its `code_revision` provenance field. H1 metrics and disposition remained identical. Synthetic parity coverage now includes (1) extracted Decimal EMA/ATR signal timestamps/directions versus actual legacy trade entries with the legacy flat-only gate, and (2) a controlled one-trade comparison of legacy versus Decimal lifecycle entry/exit events and ledger accounting with identical quantity and zero costs. These are deterministic synthetic compatibility checks, not a historical same-data event/ledger comparison or a profitability evaluation. Python tests and unit tests passed 695 each on commit `c5c39723de0bb59ad1bc1aa3a748de05a2956440` (runs `47674664970`, `47674664997`). No H2 historical evaluation has run.
 
 These CLI/workflow paths must be disabled or migrated only after their input
 contracts are corrected. Do not feed Last-only data into the lifecycle or
@@ -1669,9 +1671,29 @@ The initial H1 v1 run evaluated Validation [2025-12-06T00:00:00Z, 2026-06-06T00:
 
 **Superseded disposition: do not classify H1 v1 from these metrics.** Corrected half-open Validation v2 is decision-grade and H1 v1 is rejected on its negative expectancy and 0/6 positive folds. The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed.
 
-### Stage 9.3 shared risk-sizing refactor verification — completed
+### Stage 9.3 shared risk-sizing refactor verification — historical result
 
-The shared risk_sizing.py module replaced duplicated sizing logic in Random Entry and H1. Full Stage 9.3 workflow run #52 (47662251792) completed all controls and passed the deterministic semantic checksum gate: archive SHA, config SHA and semantic path SHA all match the frozen reference; 1,000/1,000 paths completed, zero failures. The Random Entry sizing/lifecycle/ledger/fill/data/assumption files are byte-identical between run revision 1b08cc9 and current main. A redundant latest-source run #60 is queued, but current Stage 9.3 calculation dependencies are already verified.
+The shared `risk_sizing.py` module replaced duplicated sizing logic in Random
+Entry and H1. Full Stage 9.3 workflow run #52 (`47662251792`) completed all
+controls and passed the deterministic semantic checksum gate: archive SHA,
+config SHA and semantic path SHA matched the frozen reference; 1,000/1,000
+paths completed, zero failures. This verifies the shared risk-sizing refactor
+at that run's code revision.
+
+It does **not** verify the later dynamic-stop lifecycle changes. The currently
+committed baseline report records calculation `code_revision`
+`be4ec11fb1770a6cd2fc2d30d5ac573635faaafb`, created at 16:10 UTC. The dynamic
+protective-stop and stop-distance sizing changes were committed later
+(`8ec1bf53956e21c23a58045520815d99a5f2b6b1` at 16:22 UTC and
+`aa8bae7b415c6f35a7eb46b222a46998ab6ba501` at 16:23 UTC). The existing
+1,000/1,000 result and semantic hash therefore cannot be cited as a
+post-dynamic-stop regression.
+
+Post-change Stage 9.3 reruns are still pending: run `47673337441` is in
+progress and latest run `47674664972` is queued. The post-change gate passes
+only after a report generated from a code revision after those changes
+completes with the approved semantic path SHA
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
 
 
 
