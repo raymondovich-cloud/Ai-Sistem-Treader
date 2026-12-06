@@ -1,0 +1,88 @@
+{
+  "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+  "assumptions": {
+    "buy_and_hold_exposure": "unleveraged_spot_like_price_exposure",
+    "buy_and_hold_fee_rate": "0.00055",
+    "buy_and_hold_fixed_impact_bps_per_execution": "1",
+    "buy_and_hold_note": "descriptive only; not directly comparable with leveraged perpetual controls",
+    "buy_and_hold_spread_bps_per_execution": "1",
+    "initial_capital_usdt": "10000",
+    "no_trade_exposure": "cash_only"
+  },
+  "baselines": {
+    "BUY_AND_HOLD": {
+      "completed_trades": 1,
+      "exposure": "unleveraged_spot_like_price_exposure",
+      "exposure_time_ms": 63072000000,
+      "fees_paid": "7.941921303719713460489451717",
+      "final_equity": "4429.027023167133955261972060",
+      "funding_cashflow": "0",
+      "gross_pnl": "-5560.143084145975526382815051",
+      "gross_return": "-0.5560143084145975526382815051",
+      "impact_cost": "1.443985691585402447361718494",
+      "initial_equity": "10000",
+      "liquidation_count": 0,
+      "long_trades": 1,
+      "max_drawdown": "0.6725626564063677173985014051",
+      "max_drawdown_duration_ms": 36738000000,
+      "name": "BUY_AND_HOLD",
+      "net_pnl": "-5570.972976832866044738027940",
+      "net_return": "-0.557097297683286604473802794",
+      "open_at_end": 0,
+      "rejected_trades": 0,
+      "short_trades": 0,
+      "spread_cost": "1.443985691585402447361718494",
+      "turnover_usdt": "14439.85691585402447361718494"
+    },
+    "NO_TRADE": {
+      "completed_trades": 0,
+      "exposure": "cash_only",
+      "exposure_time_ms": 0,
+      "fees_paid": "0",
+      "final_equity": "10000",
+      "funding_cashflow": "0",
+      "gross_pnl": "0",
+      "gross_return": "0",
+      "impact_cost": "0",
+      "initial_equity": "10000",
+      "liquidation_count": 0,
+      "long_trades": 0,
+      "max_drawdown": "0",
+      "max_drawdown_duration_ms": 0,
+      "name": "NO_TRADE",
+      "net_pnl": "0",
+      "net_return": "0",
+      "open_at_end": 0,
+      "rejected_trades": 0,
+      "short_trades": 0,
+      "spread_cost": "0",
+      "turnover_usdt": "0"
+    }
+  },
+  "code_revision": "1123714c0f0f92140832e15c6f3b7843c151f7a7",
+  "config_sha256": "6cebc02ce3cfb5de407a87c9e40b3edfbf829dd04d4fc29f60e95eec4e2d63b9",
+  "data_quality": {
+    "audit_status": "PASS_WITH_LIMITATIONS",
+    "data_quality_status": "PASS",
+    "intake_status": "INTAKE_OK",
+    "limitations": [
+      "Instrument Metadata and Risk Limit are current retrieval-time snapshots, not historical values.",
+      "Observed funding timestamps do not prove the historical funding interval configured by the exchange.",
+      "SHA-256 agreement proves internal byte consistency, not authenticity of the original Bybit responses."
+    ]
+  },
+  "experiment_id": "STAGE_9_3_CONTROL_BASELINES_V1",
+  "first_candle_open_ms": 1733443200000,
+  "last_candle_open_ms": 1796514300000,
+  "last_price_15m_rows": 70080,
+  "last_price_15m_sha256": "906b318a2eb2bcb14cff0d42f86f651329bfa3e9a29d0f41936ba88ac68ae7e5",
+  "reference_dataset_id": "BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1",
+  "reference_range_utc": {
+    "end": "2026-12-06T00:00:00Z",
+    "semantics": "[start,end)",
+    "start": "2024-12-06T00:00:00Z"
+  },
+  "schema_version": 1,
+  "scope_note": "Only NO_TRADE and descriptive Buy & Hold are included. No Random Entry paths, perpetual execution results, or H1 strategy results are included.",
+  "status": "COMPLETED"
+}
