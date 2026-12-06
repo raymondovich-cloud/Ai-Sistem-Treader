@@ -1393,22 +1393,27 @@ Mark Price 15m Open at the exact event timestamp; no nearest-candle
 substitution is permitted.
 
 Implementation: `src/backtesting/lifecycle_simulation.py` and the ledger's
-same-timestamp funding-before-fill/ liquidation-settlement invariant.
+same-timestamp funding-before-fill/liquidation-settlement invariant.
+For a lifecycle slice that starts at a funding boundary, the caller must
+provide the actual preceding signal candle Mark Price close; otherwise the
+simulation fails closed. Random Entry passes
+`paired[signal_index].mark_price.close` from the frozen paired dataset.
 Regression coverage includes prior-close < funding < next-open < entry fill,
-funding at the first supplied execution open with an explicit prior-close
-value, fail-closed behavior when that close is missing, funding after a
-same-candle protective exit or liquidation, and exact settlement Mark Price
-propagation.
+first-open funding with explicit prior close, missing-prior-close rejection,
+funding after a same-candle protective exit or liquidation, and exact
+settlement Mark Price propagation.
 
-Implementation commit: `ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`.
-After adding the required preceding-close input and fail-closed regression,
-commit `c609a5f316b28667f43673e357210cfd01139ac6` passed both Python tests
-and Python unit tests (624 tests each). Later commits in this documentation
-update are documentation-only. Local pytest was not run.
+Lifecycle implementation commit:
+`b67289356585f7ebf0f1ccebc11ed0d0675ddd6d`.
+Random Entry caller integration commit:
+`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`.
+Latest verified test commit:
+`c609a5f316b28667f43673e357210cfd01139ac6`; Python tests and Python unit
+tests both passed (**625 tests each**). Pages build was cancelled by workflow
+concurrency; no frontend files changed. Local pytest was not run.
 
 The full 1,000-path × 1,000-candidate frozen-dataset rerun is executing in
-GitHub Actions run
-`47627621961` against implementation commit
-`ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`. No new Random Entry aggregate
+GitHub Actions run `47628485151` against code revision
+`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. No new Random Entry aggregate
 or performance conclusion is available until that run completes and its
 committed report is audited. Stage 9.3 remains IN PROGRESS; H1 remains blocked.
