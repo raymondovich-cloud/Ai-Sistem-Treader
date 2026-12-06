@@ -12,7 +12,9 @@ from src.backtesting.lifecycle_simulation import run_unified_lifecycle_simulatio
 from src.backtesting.partial_fills import Fill
 from src.backtesting.protective_exits import ProtectiveExitConfig
 from src.backtesting.random_entry import (
+    DEFAULT_SAMPLE_SIZE,
     RNG_ALGORITHM,
+    SAMPLING_ALGORITHM,
     SplitMix64,
     build_random_entry_path_plan,
     next_balanced_side,
@@ -186,12 +188,15 @@ def run_random_entry_control(
     code_revision: str,
     path_count: int = _PATH_COUNT,
     master_seed: int = _MASTER_SEED,
+    sample_size_per_path: int = DEFAULT_SAMPLE_SIZE,
 ) -> dict[str, Any]:
     """Run all deterministic Random Entry paths; failures remain in the output."""
     if isinstance(path_count, bool) or not isinstance(path_count, int) or path_count < 1:
         raise ValueError("path_count must be a positive integer")
     if not isinstance(code_revision, str) or not code_revision:
         raise ValueError("code_revision must be a non-empty string")
+    if isinstance(sample_size_per_path, bool) or not isinstance(sample_size_per_path, int) or sample_size_per_path < 1:
+        raise ValueError("sample_size_per_path must be a positive integer")
     assumptions = stage_93_execution_assumptions()
     paired = dataset.paired_15m
     if len(paired) < 2:
@@ -212,6 +217,8 @@ def run_random_entry_control(
         "master_seed": master_seed,
         "path_count": path_count,
         "rng_algorithm": RNG_ALGORITHM,
+        "sampling_algorithm": SAMPLING_ALGORITHM,
+        "sample_size_per_path": sample_size_per_path,
         "execution_assumptions_version": assumptions.version,
         "entry_participation_rate": str(assumptions.entry_participation_rate),
         "protective_exit_participation_rate": str(assumptions.protective_exit_participation_rate),
@@ -234,9 +241,10 @@ def run_random_entry_control(
 
     for path_index in range(path_count):
         plan = build_random_entry_path_plan(
-            candidate_timestamps, master_seed=master_seed, path_index=path_index
+            candidate_timestamps, master_seed=master_seed, path_index=path_index,
+            sample_size=sample_size_per_path,
         )
-        rng = SplitMix64(plan.rng_state_after_permutation)
+        rng = SplitMix64(plan.rng_state_after_sampling)
         equity = _INITIAL_CAPITAL
         equity_curve: list[Decimal] = [equity]
         gross_pnl = fees_paid = spread_cost = impact_cost = funding_cashflow = turnover = _ZERO
@@ -245,7 +253,7 @@ def run_random_entry_control(
         accepted_longs = accepted_shorts = 0
         cursor = 0
         previous_candidate_ms: int | None = None
-        previous_exit_candle_open_ms = 0
+        previous_exit_candle_open_ms = -1
         decisions: list[dict[str, Any]] = []
         trades: list[dict[str, Any]] = []
         path_status = "completed"
@@ -349,8 +357,7 @@ def run_random_entry_control(
             try:
                 result = run_unified_lifecycle_simulation(
                     intent=EntryIntent(signal_timestamp, side, quantity),
-                    market_bars=paired,
-                    market_bars_start_index=execution_index,
+                    market_bars=paired[execution_index:],
                     interval_ms=_INTERVAL_MS,
                     ledger_config=ledger_config,
                     partial_fill=assumptions.partial_fill_config(),
@@ -503,7 +510,11 @@ def run_random_entry_control(
             "path_index": path_index,
             "path_seed": plan.path_seed,
             "rng_algorithm": plan.rng_algorithm,
-            "rng_state_after_permutation": plan.rng_state_after_permutation,
+            "rng_state_after_sampling": plan.rng_state_after_sampling,
+            "sampling_algorithm": plan.sampling_algorithm,
+            "sample_size": plan.sample_size,
+            "selected_timestamps_sha256": plan.selected_timestamps_sha256,
+            "selected_timestamps_ms": list(plan.candidate_order_ms),
             "rng_state_after_path": rng.state,
             "status": path_status,
             "failure": failure,
@@ -544,6 +555,8 @@ def run_random_entry_control(
         "reference_bundle_manifest_sha256": dataset.bundle_manifest_sha256,
         "candidate_universe_sha256": candidate_hash,
         "candidate_universe_count": len(candidate_timestamps),
+        "sample_size_per_path": sample_size_per_path,
+        "sampling_algorithm": SAMPLING_ALGORITHM,
         "code_revision": code_revision,
         "config_sha256": config_hash,
         "configuration": config_payload,
