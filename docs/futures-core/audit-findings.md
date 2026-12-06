@@ -1629,3 +1629,21 @@ The v1 report and H1 catalogue entry are retained but marked superseded / VALIDA
 Correction in src/backtesting/h1_backtest.py: construct the validated Funding series only from events with timestamp_ms strictly less than evaluation_end_ms. Funding at evaluation_start remains eligible and is processed before a fill at that boundary. Funding at a monthly fold end or Validation end is excluded from that half-open fold/window. The execution-policy identifier was versioned; tests/test_h1_backtest.py now asserts that an event exactly at evaluation_end_ms is not passed to the lifecycle.
 
 Corrected report target: research-results/validation/stage-9.4-h1-validation-v2.json. The complete Validation and six folds must be repeated byte-for-byte before H1 disposition is finalized. Final Test remains unopened. Stage 9.3 Random Entry semantic rerun is also still pending.
+
+
+
+## Stage 9.4–9.6 — corrected half-open H1 Validation v2 (2026-12-06)
+
+The corrected report research-results/validation/stage-9.4-h1-validation-v2.json is the canonical Validation result. The v1 report is retained but superseded because it included the Funding event at the exclusive Validation/Test boundary.
+
+- Calculation source revision: ec4bfa81a04f5b2649444793ddb70946650977f5.
+- H1 config SHA-256: ea6031a0116b4c355eeb7684f4723ade562e3986432c8e3c377e081db83d861a.
+- Frozen archive SHA-256: 8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf.
+- 559 completed trades; final equity 2,686.9229 USDT; net return −73.1308%; net expectancy −13.0824 USDT/trade.
+- Net profit factor 0.4205; maximum drawdown 74.0628%.
+- Fees 5,294.9592 USDT; spread 962.7199 USDT; impact 962.7199 USDT; funding cashflow −2.2199 USDT; zero liquidations.
+- Walk-forward expectancy negative in all six folds: −28.1388, −14.8754, −24.4947, −16.8221, −27.9205, −14.4396 USDT/trade. Positive folds 0/6; required 5/6.
+- Workflow run #8 (47663720585) repeated full Validation and all six folds byte-for-byte; artifact ID 15994080297 expires 2027-03-06.
+- Python CI after the boundary regression passed on the updated H1 code; see the latest main workflow runs.
+
+**Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 Random Entry semantic rerun after shared risk-sizing extraction remains pending; do not claim Stage 9.3 output invariance until that gate passes.
