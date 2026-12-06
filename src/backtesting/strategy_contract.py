@@ -65,4 +65,5 @@ class StrategyDecision:
             signal_candle_open_ms=self.source_candle_open_ms,
             side=self.decision,
             quantity=quantity,
+            stop_distance=self.stop_distance,
         )
