@@ -93,6 +93,31 @@ The futures risk-engine sequence is:
 
 A stage is complete only when its implementation, documented assumptions, and required tests are all present and passing. Adapters or data structures alone do not mean a stage is integrated or complete.
 
+## Stage 9 historical research protocol
+
+Stage 9 is governed by `docs/futures-core/stage-9-research-protocol.md` Protocol 0.2.0 and its frozen H1 specification. Do not bypass its ordered gates:
+
+1. 9.0: audit the complete frozen historical Last/Mark 15m/1h and Funding datasets, metadata, manifests and hashes.
+2. 9.1–9.2: pre-register the hypothesis and freeze the exact reference dataset.
+3. 9.3: run NO_TRADE, Buy & Hold and Random Entry controls.
+4. 9.4: implement a no-lookahead backtest; signal at close N, execution no earlier than open N+1.
+5. 9.5–9.6: chronological Train/Validation/Test and the pre-registered walk-forward schedule. The final Test may be opened exactly once and only after the candidate survives Validation and all decisions are frozen.
+6. 9.7–9.9: cost sensitivity, net expectancy/drawdown/trade-count and uncertainty/multiple-testing analysis.
+7. 9.10: catalogue accepted and rejected hypotheses with code, configuration and dataset provenance.
+
+Stage 9.4 H1 implementation uses:
+- `src/backtesting/h1_strategy.py`: fixed Decimal EMA20/EMA50 signal rules.
+- `src/backtesting/risk_sizing.py`: shared Decimal risk sizing for H1 and Random Entry.
+- `src/backtesting/h1_backtest.py`: Validation-only unified lifecycle runner.
+- `tools/research_results/run_h1_validation.py`: full Validation and six pre-registered monthly walk-forward folds.
+- `.github/workflows/stage-9-4-h1-validation.yml`: reproducible report and byte-for-byte repeat check.
+
+The H1 Validation runner must preserve half-open evaluation ranges. It must not pass market candles at or after the evaluation end into feature calculation, and must not pass Funding events at or after `evaluation_end_ms` into the lifecycle. Funding at the evaluation start is processed before any fill at that boundary. The runner must refuse dates outside the frozen Validation interval; it is not an interface for opening final Test.
+
+**Current research disposition (2026-12-06):** H1 v1 is `REJECTED_ON_VALIDATION` on corrected report `research-results/validation/stage-9.4-h1-validation-v2.json`: 559 completed trades, net expectancy −13.0824 USDT/trade, and 0/6 positive walk-forward folds versus 5/6 required. The initial v1 report is superseded because it included Funding at the exclusive Validation/Test boundary. Final Test remains unopened. Do not tune H1 or re-label modified rules as H1 v1. A new hypothesis requires separate pre-registration and must include H1 in multiple-testing accounting. Stage 9 as a whole remains open; no hypothesis has passed the full protocol.
+
+The shared risk-sizing extraction was verified by Stage 9.3 workflow run #52: 1,000/1,000 Random Entry paths, zero failures, and the original semantic path SHA-256. Preserve this checksum gate for future changes to Random Entry or its lifecycle dependencies.
+
 ## Documentation ownership
 
 - Root policy: `AGENTS.md`.
