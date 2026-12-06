@@ -152,6 +152,35 @@ integrated 1,000-path Random Entry runner and the evaluation on the frozen
 730-day reference dataset are not yet implemented or executed. No control
 performance report exists yet.
 
+## 4.4 Implemented control and data primitives
+
+- `src/backtesting/research_baselines.py` implements exact cash-only NO_TRADE
+  and descriptive unleveraged Buy & Hold. Buy & Hold reports gross PnL,
+  itemized taker fees, spread and fixed impact, net return, Decimal equity
+  curve, peak-to-trough drawdown, drawdown duration, exposure time and turnover.
+  It does not model perpetual funding, leverage or liquidation.
+- `src/backtesting/random_entry.py` implements the frozen SplitMix64-v1
+  candidate permutation, SHA-256 path-seed derivation and balanced side
+  selection.
+- `PartialFillConfig` and `LiquidationExecutionConfig` support an optional
+  fixed impact in basis points per actual fill. The legacy participation-scaled
+  impact remains the default for backwards compatibility. Stage 9.3 must
+  explicitly select the fixed mode.
+- `src/backtesting/research_dataset.py` loads only the exact frozen Stage 9.2
+  ZIP. It verifies the archive SHA-256, bundle manifest SHA-256, complete
+  Stage 9.0 semantic audit, exact member inventory, UTC range, all five
+  datasets, current Instrument Metadata and Risk Limit snapshots, and
+  constructs paired Last/Mark 15m candles plus explicit funding events using
+  the Mark Price 15m Open at each exact settlement timestamp.
+- The integration test loads the actual committed 730-day ZIP in GitHub
+  Actions. This is data-ingestion verification, not a control-performance run.
+
+The NO_TRADE and Buy & Hold functions have hand-calculated unit tests but have
+not yet been run to produce a committed report on the frozen 730-day dataset.
+The integrated 1,000-path Random Entry runner and the evaluation on the
+reference dataset are not yet implemented or executed. No control performance
+report exists yet.
+
 ## 5. Required outputs and checks
 
 For each control and each random path, report at minimum:
