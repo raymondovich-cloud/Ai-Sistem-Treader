@@ -91,8 +91,12 @@ class UnifiedLifecycleResult:
 
 
 
+@dataclass(frozen=True, slots=True)
 class ValidatedExecutionMarketSeries(Sequence[ExecutionMarketBar]):
     """Immutable paired market series validated once for repeated lifecycle runs."""
+
+    _rows: tuple[ExecutionMarketBar, ...]
+    interval_ms: int
 
     def __init__(self, rows: Sequence[ExecutionMarketBar], interval_ms: int) -> None:
         if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
@@ -110,8 +114,8 @@ class ValidatedExecutionMarketSeries(Sequence[ExecutionMarketBar]):
             if expected is not None and timestamp != expected:
                 raise ValueError("market series must be continuous and strictly ordered")
             expected = timestamp + interval_ms
-        self._rows = values
-        self.interval_ms = interval_ms
+        object.__setattr__(self, "_rows", values)
+        object.__setattr__(self, "interval_ms", interval_ms)
 
     def __len__(self) -> int:
         return len(self._rows)
@@ -151,8 +155,12 @@ class _FundingEventWindow(Sequence[FundingSettlementEvent]):
         return self._source[self._start_index + normalized]
 
 
+@dataclass(frozen=True, slots=True)
 class ValidatedFundingSeries(Sequence[FundingSettlementEvent]):
     """Immutable ordered funding events validated once for repeated simulations."""
+
+    _events: tuple[FundingSettlementEvent, ...]
+    _timestamps: tuple[int, ...]
 
     def __init__(self, events: Sequence[FundingSettlementEvent]) -> None:
         rows = tuple(events)
@@ -175,8 +183,8 @@ class ValidatedFundingSeries(Sequence[FundingSettlementEvent]):
                 raise ValueError("funding events must be strictly ordered by timestamp")
             identifiers.add(event.event_id)
             previous = event.timestamp_ms
-        self._events = rows
-        self._timestamps = tuple(item.timestamp_ms for item in rows)
+        object.__setattr__(self, "_events", rows)
+        object.__setattr__(self, "_timestamps", tuple(item.timestamp_ms for item in rows))
 
     def __len__(self) -> int:
         return len(self._events)
