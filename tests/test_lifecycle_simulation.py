@@ -242,6 +242,19 @@ def test_funding_at_candle_close_posts_after_protective_exit():
     assert result.ledger.final.signed_position_quantity == D("0")
 
 
+def test_boundary_funding_mark_price_overrides_preceding_candle_close():
+    result = run(
+        bars=(market_bar(mark_close="49900"),),
+        funding=(FundingSettlementEvent(
+            "boundary-mark-price", 2 * INTERVAL, D("0.001"), D("50050")
+        ),),
+    )
+    funding_index = result.ledger.event_ids.index("boundary-mark-price")
+    assert result.ledger.snapshots[funding_index].mark_price == D("50050")
+    assert result.ledger.final.mark_price == D("50050")
+    assert result.ledger.final.funding_cashflow == D("-0.500500")
+
+
 def test_funding_at_candle_close_posts_after_liquidation():
     result = run(
         leverage="150",
