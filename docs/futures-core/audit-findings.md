@@ -1644,6 +1644,6 @@ The corrected report research-results/validation/stage-9.4-h1-validation-v2.json
 - Fees 5,294.9592 USDT; spread 962.7199 USDT; impact 962.7199 USDT; funding cashflow −2.2199 USDT; zero liquidations.
 - Walk-forward expectancy negative in all six folds: −28.1388, −14.8754, −24.4947, −16.8221, −27.9205, −14.4396 USDT/trade. Positive folds 0/6; required 5/6.
 - Workflow run #8 (47663720585) repeated full Validation and all six folds byte-for-byte; artifact ID 15994080297 expires 2027-03-06.
-- Python CI after the boundary regression passed on the updated H1 code; see the latest main workflow runs.
+- Python tests and Python unit tests each passed 651 tests on commit 7fe3b90bec551d7054f9c9b02c90c4b8de6a16bf, including the exclusive-Funding-boundary regression.
 
 **Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 Random Entry semantic rerun after shared risk-sizing extraction remains pending; do not claim Stage 9.3 output invariance until that gate passes.
