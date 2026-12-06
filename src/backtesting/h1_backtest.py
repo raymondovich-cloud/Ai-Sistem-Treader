@@ -92,7 +92,10 @@ def run_h1_validation_backtest(
     )
     open_times = tuple(row.open_time_ms for row in rows_15m)
     paired = dataset.paired_15m
-    if len(paired) != len(rows_15m):
+    if (
+        len(paired) != len(rows_15m)
+        or tuple(row.last_price.timestamp_ms for row in paired) != open_times
+    ):
         raise ValueError("paired execution candles do not align with Last Price 15m")
     end_index = bisect_left(open_times, evaluation_end_ms)
     signal_start_index = bisect_left(
@@ -199,6 +202,7 @@ def run_h1_validation_backtest(
             index += 1
             continue
 
+        accepted_signals += 1
         ledger_config = LedgerConfig(
             initial_balance=equity,
             leverage=_MAX_LEVERAGE,
@@ -283,7 +287,6 @@ def run_h1_validation_backtest(
             raise RuntimeError(f"H1 lifecycle did not reach a terminal state: {result.status}")
 
         completed_trades += 1
-        accepted_signals += 1
         long_trades += int(side == "LONG")
         short_trades += int(side == "SHORT")
         first_entry_ms = min(fill.timestamp_ms for fill in result.entry_fills)
