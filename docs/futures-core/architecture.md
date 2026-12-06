@@ -166,7 +166,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current engineering gate: Stage 9.3 — control baselines IN PROGRESS.** The approved baseline assumptions and Random Entry algorithm are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The repository contains the SplitMix64-v1 PRNG and partial Fisher-Yates unique timestamp sampler with SHA-256 domain-separated path seeds and balanced side assignment. The execution model supports fixed impact per actual fill across entry, protective exits, and liquidation IOC, and each Fill records separate spread and impact bps. The SHA-verified frozen-dataset loader is covered by an integration test against the committed 730-day ZIP. NO_TRADE and descriptive unleveraged Buy & Hold have been run and their reproducible results are committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. Buy & Hold is spot-like descriptive exposure, not a directly comparable perpetual strategy. The integrated 1,000-path Random Entry lifecycle runner is implemented and synthetic-tested. The first 1,000 × 1,000 frozen-dataset run was INCOMPLETE (0/1,000 paths completed) under the earlier rule that rejected funding/fill/exit timestamp collisions. On 2026-12-06 the user approved and the repository implemented funding-first ordering at exact 15m boundaries: preceding-candle events and Mark Price close → funding settlement → next-candle Mark Price open → fills/liquidation settlement; funding strictly inside a candle remains invalid. Python tests and unit tests passed (625 each) on test commit `c609a5f316b28667f43673e357210cfd01139ac6`, including exact ordering of preceding Mark Price close → funding → next Mark Price open → fills and fail-closed behavior when the preceding close is missing. Core implementation is on `b67289356585f7ebf0f1ccebc11ed0d0675ddd6d`; Random Entry passes the actual signal-candle Mark Price close on `9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. The initial full run completed 1,000/1,000 paths; its workflow later failed only while trying to commit the 158 MB gzip through the Contents API (HTTP 504). The workflow now retains the detailed gzip as a 90-day Actions Artifact and commits only the compact summary. Run #38 was cancelled after the 120-minute timeout pattern was confirmed. The lifecycle ledger now processes each event once through an incremental session; batch replay remains an independent test oracle. A fresh full repeat is triggered after the corrected implementation and workflow provenance changes. H1 strategy implementation and performance testing remain blocked until Stage 9.3 is complete. No paper trading, testnet, or live execution follows from dataset freeze alone.
+**Current engineering gate: Stage 9.4 — no-lookahead backtest.** Stage 9.3 controls are CLOSED after successful GitHub Actions run #42 (`47653799523`) and independent artifact verification. NO_TRADE, descriptive Buy & Hold and 1,000-path Random Entry were calculated on frozen dataset V1. All 1,000 paths completed; the original and repeat path archives have identical semantic SHA-256 `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73` after excluding only per-path `code_revision`. The new raw gzip SHA-256 is `902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`; artifact ID `15990147388`, retained until 2027-03-06. Python tests and unit tests each passed 632 tests; Pages build passed. Full evidence and remaining model limitations are recorded in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md) and [audit findings](audit-findings.md). Stage 9.4 is the next gate: enforce signal at candle N close and earliest execution at candle N+1 open, with explicit no-lookahead regression tests. No parameter tuning, paper trading, testnet or live execution is implied.
 
 ## 11. Non-negotiable safety rule
 
@@ -964,32 +964,51 @@ runner.
 Stage 8.6 implementation is present on PR #3 and passed both Python workflows (541 tests each) on code head `7b70e57afc16c716a67467ee922780408901161e`. It remains unmerged; the merge decision is separate. This PR does not replace legacy `engine.py` and does not add live execution.
 \n\n## Stage 9.3 baseline assumptions (2026-12-06)\n\nThe approved baseline package freezes 10,000 USDT initial capital, 0.5% equity risk per trade, 2x maximum leverage, Isolated / One-Way, 0.055% taker fee on entry and exit, 1 bp spread and 1 bp impact per execution, and a +50% spread/impact stress scenario. Funding uses only explicit events from the frozen reference bundle and Mark Price 15m Open at the exact event timestamp. Random Entry comprises 1,000 reproducible paths with seed 20261206. Full semantics, cost treatment, controls, outputs and limitations are specified in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). These are approved research assumptions, not measured historical spread/impact or account-specific fee data. Stage 9.3 is not complete until implementation, tests, and reproducible control outputs are committed.\n
 
-## Stage 9.3 Random Entry result checkpoint
+## Stage 9.3 initial Random Entry result (historical checkpoint)
 
-The frozen-reference Random Entry calculation completed 1,000 of 1,000 paths
-with zero failures on simulation code revision
-`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. Mean net return was −93.05%,
-median −93.14%, mean final equity 695.01 USDT, mean maximum drawdown 93.12%,
-and mean net expectancy −9.797 USDT per completed trade. The event-level
-gzip archive is retained as a GitHub Actions Artifact for 90 days rather than
-committed to Git. Its SHA-256 is
+The initial full run #37 (`47628485151`) completed 1,000/1,000 paths
+with zero failures on simulation revision
+`9a97ecf5b6bbeb34f605efa6c7de75f8be515734`. It produced mean net return
+−93.05%, mean final equity 695.01 USDT, mean maximum drawdown 93.12%, and
+mean net expectancy −9.797 USDT per completed trade. Its 158,628,607-byte
+gzip artifact SHA-256 was
 `ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3`.
-The first run's calculation and artifact upload succeeded, but its final
-commit step failed when attempting to write the 158,628,607-byte archive via
-the GitHub Contents API (HTTP 504). Byte-for-byte deterministic rerun and
-final integrity audit remain required; Stage 9.3 is not closed.
-
+The original workflow failed only when it attempted to commit that large
+archive through the GitHub Contents API (HTTP 504). The archive was later
+retained as an Actions Artifact. This is a historical checkpoint; final
+reproducibility and closure evidence is recorded in Section 29.
 
 ## 28. Stage 9.3 incremental ledger processing (2026-12-06)
 
-The repeated Random Entry run exposed a computational bottleneck: lifecycle refreshes replayed the entire accumulated event history and rechecked all historical snapshots after each candle. This made total work grow quadratically with the number of events.
+The repeated Random Entry run exposed a computational bottleneck: lifecycle
+refreshes replayed the entire accumulated event history and rechecked all
+historical snapshots after each candle. This made total work grow
+quadratically with the number of events.
 
-LedgerReplaySession now applies each event once and retains the Decimal accounting state and latest snapshot. The lifecycle validates only snapshots added since its previous validation and creates the immutable LedgerResult once at completion. The original batch replay_ledger() remains unchanged as an independent reference implementation for exact regression comparisons. Same-timestamp funding, entry, liquidation-IOC and settlement ordering remains fail-closed.
+`LedgerReplaySession` now applies each event once and retains the Decimal
+accounting state and latest snapshot. The lifecycle validates only snapshots
+added since its previous validation and creates the immutable `LedgerResult`
+once at completion. The original batch `replay_ledger()` remains unchanged
+as an independent reference implementation for exact regression comparisons.
+Same-timestamp funding, entry, liquidation-IOC and settlement ordering remains
+fail-closed.
 
-The baseline workflow code revision now includes the complete src/backtesting and tools/research_results source trees plus src/market_data/models.py. The deterministic repeat guard compares the frozen archive, configuration and compressed path-output hashes; the code revision is recorded separately because the intentional performance refactor necessarily changes it.
+The baseline workflow fingerprints the complete `src/backtesting` and
+`tools/research_results` source trees plus
+`src/market_data/models.py`. Because the intentional refactor changes
+per-path provenance, reproducibility is checked with a versioned semantic
+SHA-256 that excludes only each path's `code_revision`; all decisions,
+timestamps, fills, events and financial values remain covered. The raw gzip
+SHA-256 remains recorded independently for artifact integrity.
 
-Verification on corrected code commit ab62f760147268165ca4a290ee67f2c435fd83be: Python unit tests and full Python tests both passed, 630 tests each. The full 1,000-path rerun has not yet produced a result. No speedup percentage is claimed until the full workload completes and its runtime is measured.
-
+The full 1,000-path calculation completed in run #42 in approximately
+13m43s. The previous run #38 reached its 120-minute job timeout before
+finishing; no exact speedup ratio is claimed because that run did not
+complete. On the follow-up test-only commit
+`b0194c384275f454cef001ea8709f3a862492a5e`, Python tests and Python unit
+tests each passed 632 tests. The one intermediate test failure on commit
+`d4c04a4e7ea58d7da7890245f764c91908683ef3` was a test-fixture shallow-copy
+aliasing error; the fixture was corrected without changing simulation code.
 
 ## 29. Stage 9.3 closure — verified controls and reproducibility (2026-12-06)
 
