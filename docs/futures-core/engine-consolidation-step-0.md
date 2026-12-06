@@ -345,3 +345,21 @@ Historical status at the time of this note: the one-trade parity test initially 
 - H1 Validation plus six walk-forward folds remain verified after dynamic-stop lifecycle changes (run 47673109858); H1 disposition and metrics unchanged.
 
 **Remaining:** the legacy engine is retained as a float reference only. The controlled parity tests do not establish equivalence under Stage 9.3 spread/impact, partial fills, Funding, Mark/Last divergence, liquidation, or historical portfolio paths. Full consolidation is not complete, and physical deletion of engine.py remains separately gated. H2 Validation and final-Test access remain unauthorized.
+
+
+## Follow-up — enforce legacy-engine isolation (2026-12-06)
+
+A production-source architecture guard was added in
+`tests/test_legacy_engine_isolation.py`. It parses Python modules under
+`src/backtesting/` and fails if any module other than the legacy
+`engine.py` imports the float engine by its absolute or package-relative
+module path. Compatibility imports remain permitted in tests; the package
+root no longer exports the legacy API.
+
+This is a preventive boundary check, not proof of full historical execution
+parity and not authorization to delete `engine.py`. The guard is awaiting
+GitHub Actions verification on branch
+`stage-9-4-legacy-engine-isolation`. The next consolidation review remains
+a source-wide audit of callers and a gap analysis of the legacy-only behavior
+that cannot be represented without paired Last/Mark/Funding data. No H2
+Validation or final-Test access is part of this step.
