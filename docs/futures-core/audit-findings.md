@@ -1648,3 +1648,16 @@ The corrected report research-results/validation/stage-9.4-h1-validation-v2.json
 - Python CI after the boundary regression passed on the updated H1 code; see the latest main workflow runs.
 
 **Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 shared risk-sizing extraction has passed its full semantic rerun (run #52); the exact calculation dependencies are unchanged since that revision. A redundant run #60 remains queued.
+
+## Stage 9.1 / 9.4 — H2 v1 implementation complete, historical evaluation not run (2026-12-06)
+
+H2 v1 is registered and user-approved. Implementation is limited to the frozen specification and synthetic deterministic verification:
+
+- `src/backtesting/h2_strategy.py` computes the 32-prior-candle Donchian high/low and 20-prior-candle mean base volume using `Decimal`; the decision candle is excluded from both windows. LONG/SHORT thresholds are strict Donchian close breakouts, volume ratio >= 1.50, and close-location >= 0.75 / <= 0.25 respectively. Invalid/warm-up/zero-range/zero-prior-volume/open-position cases fail closed as NO_TRADE.
+- `src/backtesting/h2_backtest.py` is a Validation-only runner. It inherits the shared Decimal risk sizing, isolated/one-way assumptions, Bybit Mark Price risk checks, Last Price execution, explicit Funding events and unified lifecycle. It rejects ranges outside the frozen Validation interval and filters Funding events at the exclusive evaluation end.
+- `tests/test_h2_strategy.py` and `tests/test_h2_backtest.py` cover LONG/SHORT, exact thresholds, strict breakout, volume veto, warm-up, invalid data/gaps, prior-only features, future-candle invariance, next-open entry, lifecycle/ledger reconciliation, deterministic repeat and refusal to access final Test.
+- H2 implementation source revision: `ee1f5545e910deacf9907f407d05cb3e18f5c968`. The registered configuration SHA-256 remains `687035a88eeb08e443276ea79aa41bba544229787a604257a9f9d70ccaa2d38b`; dataset archive SHA-256 remains `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+- GitHub Actions run `47668319684` (Python tests) and `47668319604` (Python unit tests) both passed **661 tests** on commit `735512aaf89e`. No local pytest run is claimed.
+
+**Disposition:** `IMPLEMENTED_NOT_EVALUATED`. No historical H2 dataset run, Validation, walk-forward, cost stress, or final Test has been executed. This implementation evidence is synthetic and establishes neither historical data performance nor profitability. Final Test remains unopened; no optimization, paper, testnet, or live execution is authorized.
+
