@@ -62,7 +62,7 @@ Use a multi-timeframe research framework:
 
 The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
 
-H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator; full frozen-data performance evaluation remains pending. H1 is not an accepted production strategy and must not be described as profitable without out-of-sample evidence.
+H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator. Frozen Validation and six walk-forward folds completed; H1 v1 was rejected (net expectancy −13.08 USDT/trade, 0/6 positive folds). The final Test remains unopened. H1 is not an accepted production strategy.
 
 ## 6. Futures accounting and execution assumptions
 
@@ -166,7 +166,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current engineering gate: Stage 9.4 — H1 lifecycle backtest.** Stage 9.3 controls remain CLOSED after run #42 and independent artifact verification. The user-frozen Protocol 0.2.0 now fixes Train/Validation/Test boundaries, six monthly Validation folds and bootstrap parameters. H1 uses the shared Decimal risk-sizing module and a Validation-only runner over the unified lifecycle simulator. The runner enforces close-N/open-N+1 timing and does not permit the final Test date range. Synthetic tests cover end-to-end entry timing and ledger reconciliation. Full frozen-data Validation performance has not yet been run; no parameter tuning, paper trading, testnet or live execution is implied.
+**Current research status: Stage 9.4 implementation and Stage 9.5–9.6 Validation complete for H1 v1; candidate rejected.** The frozen Validation produced 559 completed trades, net expectancy −13.08 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. All six walk-forward folds were negative (0/6 positive versus 5/6 required). The final Test was not opened. Stage 9.3 Random Entry semantic rerun after shared sizing extraction remains pending. No H1 tuning, paper trading, testnet or live execution is implied.
 
 ## 11. Non-negotiable safety rule
 
