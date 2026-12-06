@@ -962,7 +962,12 @@ strategy profitability, tick-level event ordering, or a unified production
 runner.
 
 Stage 8.6 implementation is present on PR #3 and passed both Python workflows (541 tests each) on code head `7b70e57afc16c716a67467ee922780408901161e`. It remains unmerged; the merge decision is separate. This PR does not replace legacy `engine.py` and does not add live execution.
-\n\n## Stage 9.3 baseline assumptions (2026-12-06)\n\nThe approved baseline package freezes 10,000 USDT initial capital, 0.5% equity risk per trade, 2x maximum leverage, Isolated / One-Way, 0.055% taker fee on entry and exit, 1 bp spread and 1 bp impact per execution, and a +50% spread/impact stress scenario. Funding uses only explicit events from the frozen reference bundle and Mark Price 15m Open at the exact event timestamp. Random Entry comprises 1,000 reproducible paths with seed 20261206. Full semantics, cost treatment, controls, outputs and limitations are specified in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). These are approved research assumptions, not measured historical spread/impact or account-specific fee data. Stage 9.3 implementation, tests and reproducible control outputs were completed and independently verified by run #42.\n
+
+
+## Stage 9.3 baseline assumptions (2026-12-06)
+
+The approved baseline package freezes 10,000 USDT initial capital, 0.5% equity risk per trade, 2x maximum leverage, Isolated / One-Way, 0.055% taker fee on entry and exit, 1 bp spread and 1 bp impact per execution, and a +50% spread/impact stress scenario. Funding uses only explicit events from the frozen reference bundle and Mark Price 15m Open at the exact event timestamp. Random Entry comprises 1,000 reproducible paths with seed 20261206. Full semantics, cost treatment, controls, outputs and limitations are specified in [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). These are approved research assumptions, not measured historical spread/impact or account-specific fee data. Stage 9.3 implementation, tests and reproducible control outputs were completed and independently verified by run #42.
+
 
 ## Stage 9.3 initial Random Entry result (historical checkpoint)
 
@@ -1056,6 +1061,10 @@ success. Full calculation step duration was approximately 13m43s. The
 compact JSON report is committed under
 `research-results/baselines/stage-9.3-control-baselines.v2.json`.
 
-Stage 9.4 is now unblocked: implement and test the strict no-lookahead
-contract (signal at close of candle N; earliest fill at open of candle N+1).
-No strategy parameter tuning or later-stage work is implied by this closure.
+Stage 9.4 is the next gate, but H1 implementation and performance evaluation
+have not started. Before them, freeze the remaining pre-registered inputs:
+chronological train/validation/test boundaries, walk-forward fold schedule,
+and bootstrap block length. The capital, risk, leverage, fee, spread/impact,
+and funding assumptions are already frozen in the Stage 9.3 specification.
+The Stage 9.4 execution contract remains signal at candle N close and earliest
+fill at candle N+1 open, with explicit no-lookahead regression tests.
