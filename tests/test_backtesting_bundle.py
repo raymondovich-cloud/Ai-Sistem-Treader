@@ -1,44 +1,13 @@
-import csv
-import io
+from __future__ import annotations
+
+from argparse import Namespace
 
 import pytest
 
-from src.backtesting.bundle_cli import parse_dataset
+from src.backtesting import bundle_cli
 
 
-def _dataset(symbol: str = "BTCUSDT", interval: str = "15m", count: int = 3) -> dict:
-    stream = io.StringIO()
-    writer = csv.DictWriter(stream, fieldnames=[
-        "timestamp_ms", "symbol", "open", "high", "low", "close", "quality_status"
-    ])
-    writer.writeheader()
-    step = 900_000 if interval == "15m" else 3_600_000
-    for index in range(count):
-        close = 100 + index
-        writer.writerow({
-            "timestamp_ms": index * step,
-            "symbol": symbol,
-            "open": close,
-            "high": close + 1,
-            "low": close - 1,
-            "close": close,
-            "quality_status": "valid",
-        })
-    return {
-        "symbol": symbol,
-        "interval": interval,
-        "csv": stream.getvalue(),
-        "expected": count,
-        "received": count,
-        "missing": 0,
-        "duplicates": 0,
-        "valid_count": count,
-        "invalid_count": 0,
-    }
-
-
-def test_legacy_bundle_parser_rejects_nonzero_quality_counters():
-    item = _dataset()
-    item["missing"] = 1
-    with pytest.raises(ValueError, match="quality counters"):
-        parse_dataset(item)
+def test_last_only_bundle_payload_cannot_be_parsed_by_disabled_legacy_cli():
+    assert not hasattr(bundle_cli, "parse_dataset")
+    with pytest.raises(RuntimeError, match="Last-only bundle"):
+        bundle_cli.run_bundle(Namespace(share_url="https://invalid.example/share/test"))
