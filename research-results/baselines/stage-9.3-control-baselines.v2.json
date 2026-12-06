@@ -163,7 +163,7 @@
       },
       "candidate_universe_count": 70079,
       "candidate_universe_sha256": "65cbc38e79ee52921a01256b17a2cae9714d9b4ed98b2f0be859ca4ded78d77e",
-      "code_revision": "be4ec11fb1770a6cd2fc2d30d5ac573635faaafb",
+      "code_revision": "87fbb119ca23513d80ceac9169cd46bc0b2a9b77",
       "config_sha256": "6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7",
       "configuration": {
         "end_of_data_policy": "synthetic_full_close_at_last_closed_candle_close",
@@ -199,8 +199,8 @@
       "path_details_artifact": {
         "compression": "gzip-json-mtime-zero",
         "path": "research-results/baselines/stage-9.3-random-entry-paths.v1.json.gz",
-        "sha256": "e660a5539ea49e3b86b7f973ecc5159bdd726e0d4476de60de76d779bd9d9a58",
-        "size_bytes": 158627394
+        "sha256": "70bfebdd73974f248ce28c5d6869624ae7f8d390ff5dd75fb4df90c2bdb0c538",
+        "size_bytes": 158626099
       },
       "path_details_semantic_checksum_version": "stage-9.3-path-semantic-v1",
       "path_details_semantic_sha256": "ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73",
@@ -34214,7 +34214,7 @@
       "status": "COMPLETED"
     }
   },
-  "code_revision": "be4ec11fb1770a6cd2fc2d30d5ac573635faaafb",
+  "code_revision": "87fbb119ca23513d80ceac9169cd46bc0b2a9b77",
   "config_sha256": "6cebc02ce3cfb5de407a87c9e40b3edfbf829dd04d4fc29f60e95eec4e2d63b9",
   "data_quality": {
     "audit_status": "PASS_WITH_LIMITATIONS",
