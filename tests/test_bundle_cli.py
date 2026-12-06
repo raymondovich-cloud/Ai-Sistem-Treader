@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from argparse import Namespace
+from pathlib import Path
+import re
 
 import pytest
 
@@ -36,3 +38,18 @@ def test_backtesting_package_root_does_not_export_legacy_engine_api():
     assert not hasattr(backtesting, "BacktestConfig")
     assert not hasattr(backtesting, "BacktestResult")
     assert not hasattr(backtesting, "run_backtest")
+
+
+def test_runtime_source_and_tools_do_not_import_legacy_engine():
+    repository_root = Path(__file__).resolve().parents[1]
+    legacy_import = re.compile(
+        r"^\\s*(?:from\\s+(?:src\\.backtesting\\.engine|\\.engine)\\s+import"
+        r"|import\\s+src\\.backtesting\\.engine\\b)",
+        re.MULTILINE,
+    )
+    for directory in ("src", "tools"):
+        for path in (repository_root / directory).rglob("*.py"):
+            if path == repository_root / "src" / "backtesting" / "engine.py":
+                continue
+            source = path.read_text(encoding="utf-8")
+            assert not legacy_import.search(source), f"legacy engine import remains in {path}"
