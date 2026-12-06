@@ -60,11 +60,10 @@ def build_validation_report(
             "profit_factor": result["profit_factor"],
             "profit_factor_status": result["profit_factor_status"],
             "positive_expectancy": (
-                expectancy is not None and str(expectancy) != "0"
-                and Decimal(str(expectancy)) > 0
+                expectancy is not None and Decimal(str(expectancy)) > 0
             ),
             "result": result,
-        )
+        })
 
     positive_folds = sum(bool(item["positive_expectancy"]) for item in folds)
     return {
