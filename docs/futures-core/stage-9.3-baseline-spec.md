@@ -1,6 +1,6 @@
 # Stage 9.3 — Control Baseline Specification
 
-**Status:** SPECIFICATION FROZEN; baseline implementation and evaluation are in progress.  
+**Status:** SPECIFICATION FROZEN; Stage 9.3 controls implemented, tested, executed and reproducibly verified; Stage 9.3 CLOSED (2026-12-06).  
 **Approval:** User approved the parameter package on 2026-12-06.  
 **Reference dataset:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.  
 **Scope:** Offline research only. No H1 implementation, parameter tuning, paper trading, testnet, private API, or live orders.
@@ -401,3 +401,34 @@ workflow now compares the semantic checksum on the next full run while
 retaining the full raw artifact checksum for byte integrity. Stage 9.3
 remains open until that comparison passes and the new artifact is downloaded,
 gzip-tested and independently verified.
+
+
+## 10. Stage 9.3 closure evidence
+
+Stage 9.3 was closed after successful GitHub Actions run #42
+(`47653799523`). The frozen archive SHA-256 and Random Entry configuration
+SHA-256 matched the approved reference. All three controls completed, and
+all 1,000 Random Entry paths completed with zero failures.
+
+The original run #37 path archive and run #42 path archive were downloaded.
+Both gzip files passed integrity checks. A streaming canonicalization pass
+over all 1,000 path objects excluded only `code_revision` and independently
+reproduced the same semantic SHA-256:
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+Every other field—including candidate decisions, selected timestamps,
+fills, event records, trade details and financial metrics—was included.
+The two compact reports differ only in provenance fields, raw gzip artifact
+hash/size and the newly added semantic-checksum metadata. All control
+outputs and all economic path content are identical.
+
+Run #42 raw gzip: 158,624,403 bytes,
+SHA-256 `902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`.
+GitHub Actions Artifact ID `15990147388`, expires 2027-03-06.
+Simulation code revision: `d4c04a4e7ea58d7da7890245f764c91908683ef3`.
+Both Python CI workflows passed 632 tests; Pages build succeeded.
+
+The control result remains strongly negative for Random Entry under the
+frozen assumptions. This is a valid negative control result, not an H1
+performance conclusion. Stage 9.4 may now begin with no-lookahead backtest
+implementation and tests. Stage 9.5 onward remain gated by the research
+protocol and preceding exit criteria.

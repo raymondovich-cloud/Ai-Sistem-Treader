@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete; Stage 9.3 NO_TRADE, descriptive Buy & Hold, and a complete 1,000-path Random Entry run are recorded; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; artifact-retention correction committed; deterministic repeat pending after incremental-ledger performance correction; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed and semantically reproduced (1,000/1,000 Random Entry paths); Stage 9.4 no-lookahead backtest is next; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -989,3 +989,54 @@ LedgerReplaySession now applies each event once and retains the Decimal accounti
 The baseline workflow code revision now includes the complete src/backtesting and tools/research_results source trees plus src/market_data/models.py. The deterministic repeat guard compares the frozen archive, configuration and compressed path-output hashes; the code revision is recorded separately because the intentional performance refactor necessarily changes it.
 
 Verification on corrected code commit ab62f760147268165ca4a290ee67f2c435fd83be: Python unit tests and full Python tests both passed, 630 tests each. The full 1,000-path rerun has not yet produced a result. No speedup percentage is claimed until the full workload completes and its runtime is measured.
+
+
+## 29. Stage 9.3 closure — verified controls and reproducibility (2026-12-06)
+
+Stage 9.3 is **CLOSED**. GitHub Actions run #42 (`47653799523`) completed
+the frozen 730-day BTCUSDT reference calculation and all acceptance checks:
+
+- NO_TRADE: 10,000 USDT final equity, 0% return.
+- Buy & Hold: final equity 4,429.0270231671 USDT, net return
+  −55.7097297683%, maximum drawdown 67.2562656406%. This remains an
+  unleveraged spot-like descriptive control, not a directly comparable
+  perpetual strategy.
+- Random Entry: 1,000/1,000 paths completed, zero failures, 1,000 unique
+  selected timestamps per path from the 70,079-candidate universe.
+- Random Entry mean net return −93.0498600982%, median −93.1362847806%,
+  mean final equity 695.0139901771 USDT, mean maximum drawdown
+  93.1181680621%, and mean net expectancy −9.7970540845 USDT per
+  completed trade.
+
+Reproducibility was verified against the original run #37 artifact. The
+raw gzip hashes differ because each path embeds its code revision, which
+changed after the intentional Ledger performance refactor. A canonical
+semantic SHA-256 removes only that per-path provenance field and covers
+all other ordered path fields. Both original and repeat artifacts independently
+produce semantic SHA-256
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+The reports' only differences are top-level/per-path code revision, raw
+gzip SHA/size, and the added semantic-checksum metadata; every baseline
+control value and all path-level decisions, fills, events and financial
+metrics are identical.
+
+Run #42 details: simulation code revision
+`d4c04a4e7ea58d7da7890245f764c91908683ef3`; frozen archive SHA-256
+`8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`;
+Random Entry config SHA-256
+`6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7`;
+raw gzip SHA-256
+`902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`,
+158,624,403 bytes. GitHub Actions Artifact ID `15990147388`, retained
+until 2027-03-06. ZIP integrity and gzip integrity passed; the compressed
+artifact SHA matched the report and the semantic checksum was independently
+recomputed from all 1,000 decompressed path records.
+
+Python tests: 632 passed; Python unit tests: 632 passed; Pages build:
+success. Full calculation step duration was approximately 13m43s. The
+compact JSON report is committed under
+`research-results/baselines/stage-9.3-control-baselines.v2.json`.
+
+Stage 9.4 is now unblocked: implement and test the strict no-lookahead
+contract (signal at close of candle N; earliest fill at open of candle N+1).
+No strategy parameter tuning or later-stage work is implied by this closure.

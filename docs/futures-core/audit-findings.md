@@ -1496,3 +1496,54 @@ and reporting the raw compressed SHA-256 for artifact integrity. Next full
 run must pass this gate, upload its artifact, and undergo independent
 gzip and content verification. Stage 9.3 remains OPEN; Stage 9.4 remains
 blocked.
+
+
+## Stage 9.3 — formal closure (2026-12-06)
+
+Stage 9.3 is **CLOSED** after GitHub Actions run #42
+(`47653799523`) completed successfully. The run calculated all three
+controls on frozen dataset
+`BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`, with 1,000/1,000
+Random Entry paths completed and zero failures.
+
+The original run #37 and repeat run #42 detailed artifacts were downloaded.
+Both ZIP and gzip integrity checks passed. The run #42 raw path gzip is
+158,624,403 bytes with SHA-256
+`902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`.
+The GitHub Actions artifact is ID `15990147388`, expires 2027-03-06.
+Its raw hash matches the report metadata.
+
+The initial raw-hash mismatch in run #41 was a provenance-only difference:
+every path contains `code_revision`, and the intentional Ledger refactor
+changed that revision. We did not weaken the comparison by dropping any
+financial or event data. Instead, a versioned semantic checksum excludes
+only this provenance field and retains every other ordered path field.
+Independent streaming recomputation over all 1,000 old and new path objects
+produced the same SHA-256:
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+A recursive comparison of the two summary reports found exactly six
+differences: report-level code revision, Random Entry code revision, raw
+gzip SHA, raw gzip size, and the two newly added semantic-checksum metadata
+fields. NO_TRADE, Buy & Hold, all Random Entry aggregates, and all path-level
+trading decisions, fills, events and financial metrics are identical.
+
+Run #42 simulation code revision:
+`d4c04a4e7ea58d7da7890245f764c91908683ef3`. Frozen archive SHA-256:
+`8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+Random Entry config SHA-256:
+`6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7`.
+Semantic path SHA-256:
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+
+Results remain descriptive controls, not evidence of H1 profitability.
+Random Entry mean net return was −93.0498600982%, mean maximum drawdown
+93.1181680621%, and mean net expectancy −9.7970540845 USDT per completed
+trade. Buy & Hold is unleveraged spot-like exposure and is not directly
+comparable to leveraged perpetual controls. Existing limitations concerning
+historical funding interval, historical Risk Limit tiers, account-specific
+fees, and unmeasured spread/impact remain unchanged.
+
+Python tests and Python unit tests both passed 632 tests; Pages build
+succeeded. The full baseline calculation step took approximately 13m43s.
+Stage 9.4 is unblocked and is the next stage: enforce signal-at-close-N /
+earliest-execution-at-open-N+1 with explicit no-lookahead regression tests.
