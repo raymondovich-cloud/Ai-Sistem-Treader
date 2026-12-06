@@ -1339,3 +1339,27 @@ for funding events aligned to 15m candle opens. Events strictly inside a
 15m candle must remain fail-closed unless finer chronology is supplied.
 Until this convention is approved, do not rerun or publish performance
 conclusions. Stage 9.3 remains open; H1 remains blocked.
+
+
+### Stage 9.3 — exact Mark Price boundary order regression
+
+Review found that the first supplied candle's boundary funding event was
+being appended after its Mark Price open observation, unlike the approved
+boundary contract. The lifecycle event loop now posts funding at the first
+supplied open before recording that candle's Mark Price open. For subsequent
+candles, the preceding candle still posts its Mark Price close and then
+funding; the next iteration records the Mark Price open and then any fills.
+
+Regression tests assert both first-window and normal boundary order:
+`prior Mark Price close < funding < next Mark Price open < entry fill`,
+and confirm that the funding settlement Mark Price equals the next candle's
+Mark Price open from the frozen source.
+
+Implementation commit: `ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`.
+Latest test commit: `128e080b9e398165e41e741bf72a6fa8cb402832`.
+GitHub Actions: Python tests **624 passed**; Python unit tests **624 passed**;
+Pages build/deploy **success**. No local pytest run is claimed.
+
+The full 1,000-path × 1,000-candidate frozen-dataset Random Entry rerun on
+the implementation commit remains in progress; no aggregate performance
+conclusion is available yet.
