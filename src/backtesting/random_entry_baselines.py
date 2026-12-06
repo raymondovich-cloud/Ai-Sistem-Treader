@@ -202,6 +202,10 @@ def run_random_entry_control(
     if len(paired) < 2:
         raise ValueError("Random Entry requires at least two paired 15m candles")
     candidate_timestamps = tuple(row.last_price.timestamp_ms for row in paired[:-1])
+    timestamp_to_index = {
+        row.last_price.timestamp_ms: index
+        for index, row in enumerate(paired)
+    }
     candidate_hash = hashlib.sha256(
         b"".join(timestamp.to_bytes(8, "big") for timestamp in candidate_timestamps)
     ).hexdigest()
@@ -270,9 +274,8 @@ def run_random_entry_control(
                 break
             signal_timestamp, cursor = selected
             previous_candidate_ms = signal_timestamp
-            signal_index = signal_timestamp // _INTERVAL_MS
-            # The frozen 730-day series starts at epoch-aligned 15m index zero.
-            if signal_index >= len(paired) or paired[signal_index].last_price.timestamp_ms != signal_timestamp:
+            signal_index = timestamp_to_index.get(signal_timestamp)
+            if signal_index is None or signal_index >= len(paired) - 1:
                 path_status = "failed"
                 failure = "candidate timestamp cannot be mapped to frozen paired candles"
                 break
@@ -357,7 +360,8 @@ def run_random_entry_control(
             try:
                 result = run_unified_lifecycle_simulation(
                     intent=EntryIntent(signal_timestamp, side, quantity),
-                    market_bars=paired[execution_index:],
+                    market_bars=paired,
+                    market_bars_start_index=execution_index,
                     interval_ms=_INTERVAL_MS,
                     ledger_config=ledger_config,
                     partial_fill=assumptions.partial_fill_config(),
