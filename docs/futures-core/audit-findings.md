@@ -49,11 +49,20 @@ scaled impact mode remains the default for backward compatibility. Stage 9.3
 will explicitly use fixed impact of 1 bp per actual fill, separate from the
 1 bp spread assumption.
 
-This checkpoint does not implement or run the NO_TRADE, Buy & Hold, or
+Commit ff71eeb591126052c5237e3c97ac256b1eca3b4c extends fixed-impact handling
+to protective exits and records spread/impact bps separately on each Fill.
+The legacy participation-scaled impact behavior remains the default when the
+new optional fixed-impact field is omitted, preserving existing callers.
+
+GitHub Actions on commit ff71eeb591126052c5237e3c97ac256b1eca3b4c:
+- Python tests: 566 passed.
+- Python unit tests: 566 passed.
+- Pages build and deployment: success.
+
+Local pytest was not run because the execution environment could not clone
+GitHub. This checkpoint does not implement or run the NO_TRADE, Buy & Hold, or
 1,000-path Random Entry baselines. Stage 9.3 remains open, and H1 remains
-blocked. Local pytest was not available in the execution environment; the
-GitHub Actions result for the subsequent path-seed correction is tracked
-separately and must be checked before treating these changes as verified.
+blocked.
 
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**

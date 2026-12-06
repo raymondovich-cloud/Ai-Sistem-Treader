@@ -50,7 +50,7 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 - Risk quantity is calculated from 0.5% of current pre-entry equity and the stop distance, then constrained by 2x notional leverage and current instrument filters.
 - Reject a candidate entry if the stop is not protective relative to the next-candle executable entry, the rounded stop distance is zero/nonpositive, quantity is below minimum, or required risk metadata is unavailable.
 - The Stage 8.6 conservative intrabar arbitration applies. If stop and target are both touched in an unresolved candle, use the conservative outcome; liquidation priority remains as defined by the lifecycle runner.
-- Apply taker fees, 1 bp spread and 1 bp fixed impact independently to every actual fill, including partial fills and liquidation IOC fills. Both costs are per actual fill and are not multiplied by participation. Do not apply costs to unfilled quantity.
+- Apply taker fees, 1 bp spread and 1 bp fixed impact independently to every actual fill, including entry, protective exit, partial fills and liquidation IOC fills. Both costs are per actual fill and are not multiplied by participation. Each Fill records spread_bps and impact_bps separately. Do not apply costs to unfilled quantity.
 - Apply only explicit historical funding events while a position is open. Do not infer the historical configured funding interval from the observed 8-hour event cadence.
 - At the end of the evaluation window, close any remaining position using the documented end-of-data execution convention; record the convention and costs. Do not silently mark an open position as realized cash.
 - Every run must preserve trade/event-level output and reconcile the Decimal ledger.
@@ -107,16 +107,19 @@ NumPy RNG APIs.
   counts are equal; otherwise choose the currently underrepresented side.
   Counts change only for accepted entries. This keeps path side counts within
   one trade without consulting future market outcomes.
-- Store the path seed, PRNG version, candidate order, rejected timestamps,
-  accepted timestamps, side sequence, code revision and config hash in the
-  experiment artifact. Include PRNG and Fisher-Yates reference-vector tests.
+- Store the candidate-universe SHA-256, path seed, PRNG version, selected and
+  rejected timestamps in processing order, side sequence, code revision and
+  config hash in each path artifact. The complete permutation is reproducible
+  from the frozen candidate universe, PRNG version and path seed; it need not
+  be duplicated in every path report. Include PRNG and Fisher-Yates
+  reference-vector tests.
 
 This is a deliberately randomized control only. H1 remains fully deterministic
 and never imports or calls this module.
 
 
 - Build the candidate universe from verified, aligned 15m Last/Mark candles whose next 15m execution candle exists. No EMA warm-up is required. Structural data eligibility is frozen before path generation; stop geometry and risk filters are checked only after a timestamp and side are selected, using the next candle's executable open.
-- Each path consumes its Fisher-Yates candidate permutation. A candidate is selected only if its signal-candle open is strictly later than the previous trade's exit-candle open; stale candidates and candidates encountered while a position is open are skipped. This produces strictly chronological, non-overlapping entries. There is no preset trade count per path.
+- Each path consumes its Fisher-Yates candidate permutation. The simulator tracks the later of the previous processed candidate timestamp and the previous trade's exit-candle open; a new candidate must be strictly later than that timestamp. Candidates that would move the path backward in time, or fall while a position is open, are skipped. This produces strictly chronological, non-overlapping entries even when a selected candidate is later rejected. There is no preset trade count per path.
 - For each structurally eligible selected timestamp, assign a side with the balanced side rule in the frozen algorithm. A side is counted only if the stop/risk checks pass and the entry is accepted; LONG/SHORT counts therefore differ by at most one. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
 - Random timestamp/side selection is confined to this control. It must not be reused by H1 or alter H1's deterministic EMA-based signal rules.
 - The timestamp permutation, PRNG, path-seed derivation, and side-balancing algorithm are frozen above and implemented in src/backtesting/random_entry.py. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
