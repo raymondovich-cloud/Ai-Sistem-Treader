@@ -67,7 +67,8 @@ def _dataset(*, bars=5, funding=()):
 def test_random_entry_control_is_reproducible_and_runs_all_requested_paths():
     dataset = _dataset()
     first = run_random_entry_control(
-        dataset, code_revision="test-revision", path_count=5, master_seed=20261206
+        dataset, code_revision="test-revision", path_count=5, master_seed=20261206,
+        sample_size_per_path=4,
     )
     second = run_random_entry_control(
         dataset, code_revision="test-revision", path_count=5, master_seed=20261206
@@ -88,7 +89,8 @@ def test_random_entry_control_records_funding_open_collision_as_rejection():
         FundingSettlementEvent("funding-at-entry", INTERVAL, D("0.001"), D("50000")),
     ))
     result = run_random_entry_control(
-        dataset, code_revision="test-revision", path_count=1, master_seed=7
+        dataset, code_revision="test-revision", path_count=1, master_seed=7,
+        sample_size_per_path=4,
     )
     path = result["paths"][0]
     assert path["status"] == "completed"
@@ -105,3 +107,15 @@ def test_random_entry_rejects_non_positive_path_count():
 
     with pytest.raises(ValueError, match="path_count must be a positive integer"):
         run_random_entry_control(_dataset(), code_revision="test", path_count=0)
+
+
+
+def test_random_entry_rejects_sample_size_larger_than_candidate_universe():
+    import pytest
+    with pytest.raises(ValueError, match="sample_size cannot exceed"):
+        run_random_entry_control(
+            _dataset(bars=5),
+            code_revision="test",
+            path_count=1,
+            sample_size_per_path=1000,
+        )
