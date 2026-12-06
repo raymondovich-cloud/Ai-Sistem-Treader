@@ -308,6 +308,6 @@ The dynamic stop primitive, interval semantics, partial-entry re-anchoring and H
 - EMA/ATR extraction now rejects interval-label / interval-millisecond mismatches and supports only explicitly mapped Bybit candle intervals.
 - Added a direct parity test comparing extracted Decimal EMA/ATR decisions against actual legacy `run_backtest` trade entry timestamps and directions on the same deterministic OHLC fixture. The fixture ensures each position closes before the next signal, so no valid crossover is suppressed by the legacy one-position-at-a-time rule.
 - Added a lifecycle regression where a two-candle partial entry changes average entry price; the dynamic Stop Loss reanchors from the updated ledger VWAP and triggers at the outward tick-rounded level.
-- Python tests: **694 passed** (run `47673690647`). Python unit tests: **694 passed** (run `47673690598`).
+- Python tests: **694 passed** (run `47673875451`, commit `309d00eb35dd9953b715aaa117de09427c7bb35e`). Python unit tests: **694 passed** (run `47673875502`, same commit).
 
 This parity is a deterministic synthetic compatibility check, not a historical performance comparison. The old engine still uses float arithmetic and a different execution/accounting model; no profitability conclusion can be drawn from the parity test.
