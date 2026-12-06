@@ -715,3 +715,63 @@ def test_funding_bucket_uses_open_exclusive_close_inclusive_boundaries():
     assert tuple(item.event_id for item in _funding_in_bucket(events, 0, 300)) == (
         "f100", "f200", "f300"
     )
+
+
+
+def test_prevalidated_market_and_funding_windows_reuse_series_without_changing_lifecycle():
+    bars = (
+        market_bar(INTERVAL),
+        market_bar(2 * INTERVAL),
+        market_bar(3 * INTERVAL),
+    )
+    market = ValidatedExecutionMarketSeries(bars, INTERVAL)
+    funding = ValidatedFundingSeries((
+        FundingSettlementEvent(
+            "validated-funding",
+            2 * INTERVAL + INTERVAL // 2,
+            D("0.001"),
+            D("50000"),
+        ),
+    ))
+    result = run_unified_lifecycle_simulation(
+        intent=EntryIntent(INTERVAL, "LONG", D("0.010")),
+        market_bars=market,
+        market_bars_start_index=1,
+        interval_ms=INTERVAL,
+        ledger_config=ledger_config(),
+        partial_fill=partial_config(),
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("1900000"), take_profit_source="last_price"
+        ),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+        funding_events=funding,
+    )
+    assert result.status == "open_at_end"
+    assert result.funding_event_ids == ("validated-funding",)
+    assert result.ledger.final.signed_position_quantity == D("0.010")
+
+
+def test_prevalidated_market_series_rejects_gaps_and_wrong_intervals():
+    with pytest.raises(ValueError, match="continuous"):
+        ValidatedExecutionMarketSeries(
+            (market_bar(INTERVAL), market_bar(3 * INTERVAL)), INTERVAL
+        )
+    with pytest.raises(ValueError, match="interval-aligned"):
+        ValidatedExecutionMarketSeries((market_bar(INTERVAL + 1),), INTERVAL)
+
+
+def test_prevalidated_funding_series_rejects_duplicate_or_unordered_events():
+    with pytest.raises(ValueError, match="unique"):
+        ValidatedFundingSeries((
+            FundingSettlementEvent("same", INTERVAL, D("0"), D("50000")),
+            FundingSettlementEvent("same", 2 * INTERVAL, D("0"), D("50000")),
+        ))
+    with pytest.raises(ValueError, match="strictly ordered"):
+        ValidatedFundingSeries((
+            FundingSettlementEvent("later", 2 * INTERVAL, D("0"), D("50000")),
+            FundingSettlementEvent("earlier", INTERVAL, D("0"), D("50000")),
+        ))
