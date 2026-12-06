@@ -531,16 +531,18 @@ def run_unified_lifecycle_simulation(
     for row in rows:
         timestamp = row.last_price.timestamp_ms
         candle_end = timestamp + candle_interval_ms
+        # Boundary funding must be replayed after the preceding candle's
+        # close/intrabar events but before this candle's Mark Price open
+        # observation and any fills at the shared timestamp. For the first
+        # supplied candle there is no preceding row in this lifecycle slice,
+        # so this call posts that boundary event before the open observation.
+        # Later calls are idempotent because the prior candle already posted it.
+        append_funding_events(_funding_at_timestamp(funding, timestamp))
         events.append(MarkPriceEvent(
             event_id=f"lifecycle-mark-open-{timestamp}",
             timestamp_ms=timestamp,
             mark_price=row.mark_price.open,
         ))
-        # A funding event exactly at the first supplied candle open is a
-        # boundary settlement before any fill at that same timestamp. Later
-        # boundaries are normally posted at the end of the preceding candle;
-        # this call is idempotent and covers sliced lifecycle windows.
-        append_funding_events(_funding_at_timestamp(funding, timestamp))
 
         # Entry slices are attempted only while the entry order remains active.
         if (
