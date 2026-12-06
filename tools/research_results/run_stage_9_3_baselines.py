@@ -232,9 +232,22 @@ def main() -> None:
     parser.add_argument("--code-revision", default=os.environ.get("GITHUB_SHA", "working-tree-uncommitted"))
     args = parser.parse_args()
     report = run_frozen_bundle_baselines(args.archive, args.reference, code_revision=args.code_revision)
+    random_entry = report["baselines"]["RANDOM_ENTRY"]
+    details = random_entry.pop("path_details")
+    details_payload = json.dumps(details, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    compressed_details = gzip.compress(details_payload, mtime=0)
+    details_path = Path(args.random_entry_details_output)
+    details_path.parent.mkdir(parents=True, exist_ok=True)
+    details_path.write_bytes(compressed_details)
+    random_entry["path_details_artifact"] = {
+        "path": str(details_path),
+        "sha256": _sha256(compressed_details),
+        "size_bytes": len(compressed_details),
+        "compression": "gzip-json-mtime-zero",
+    }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
     print(json.dumps({
         "status": report["status"],
         "reference_dataset_id": report["reference_dataset_id"],
@@ -245,7 +258,6 @@ def main() -> None:
         "random_entry_paths": random_entry["aggregates"]["paths_requested"],
         "random_entry_details": str(details_path),
     }, ensure_ascii=False))
-
 
 if __name__ == "__main__":
     main()
