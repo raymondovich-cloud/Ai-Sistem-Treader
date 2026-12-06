@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (672 tests in each Python workflow). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (690 tests in each Python workflow). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
 
 **Current-status precedence:** this top-level status and the H2 implementation note below supersede older dated checkpoint sections. Those sections are retained as audit history, not current status.
 
@@ -33,13 +33,25 @@
 ### Engine consolidation — approved and in progress (2026-12-06)
 
 The user approved the execution contract in
-`docs/futures-core/engine-consolidation-step-0.md`. The first contract slice
-is implemented: `src/backtesting/strategy_contract.py` defines a normalized
-completed-candle decision, and the H1/H2 Validation runners convert their
-existing signal records through it before creating the lifecycle's
-`EntryIntent`. This is a boundary/interface change only; it does not change
-signal rules, sizing, fills, costs, funding, liquidation, ledger accounting,
-or any historical research result. H2 has not been run on historical data.
+`docs/futures-core/engine-consolidation-step-0.md`. The shared strategy
+contract is in place, and the legacy EMA/ATR signal generation has been
+extracted into `src/backtesting/ema_atr_strategy.py` using Decimal arithmetic.
+Its parity test compares crossover timestamps/directions and ATR stop
+distances against a frozen copy of the pre-extraction legacy calculations.
+
+The execution contract now carries an optional positive Decimal
+`stop_distance` from `StrategyDecision` to `EntryIntent`. The unified
+lifecycle derives a Last Price Stop Loss from the actual ledger average entry
+fill, rounding outward to tickSize (LONG down, SHORT up). Dynamic R-multiple
+targets use that rounded stop distance. H1/H2 do not supply this field and
+retain their existing signal-candle-extreme stops. The risk-sizing module also
+has an ATR-distance sizing helper anchored to an adverse estimated entry; it
+is a pre-trade estimate, while the lifecycle recalculates the protective stop
+from actual fills.
+
+An empty `ProtectiveExitConfig` is allowed only with explicit
+`allow_empty=True` for lifecycle-generated levels. Standalone protective
+simulation continues to require a real configured exit.
 
 The legacy path remains un-consolidated and must not be mistaken for the
 canonical lifecycle:
@@ -49,20 +61,26 @@ canonical lifecycle:
   and is not suitable as a second Stage 9 execution model.
 - `src/backtesting/cli.py` still imports that engine and currently passes
   `funding_rate_per_8h` to `BacktestConfig`, although that field does not exist;
-  the CLI therefore fails at configuration construction rather than providing
-  a valid supported run.
+  the CLI fails at configuration construction.
 - `src/backtesting/bundle_cli.py` and
   `.github/workflows/backtest-six-datasets.yml` also call the legacy engine.
   The six-dataset bundle is BTC/ETH/SOL Last Price OHLCV, not the paired
   Last/Mark + explicit Funding + metadata contract required by the lifecycle.
   Its one-minute Mark Price proxy used for Funding is not full Mark OHLC.
 
+GitHub Actions on `f0241de77d670d5ed2ad35eaf5377e499cf57d41` passed 690
+tests in both Python workflows (runs `47672821315` and `47672821368`).
+The first H1 Validation regression run after the signal-extraction/sizing
+changes passed (run `47672725501`) and changed only the report's
+`code_revision`; it ran before the final dynamic-stop lifecycle change and
+must be repeated after that change is frozen. No H2 historical evaluation
+has run.
+
 These CLI/workflow paths must be disabled or migrated only after their input
 contracts are corrected. Do not feed Last-only data into the lifecycle or
-synthesize Mark candles. The EMA/ATR signal logic is to be extracted and
-parity-tested separately from legacy execution. The legacy engine remains
-present until callers and regression coverage are safely migrated; physical
-deletion remains separately gated.
+synthesize Mark candles. The legacy engine remains present until callers and
+regression coverage are safely migrated; physical deletion remains separately
+gated.
 
 ### Stage 8.6 verification
 
