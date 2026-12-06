@@ -128,8 +128,11 @@ def run_buy_and_hold_baseline(
             isinstance(row.open_time_ms, bool)
             or not isinstance(row.open_time_ms, int)
             or row.open_time_ms < 0
-            or (previous >= 0 and row.open_time_ms - previous != 900_000)
         ):
+            raise ValueError("Buy & Hold candle timestamp must be a non-negative integer")
+        if previous >= 0 and row.open_time_ms <= previous:
+            raise ValueError("Buy & Hold candles must be strictly timestamp-ordered")
+        if previous >= 0 and row.open_time_ms - previous != 900_000:
             raise ValueError("Buy & Hold candles must be continuous 15m timestamps")
         for field in ("open", "high", "low", "close"):
             _positive_decimal(getattr(row, field), f"candle {field}")
