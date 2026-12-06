@@ -266,3 +266,15 @@ frozen-dataset run remains pending; do not treat synthetic tests as performance 
 - The repository-owned SplitMix64 v1 algorithm and SHA-256 path-seed derivation are runtime-independent; record their version, master seed, derived path seed, code revision and candidate-universe hash in every path artifact.
 
 Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, tested, run against the frozen dataset, and their outputs are committed with reproducibility metadata. Stage 9.4 remains blocked until that evidence is reviewed and Stage 9.3 is formally closed.
+
+
+### Random Entry path accounting details
+
+- A cancelled/expired entry with no position terminates at the close of its
+  final permitted attempt candle. The lifecycle must not scan later market
+  bars or funding events after an inactive flat entry order. This preserves
+  chronological equity snapshots across subsequent sampled candidates.
+- Each path reports partial-entry trade count and maximum drawdown duration
+  (peak-to-recovery or peak-to-latest-observation, in milliseconds), in
+  addition to completed trades, rejected/skipped candidates, unfilled entries,
+  liquidations, exposure, turnover, fees, spread, impact and funding.

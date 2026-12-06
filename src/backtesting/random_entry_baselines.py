@@ -137,6 +137,25 @@ def _distribution(values: Sequence[Decimal]) -> dict[str, str] | None:
     }
 
 
+
+def _max_drawdown_duration_ms(points: Sequence[tuple[int, Decimal]]) -> int:
+    if not points:
+        return 0
+    peak_equity = points[0][1]
+    peak_timestamp = points[0][0]
+    maximum_duration = 0
+    previous_timestamp = points[0][0]
+    for timestamp, equity in points[1:]:
+        if timestamp < previous_timestamp:
+            raise ValueError("equity timeline must be chronological")
+        if equity >= peak_equity:
+            maximum_duration = max(maximum_duration, timestamp - peak_timestamp)
+            peak_equity = equity
+            peak_timestamp = timestamp
+        previous_timestamp = timestamp
+    return max(maximum_duration, points[-1][0] - peak_timestamp)
+
+
 def _path_metrics(
     *,
     initial_equity: Decimal,
@@ -148,7 +167,9 @@ def _path_metrics(
     funding_cashflow: Decimal,
     turnover: Decimal,
     equity_curve: Sequence[Decimal],
+    equity_timeline: Sequence[tuple[int, Decimal]],
     completed_trades: int,
+    partial_entry_trades: int,
     accepted_entries: int,
     rejected_candidates: int,
     skipped_candidates: int,
@@ -173,7 +194,9 @@ def _path_metrics(
             str(net_pnl / Decimal(completed_trades)) if completed_trades else None
         ),
         "max_drawdown": str(maximum_drawdown(equity_curve)),
+        "max_drawdown_duration_ms": _max_drawdown_duration_ms(equity_timeline),
         "completed_trades": completed_trades,
+        "partial_entry_trades": partial_entry_trades,
         "accepted_entries": accepted_entries,
         "rejected_candidates": rejected_candidates,
         "skipped_candidates": skipped_candidates,
@@ -258,8 +281,9 @@ def run_random_entry_control(
         rng = SplitMix64(plan.rng_state_after_sampling)
         equity = _INITIAL_CAPITAL
         equity_curve: list[Decimal] = [equity]
+        equity_timeline: list[tuple[int, Decimal]] = [(dataset.start_time_ms, equity)]
         gross_pnl = fees_paid = spread_cost = impact_cost = funding_cashflow = turnover = _ZERO
-        completed_trades = accepted_entries = rejected_candidates = skipped_candidates = unfilled_entries = 0
+        completed_trades = accepted_entries = rejected_candidates = skipped_candidates = unfilled_entries = partial_entry_trades = 0
         liquidation_count = long_trades = short_trades = exposure_time_ms = 0
         accepted_longs = accepted_shorts = 0
         cursor = 0
@@ -403,6 +427,8 @@ def run_random_entry_control(
             equity = result.ledger.final.equity
             for snapshot in result.ledger.snapshots:
                 equity_curve.append(snapshot.equity)
+                if snapshot.timestamp_ms is not None:
+                    equity_timeline.append((snapshot.timestamp_ms, snapshot.equity))
             trade_net = equity - previous_equity
             trade_fees = result.ledger.final.fees_paid
             trade_funding = result.ledger.final.funding_cashflow
@@ -449,6 +475,8 @@ def run_random_entry_control(
                 failure = f"lifecycle did not reach a terminal flat state: {result.status}"
                 break
             completed_trades += 1
+            if result.filled_entry_quantity < result.normalized_entry_quantity:
+                partial_entry_trades += 1
             if side == "LONG":
                 long_trades += 1
             else:
@@ -474,6 +502,7 @@ def run_random_entry_control(
                 "entry_order_status": result.entry_order_status,
                 "requested_quantity": str(quantity),
                 "filled_entry_quantity": str(result.filled_entry_quantity),
+                "partial_entry": result.filled_entry_quantity < result.normalized_entry_quantity,
                 "average_entry_fill_price": str(
                     sum((fill.quantity * fill.execution_price for fill in result.entry_fills), _ZERO)
                     / result.filled_entry_quantity
@@ -515,7 +544,9 @@ def run_random_entry_control(
             funding_cashflow=funding_cashflow,
             turnover=turnover,
             equity_curve=equity_curve,
+            equity_timeline=equity_timeline,
             completed_trades=completed_trades,
+            partial_entry_trades=partial_entry_trades,
             accepted_entries=accepted_entries,
             rejected_candidates=rejected_candidates,
             skipped_candidates=skipped_candidates,
@@ -550,8 +581,8 @@ def run_random_entry_control(
             completed_metrics.append(metrics)
 
     metric_names = (
-        "final_equity", "net_return", "max_drawdown",
-        "net_expectancy_per_completed_trade", "completed_trades",
+        "final_equity", "net_return", "max_drawdown", "max_drawdown_duration_ms",
+        "net_expectancy_per_completed_trade", "completed_trades", "partial_entry_trades",
         "skipped_candidates",
         "fees_paid", "spread_cost", "impact_cost", "funding_cashflow",
     )

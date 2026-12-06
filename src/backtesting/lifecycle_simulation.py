@@ -432,8 +432,12 @@ def run_unified_lifecycle_simulation(
 
     first_open = parents[0].last_price.timestamp_ms
     final_close = parents[-1].last_price.timestamp_ms + interval_ms
-    funding = _validate_funding(
-        funding_events, first_open_ms=first_open, final_close_ms=final_close
+    funding = (
+        funding_events.window(first_open_ms=first_open, final_close_ms=final_close)
+        if isinstance(funding_events, ValidatedFundingSeries)
+        else _validate_funding(
+            funding_events, first_open_ms=first_open, final_close_ms=final_close
+        )
     )
 
     events: list[LedgerEvent] = []
@@ -526,6 +530,33 @@ def run_unified_lifecycle_simulation(
 
         ledger = refresh_ledger()
         snapshot = ledger.final
+        if (
+            snapshot.signed_position_quantity == _ZERO
+            and entry_remaining > _ZERO
+            and (entry_cancelled or entry_expired)
+        ):
+            # A flat, cancelled/expired entry has no remaining lifecycle.
+            # Stop at the order's expiry boundary so a later sampled candidate
+            # never follows market events that were consumed only by this idle order.
+            for funding_event in _funding_in_bucket(funding, timestamp, candle_end):
+                if funding_event.event_id in processed_funding_ids:
+                    raise ValueError("funding event would be processed more than once")
+                events.append(funding_event)
+                processed_funding.append(funding_event.event_id)
+                processed_funding_ids.add(funding_event.event_id)
+            events.append(MarkPriceEvent(
+                event_id=f"lifecycle-mark-close-{candle_end}",
+                timestamp_ms=candle_end,
+                mark_price=row.mark_price.close,
+            ))
+            ledger = refresh_ledger()
+            if entry_cancelled:
+                terminal_status = "unfilled"
+                transition(candle_end, "UNFILLED", "entry_order_cancelled_without_position")
+            else:
+                terminal_status = "expired"
+                transition(candle_end, "EXPIRED", "entry_order_expired_without_position")
+            break
         if snapshot.signed_position_quantity != _ZERO and lifecycle_state == "ENTRY_PENDING":
             transition(timestamp, "POSITION_OPEN", "first_entry_fill")
 

@@ -137,3 +137,13 @@ def test_random_entry_maps_epoch_timestamps_relative_to_dataset_start():
         path["selected_timestamps_ms"][0] >= start
         for path in result["paths"]
     )
+
+
+
+def test_max_drawdown_duration_measures_peak_to_recovery_or_latest_point():
+    from src.backtesting.random_entry_baselines import _max_drawdown_duration_ms
+
+    assert _max_drawdown_duration_ms((
+        (0, D("100")), (10, D("90")), (20, D("100")), (30, D("95")),
+    )) == 20
+    assert _max_drawdown_duration_ms(((0, D("100")), (30, D("90")))) == 30

@@ -1208,3 +1208,12 @@ JSON file containing full path-level details. GitHub Actions timeout is
 implementation commit `ebb523adf16fac9d680222b6a1ffb23b13755e94`; the
 full 1,000 × 1,000 reference-data run is pending and no performance conclusion
 has been produced. Stage 9.3 remains open; H1 remains blocked.
+
+
+The lifecycle now terminates an unfilled flat entry at the configured order
+expiry/cancellation boundary rather than scanning the remainder of the
+historical series. This prevents a later candidate from following future
+market snapshots consumed by an already inactive order. Validated funding
+series are windowed by binary search without re-copying/revalidating all
+2,190 events for every simulated trade. Random Entry path metrics include
+partial-entry trades and maximum drawdown duration.

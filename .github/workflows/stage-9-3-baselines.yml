@@ -1,5 +1,9 @@
 name: Stage 9.3 control baselines
 
+concurrency:
+  group: stage-9-3-control-baselines
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]

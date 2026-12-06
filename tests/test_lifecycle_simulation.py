@@ -777,3 +777,46 @@ def test_prevalidated_funding_series_rejects_duplicate_or_unordered_events():
             FundingSettlementEvent("later", 2 * INTERVAL, D("0"), D("50000")),
             FundingSettlementEvent("earlier", INTERVAL, D("0"), D("50000")),
         ))
+
+
+
+def test_unfilled_entry_stops_at_expiry_without_scanning_later_market_data():
+    rows = tuple(
+        market_bar(timestamp, volume="0")
+        for timestamp in (
+            INTERVAL, 2 * INTERVAL, 3 * INTERVAL,
+            4 * INTERVAL, 5 * INTERVAL, 6 * INTERVAL,
+        )
+    )
+    funding = (
+        FundingSettlementEvent(
+            "funding-after-entry-expiry", 5 * INTERVAL,
+            D("0.001"), D("50000"),
+        ),
+    )
+    result = run(
+        bars=rows,
+        partial=partial_config(max_candles=3),
+        funding=funding,
+    )
+    assert result.status == "expired"
+    assert result.entry_order_status == "expired"
+    assert result.filled_entry_quantity == D("0")
+    assert result.funding_event_ids == ()
+    assert result.ledger.final.timestamp_ms == 4 * INTERVAL
+    assert result.transitions[-1].cause == "entry_order_expired_without_position"
+
+
+def test_validated_funding_series_uses_the_same_exclusive_inclusive_window():
+    from src.backtesting.lifecycle_simulation import ValidatedFundingSeries
+
+    events = ValidatedFundingSeries((
+        FundingSettlementEvent("before", INTERVAL, D("0.001"), D("50000")),
+        FundingSettlementEvent("inside", 2 * INTERVAL, D("0.001"), D("50000")),
+        FundingSettlementEvent("end", 3 * INTERVAL, D("0.001"), D("50000")),
+        FundingSettlementEvent("after", 4 * INTERVAL, D("0.001"), D("50000")),
+    ))
+    window = events.window(
+        first_open_ms=INTERVAL, final_close_ms=3 * INTERVAL
+    )
+    assert tuple(item.event_id for item in window) == ("inside", "end")
