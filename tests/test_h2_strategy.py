@@ -159,22 +159,30 @@ def test_h2_features_exclude_signal_candle_and_future_candles():
         candles_15m=validated, features=features, index_15m=32,
     )
 
-    mutated = list(rows)
-    mutated[32] = candle(
+    changed_signal_candle = list(rows)
+    changed_signal_candle[32] = candle(
         32, open_price="101", high="1000", low="1", close="999",
         volume="999999",
     )
-    mutated[33] = candle(
+    changed_rows, changed_features = build_h2_features(changed_signal_candle)
+    # The signal candle changes the signal inputs, but cannot contaminate its
+    # own prior-only Donchian and volume reference features.
+    assert changed_features.prior_high_32[32] == features.prior_high_32[32]
+    assert changed_features.prior_low_32[32] == features.prior_low_32[32]
+    assert changed_features.prior_mean_volume_20[32] == features.prior_mean_volume_20[32]
+    assert changed_features.prior_high_32[32] == D("101")
+    assert changed_features.prior_mean_volume_20[32] == D("100")
+
+    changed_future = list(rows)
+    changed_future[33] = candle(
         33, open_price="100", high="2000", low="1", close="1500",
         volume="999999",
     )
-    changed_rows, changed_features = build_h2_features(mutated)
-    changed = evaluate_h2_signal(
-        candles_15m=changed_rows, features=changed_features, index_15m=32,
+    future_rows, future_features = build_h2_features(changed_future)
+    future_signal = evaluate_h2_signal(
+        candles_15m=future_rows, features=future_features, index_15m=32,
     )
-    assert changed == original
-    assert features.prior_high_32[32] == D("101")
-    assert features.prior_mean_volume_20[32] == D("100")
+    assert future_signal == original
 
 
 def test_h2_rejects_gaps_wrong_symbol_invalid_volume_and_misaligned_data():
