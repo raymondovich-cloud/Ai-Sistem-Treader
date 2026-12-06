@@ -68,6 +68,8 @@ def calculate_risk_limited_quantity(
         return None, None, "risk_tiers_unavailable"
     if not instrument.tick_size > _ZERO or not instrument.qty_step > _ZERO:
         return None, None, "invalid_instrument_steps"
+    if max_leverage < instrument.min_leverage or max_leverage > instrument.max_leverage:
+        return None, None, "configured_leverage_outside_instrument_limits"
     if not instrument.min_price <= stop_price <= instrument.max_price:
         return None, None, "stop_outside_price_filters"
     if stop_price % instrument.tick_size != _ZERO:
