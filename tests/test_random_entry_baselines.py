@@ -83,7 +83,7 @@ def test_random_entry_control_is_reproducible_and_runs_all_requested_paths():
     assert all(path["metrics"]["open_at_end"] == 0 for path in first["paths"])
 
 
-def test_random_entry_control_records_funding_open_collision_as_rejection():
+def test_random_entry_allows_funding_first_at_candidate_entry_boundary():
     from src.backtesting.ledger import FundingSettlementEvent
 
     dataset = _dataset(funding=(
@@ -95,10 +95,11 @@ def test_random_entry_control_records_funding_open_collision_as_rejection():
     )
     path = result["paths"][0]
     assert path["status"] == "completed"
-    assert path["metrics"]["rejected_candidates"] >= 1
     assert path["candidate_decisions"][0]["signal_timestamp_ms"] == 0
-    assert path["candidate_decisions"][0]["reason"] == "funding_at_possible_entry_fill_timestamp"
-    assert path["metrics"]["accepted_entries"] >= 0
+    assert path["candidate_decisions"][0]["decision"] == "accepted"
+    assert path["trades"][0]["funding_event_ids"] == ["funding-at-entry"]
+    assert path["trades"][0]["funding_cashflow"] == "0"
+    assert path["metrics"]["accepted_entries"] == 1
 
 
 def test_random_entry_rejects_non_positive_path_count():
