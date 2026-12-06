@@ -147,3 +147,4 @@ def test_max_drawdown_duration_measures_peak_to_recovery_or_latest_point():
         (0, D("100")), (10, D("90")), (20, D("100")), (30, D("95")),
     )) == 20
     assert _max_drawdown_duration_ms(((0, D("100")), (30, D("90")))) == 30
+    assert _max_drawdown_duration_ms(((0, D("100")), (10, D("101")), (20, D("102")))) == 0
