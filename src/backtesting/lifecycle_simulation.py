@@ -7,9 +7,10 @@ matching-engine replica.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal, Mapping, Sequence
 
+from src.backtesting.bybit_market_data import InstrumentMetadata
 from src.backtesting.integrated_simulation import EntryIntent
 from src.backtesting.intrabar_arbitration import (
     IntrabarArbitrationPolicy,
@@ -190,7 +191,7 @@ def _dynamic_take_profit_config(
     protective: ProtectiveExitConfig,
     side: PositionSide,
     average_entry_price: Decimal,
-    instrument,
+    instrument: InstrumentMetadata,
     risk_multiple: Decimal | None,
 ) -> ProtectiveExitConfig:
     if risk_multiple is None:
@@ -208,9 +209,8 @@ def _dynamic_take_profit_config(
         if side == "LONG"
         else average_entry_price - risk_distance * risk_multiple
     )
-    rounding = ROUND_FLOOR if side == "LONG" else ROUND_CEILING
     target = (
-        (raw_target / instrument.tick_size).to_integral_value(rounding=rounding)
+        (raw_target / instrument.tick_size).to_integral_value(rounding=ROUND_HALF_UP)
         * instrument.tick_size
     )
     if not instrument.min_price <= target <= instrument.max_price:
@@ -256,6 +256,8 @@ def run_unified_lifecycle_simulation(
             raise ValueError("dynamic and static Take Profit cannot be configured together")
         if protective.stop_loss_price is None:
             raise ValueError("dynamic Take Profit requires a Stop Loss")
+    if not isinstance(close_at_end, bool):
+        raise ValueError("close_at_end must be a boolean")
     if partial_fill.fee_rate != ledger_config.taker_fee_rate:
         raise ValueError("entry/protective fee_rate must match ledger taker_fee_rate")
 
