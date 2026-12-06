@@ -202,8 +202,10 @@ been independently observed to use this exact internal event sequence.
    strictly inside a 15m candle is rejected; OHLC cannot establish its order
    relative to intrabar fills, stops, targets or liquidation.
 3. For an event at candle boundary T, all modeled intrabar events belonging
-   to the preceding candle are processed first. Funding is then posted at T
-   against the position remaining after those events.
+   to the preceding candle are processed first, followed by that candle's
+   Mark Price close observation. Funding is then posted at T against the
+   position remaining after those events and uses the exact settlement Mark
+   Price. The next candle's Mark Price open observation and fills follow.
 4. Funding is processed before any fill or liquidation settlement carrying
    the same boundary timestamp in the next candle. Ledger replay enforces
    that ordering. If a same-timestamp fill or liquidation settlement appears
