@@ -49,6 +49,7 @@ class EntryIntent:
     signal_candle_open_ms: int
     side: PositionSide
     quantity: Decimal
+    stop_distance: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.signal_candle_open_ms, int) or self.signal_candle_open_ms < 0:
@@ -57,6 +58,13 @@ class EntryIntent:
             raise ValueError("entry side must be LONG or SHORT")
         if not isinstance(self.quantity, Decimal) or not self.quantity.is_finite() or self.quantity <= _ZERO:
             raise ValueError("entry quantity must be a finite positive Decimal")
+        if self.stop_distance is not None:
+            if (
+                not isinstance(self.stop_distance, Decimal)
+                or not self.stop_distance.is_finite()
+                or self.stop_distance <= _ZERO
+            ):
+                raise ValueError("entry stop_distance must be a finite positive Decimal")
 
 
 @dataclass(frozen=True, slots=True)
