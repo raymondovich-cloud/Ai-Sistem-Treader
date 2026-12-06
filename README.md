@@ -34,7 +34,7 @@ Paper trading, testnet и live execution не начинаются автома�
 
 1. **Stage 8.6 — закрыт.** Единый Decimal lifecycle runner интегрирован в `main`; synthetic и real-history LONG/SHORT сценарии проходят через него. Ограничения модели зафиксированы выше.
 2. **Stage 9.0 — закрыт.** 730-дневная база прошла проверку покрытия, дублей, синхронизации Last/Mark, Decimal-агрегации и SHA-256. Ограничения исторических Funding interval и Risk Limit зафиксированы.
-3. **Stage 9.1 — в работе.** Утвердить фальсифицируемую гипотезу, правила LONG/SHORT/NO_TRADE и численные критерии успеха/отказа. Реализация стратегий запрещена до утверждения спецификации. [Stage 9 Research Protocol](docs/futures-core/stage-9-research-protocol.md).
+3. **Stage 9.1 — в работе.** Утвердить фальсифицируемую гипотезу, правила LONG/SHORT/NO_TRADE и численные критерии успеха/отказа. Реализация стратегий запрещена до утверждения спецификации. [Протокол Stage 9](docs/futures-core/stage-9-research-protocol.md) · [Черновик гипотезы 9.1](docs/futures-core/stage-9.1-hypothesis-spec.md).
 4. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
 
 Testnet и live execution не входят в текущий этап и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности.
