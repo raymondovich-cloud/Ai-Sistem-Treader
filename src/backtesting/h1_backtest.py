@@ -168,6 +168,8 @@ def run_h1_validation_backtest(
     gross_pnl = fees_paid = spread_cost = impact_cost = funding_cashflow = turnover = _ZERO
     completed_trades = accepted_signals = rejected_signals = unfilled_entries = 0
     long_trades = short_trades = liquidation_count = 0
+    winning_trades = losing_trades = breakeven_trades = 0
+    gross_winning_pnl = gross_losing_pnl = _ZERO
     no_trade_reasons: dict[str, int] = {}
     risk_rejections: dict[str, int] = {}
     trades: list[dict[str, Any]] = []
@@ -301,6 +303,14 @@ def run_h1_validation_backtest(
             raise RuntimeError(f"H1 lifecycle did not reach a terminal state: {result.status}")
 
         completed_trades += 1
+        if trade_net > _ZERO:
+            winning_trades += 1
+            gross_winning_pnl += trade_net
+        elif trade_net < _ZERO:
+            losing_trades += 1
+            gross_losing_pnl += abs(trade_net)
+        else:
+            breakeven_trades += 1
         long_trades += int(side == "LONG")
         short_trades += int(side == "SHORT")
         first_entry_ms = min(fill.timestamp_ms for fill in result.entry_fills)
@@ -393,6 +403,19 @@ def run_h1_validation_backtest(
         "turnover_usdt": str(turnover),
         "max_drawdown": str(maximum_drawdown(equity_curve)),
         "completed_trades": completed_trades,
+        "winning_trades": winning_trades,
+        "losing_trades": losing_trades,
+        "breakeven_trades": breakeven_trades,
+        "gross_winning_net_pnl": str(gross_winning_pnl),
+        "gross_losing_net_pnl": str(gross_losing_pnl),
+        "profit_factor": (
+            str(gross_winning_pnl / gross_losing_pnl)
+            if gross_losing_pnl > _ZERO else None
+        ),
+        "profit_factor_status": (
+            "DEFINED" if gross_losing_pnl > _ZERO
+            else "NO_LOSING_TRADES" if completed_trades else "NO_COMPLETED_TRADES"
+        ),
         "accepted_signals": accepted_signals,
         "rejected_signals": rejected_signals,
         "unfilled_entries": unfilled_entries,
