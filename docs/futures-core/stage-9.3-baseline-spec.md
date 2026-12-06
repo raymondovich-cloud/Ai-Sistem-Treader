@@ -3,7 +3,7 @@
 **Status:** SPECIFICATION FROZEN; Stage 9.3 controls implemented, tested, executed and reproducibly verified; Stage 9.3 CLOSED (2026-12-06).  
 **Approval:** User approved the parameter package on 2026-12-06.  
 **Reference dataset:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.  
-**Scope:** Offline research only. No H1 implementation, parameter tuning, paper trading, testnet, private API, or live orders.
+**Scope:** Offline control experiments only. H1 is a separate hypothesis and is not part of Stage 9.3 control calculations. No H1 parameter tuning, paper trading, testnet, private API, or live orders.
 
 ## 1. Purpose and separation
 
@@ -326,7 +326,7 @@ been added to the workflow; final reproducibility acceptance was completed by ru
 - Buy & Hold is spot-like descriptive exposure and is not directly comparable to leveraged perpetual controls.
 - The repository-owned SplitMix64 v1 algorithm and SHA-256 path-seed derivation are runtime-independent; record their version, master seed, derived path seed, code revision and candidate-universe hash in every path artifact.
 
-Stage 9.3 is **COMPLETE (2026-12-06)**. All three controls are implemented, tested, run against the frozen dataset, committed with reproducibility metadata, and independently repeat-verified in Section 10. Stage 9.4 is the next gate, but H1 implementation waits until chronological split boundaries, walk-forward fold schedule and bootstrap block length are frozen.
+Stage 9.3 is **COMPLETE (2026-12-06)**. All three controls are implemented, tested, run against the frozen dataset, committed with reproducibility metadata, and independently repeat-verified in Section 10. The later Protocol 0.2.0 freeze superseded the original wait condition; H1 implementation is now tracked separately under Stage 9.4.
 
 
 ### Random Entry path accounting details
@@ -427,8 +427,7 @@ Both Python CI workflows passed 632 tests; Pages build succeeded.
 
 The control result remains strongly negative for Random Entry under the
 frozen assumptions. This is a valid negative control result, not an H1
-performance conclusion. Stage 9.4 is the next gate, but H1 implementation
-and performance evaluation have not started. Before them, freeze chronological
-train/validation/test boundaries, walk-forward fold schedule and bootstrap
-block length. Stage 9.4 must enforce signal at candle N close and earliest
-execution at candle N+1 open, with explicit no-lookahead regression tests.
+performance conclusion. H1 signal, shared Decimal risk sizing and a
+Validation-only lifecycle runner are now implemented under Stage 9.4. The
+frozen Test remains excluded; no H1 full-data performance result is included
+in this control specification.
