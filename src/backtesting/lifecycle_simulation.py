@@ -6,6 +6,7 @@ matching-engine replica.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from typing import Literal, Mapping, Sequence
@@ -195,7 +196,9 @@ def _funding_in_bucket(
     start_ms: int,
     end_ms: int,
 ) -> tuple[FundingSettlementEvent, ...]:
-    return tuple(item for item in funding if start_ms < item.timestamp_ms <= end_ms)
+    start_index = bisect_right(funding, start_ms, key=lambda item: item.timestamp_ms)
+    end_index = bisect_right(funding, end_ms, key=lambda item: item.timestamp_ms)
+    return tuple(funding[start_index:end_index])
 
 
 def _selected_protective_config(
@@ -237,8 +240,9 @@ def _dynamic_take_profit_config(
         if side == "LONG"
         else average_entry_price - risk_distance * risk_multiple
     )
+    target_rounding = ROUND_CEILING if side == "LONG" else ROUND_FLOOR
     target = (
-        (raw_target / instrument.tick_size).to_integral_value(rounding=ROUND_HALF_UP)
+        (raw_target / instrument.tick_size).to_integral_value(rounding=target_rounding)
         * instrument.tick_size
     )
     if not instrument.min_price <= target <= instrument.max_price:
