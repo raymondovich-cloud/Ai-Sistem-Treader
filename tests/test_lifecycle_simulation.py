@@ -790,7 +790,7 @@ def test_unfilled_entry_stops_at_expiry_without_scanning_later_market_data():
     )
     funding = (
         FundingSettlementEvent(
-            "funding-after-entry-expiry", 5 * INTERVAL,
+            "funding-at-flat-expiry-boundary", 4 * INTERVAL,
             D("0.001"), D("50000"),
         ),
     )
