@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 baseline specification frozen and implementation in progress  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 is next  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.1.0  
 **Prepared:** 2026-12-05
@@ -166,7 +166,7 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
-4. **9.3 Baselines — IN PROGRESS:** approved execution/cost/risk assumptions and control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). Implement/evaluate NO_TRADE, descriptive Buy & Hold, and 1,000 reproducible Random Entry paths; Stage 9.3 closes only after tests and output artifacts pass review.
+4. **9.3 Baselines — COMPLETE:** NO_TRADE, descriptive Buy & Hold and 1,000 Random Entry paths completed on the frozen reference. Run #42 passed with 1,000/1,000 paths and zero failures. Original and repeat path artifacts match under a versioned semantic SHA-256 that excludes only the per-path code-revision provenance field; all trading, event and financial fields remain covered. Details and artifact hashes are in [the Stage 9.3 specification](stage-9.3-baseline-spec.md) and [audit findings](audit-findings.md).
 5. **9.4 Backtest:** implement the approved deterministic signals and lifecycle evaluation; signal at close N, earliest execution at open N+1, with no lookahead.
 6. **9.5–9.6 Chronological validation:** freeze train/validation/test splits, open final test once, and conduct walk-forward evaluation.
 7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
@@ -219,3 +219,23 @@ of the earlier 403 or bypass regional restrictions.
 
 Stage 9 is offline historical research. Public market-data downloads only. No private API credentials, private account reads, order placement, testnet, paper trading, or live trading are introduced by this stage protocol. Paper trading remains a later, separately gated stage after Stage 9 review and explicit user decision.
 \n\nStage 9.3 assumptions were approved by the user on 2026-12-06. The specification fixes initial capital, per-trade risk budget, leverage cap, fee/spread/impact scenarios, funding settlement-price convention, random path count/seed, control definitions, output fields, and acceptance checks. See [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). The approved assumptions do not eliminate limitations in historical Risk Limit, funding-interval, account-specific fee, or order-book spread/impact evidence.\n
+
+### Stage 9.3 closure record (2026-12-06)
+
+Stage 9.3 passed its implementation, test, full-run and reproducibility
+criteria. Run #42 (`47653799523`) completed all three controls; Random Entry
+completed 1,000/1,000 paths with zero failures. The full report is committed
+in `research-results/baselines/stage-9.3-control-baselines.v2.json`.
+Detailed path artifact ID `15990147388` is retained until 2027-03-06.
+The semantic checksum over every ordered path record, excluding only
+`code_revision`, is
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+The raw gzip SHA-256 is
+`902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`.
+Both Python CI workflows passed 632 tests and Pages build succeeded.
+
+Stage 9.4 is now unblocked. Its scope is limited to the approved H1
+signal-timing contract and no-lookahead backtest: a signal formed at the
+close of candle N may execute no earlier than the open of candle N+1.
+Chronological train/validation/test design remains the subsequent Stage
+9.5–9.6 gate; no final test is opened during Stage 9.4.
