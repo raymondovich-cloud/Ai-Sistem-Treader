@@ -175,3 +175,11 @@ def test_ema_atr_strategy_rejects_non_decimal_and_invalid_volume():
         generate_ema_atr_decisions(
             tuple(candles), interval_ms=900_000, fast_ema=2, slow_ema=3, atr_period=2,
         )
+
+
+def test_ema_atr_strategy_rejects_interval_label_mismatch():
+    candles = make_candles(["100", "101", "102", "103", "104", "105"])
+    with pytest.raises(ValueError, match="interval label"):
+        generate_ema_atr_decisions(
+            candles, interval_ms=300_000, fast_ema=2, slow_ema=3, atr_period=2,
+        )
