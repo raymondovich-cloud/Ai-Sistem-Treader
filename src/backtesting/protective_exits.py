@@ -52,8 +52,6 @@ class ProtectiveExitConfig:
                     raise ValueError(f"{name} price must be a finite positive Decimal")
                 if source not in ("last_price", "mark_price"):
                     raise ValueError(f"{name} source must be last_price or mark_price")
-        if self.stop_loss_price is None and self.take_profit_price is None:
-            raise ValueError("at least one protective exit must be configured")
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +133,8 @@ def simulate_protective_exit_candle(
     remaining actual open position quantity, never the requested entry quantity.
     """
     _validate_instrument(instrument)
+    if protective.stop_loss_price is None and protective.take_profit_price is None and not state.active:
+        raise ValueError("at least one static protective exit must be configured")
     if side not in ("LONG", "SHORT"):
         raise ValueError("side must be LONG or SHORT")
     if not isinstance(open_position_quantity, Decimal) or not open_position_quantity.is_finite() or open_position_quantity < _ZERO:
