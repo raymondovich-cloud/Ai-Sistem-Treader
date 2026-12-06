@@ -29,8 +29,8 @@ def test_loads_exact_frozen_730_day_reference_bundle():
     assert len(dataset.funding_events) == 2_190
     assert len(dataset.risk_tiers) == 35
     assert dataset.instrument.symbol == "BTCUSDT"
-    assert dataset.instrument.tick_size.as_tuple().exponent == -1
-    assert dataset.instrument.qty_step.as_tuple().exponent == -3
+    assert dataset.instrument.tick_size == __import__("decimal").Decimal("0.10")
+    assert dataset.instrument.qty_step == __import__("decimal").Decimal("0.001")
     assert dataset.funding_events[0].mark_price == dataset.mark_price_15m[0].open
     assert len(dataset.candidate_universe_sha256) == 64
 
