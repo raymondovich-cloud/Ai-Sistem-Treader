@@ -1,6 +1,6 @@
 # Stage 9.4 — Engine consolidation: Step 0 execution contract
 
-**Status:** APPROVED — user confirmed the Step 0 contract on 2026-12-06. Implementation authorized within the stated scope.  
+**Status:** APPROVED — runtime consolidation implementation completed within the approved scope on 2026-12-06. The legacy float engine remains as a test-only reference; physical deletion requires separate approval.  
 **Prepared:** 2026-12-06  
 **Target branch:** `main`  
 **Scope:** Research/backtesting engine consolidation only  
@@ -12,7 +12,7 @@ This document defines the execution contract approved by the user on 2026-12-06.
 
 The repository currently has two execution paths:
 
-- Legacy `src/backtesting/engine.py`: float-based EMA/ATR strategy and backtester, retained only as a parity-test reference. `cli.py` and `bundle_cli.py` are fail-closed stubs; the obsolete bundle data adapters have been removed.
+- Legacy `src/backtesting/engine.py`: float-based EMA/ATR strategy and backtester, retained only as an explicit compatibility-test reference. It is no longer exported by `src/backtesting/__init__.py`; no runtime module under `src/` or `tools/` imports it, enforced by a regression test. `cli.py` and `bundle_cli.py` are fail-closed stubs; the obsolete bundle data adapters have been removed.
 - Decimal lifecycle path: strategy signals are passed to `src/backtesting/lifecycle_simulation.py`; H1, H2 and Random Entry use this path.
 
 The target architecture is one canonical trade-execution and accounting implementation: the existing Decimal lifecycle runner. Strategy logic remains separate from execution. The legacy engine must not remain a second implementation of fills, fees, funding, margin, liquidation or trade accounting.
@@ -269,7 +269,7 @@ these commits.
 
 ## Implementation progress — EMA/ATR extraction and dynamic Stop Loss (2026-12-06)
 
-**Status: signal extraction, sizing primitive and lifecycle support implemented; legacy CLI/workflow paths are disabled; full engine consolidation remains open.**
+**Status: functional runtime consolidation complete. H1/H2/Random Entry use the Decimal lifecycle; legacy CLI/workflow paths are disabled; the float engine is not exported or imported by runtime source and remains only as a compatibility-test reference.**
 
 - Added `src/backtesting/ema_atr_strategy.py`: Decimal EMA and Wilder ATR signal generation. It emits normalized `StrategyDecision` records only; it does not size, fill, or account.
 - Added parity tests against a frozen copy of the pre-extraction legacy EMA/ATR calculation. The test compares crossover timestamps/directions and ATR stop distances. Future-candle invariance and timestamp/data-quality checks are also covered.
@@ -344,4 +344,16 @@ Historical status at the time of this note: the one-trade parity test initially 
 - The post-dynamic-stop Stage 9.3 semantic regression completed successfully: workflow run 47673337441, code revision 87fbb119ca23513d80ceac9169cd46bc0b2a9b77, 1,000/1,000 Random Entry paths, zero failures. Semantic SHA-256 exactly matches the approved baseline: ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73. Report committed to research-results/baselines/stage-9.3-control-baselines.v2.json; artifact ID 15998617112.
 - H1 Validation plus six walk-forward folds remain verified after dynamic-stop lifecycle changes (run 47673109858); H1 disposition and metrics unchanged.
 
-**Remaining:** the legacy engine is retained as a float reference only. The controlled parity tests do not establish equivalence under Stage 9.3 spread/impact, partial fills, Funding, Mark/Last divergence, liquidation, or historical portfolio paths. Full consolidation is not complete, and physical deletion of engine.py remains separately gated. H2 Validation and final-Test access remain unauthorized.
+**Closure:** the approved runtime consolidation contract is satisfied: one canonical Decimal lifecycle execution/accounting path remains active; legacy CLI and bundle entry points fail closed; the six-dataset workflow is disabled; the old bundle adapters are removed; the legacy engine is not exported and has no runtime source/tool imports. It remains in the repository solely as an explicit compatibility-test reference. The synthetic parity tests do not establish equivalence under Stage 9.3 spread/impact, partial fills, Funding, Mark/Last divergence, liquidation or historical portfolio paths. Physical deletion of engine.py remains separately gated. H2 Validation and final-Test access remain unauthorized.
+
+
+## Runtime consolidation closure (2026-12-06)
+
+- The package root no longer exports BacktestConfig, BacktestResult or run_backtest from the legacy float engine.
+- Static repository audit covered all 52 Python modules under src/ and all four Python research tools. No runtime source/tool module imports src.backtesting.engine. A pytest regression guard now enforces this boundary.
+- Legacy single-dataset and six-dataset CLI entry points fail closed; the six-dataset Actions workflow is disabled. The obsolete Last-only parser and one-minute Mark Price Funding proxy adapter were removed.
+- Canonical H1, H2 and Random Entry research execution continues through the Decimal lifecycle path. The legacy engine remains directly importable only as a compatibility reference for tests; it has not been physically deleted.
+- Python tests: 696 passed (run 47676444257). Python unit tests: 696 passed (run 47676444213), commit 21077099bb3b8565e1f6f0d7d767ca8a05c9912a.
+- Post-dynamic-stop Stage 9.3 semantic regression passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six walk-forward folds remain unchanged and rejected. H2 historical Validation and final-Test access remain untouched.
+
+This closes functional runtime consolidation within the approved scope. It does not claim full historical parity between the legacy float engine and the Decimal lifecycle. Physical deletion of the legacy module remains a separate user-approval boundary.
