@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculation functions are implemented and covered by CI, but the controls have not yet been run against the frozen ZIP; the integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. The loader's integration test validates the real committed archive in CI. The baseline calculations have not yet been executed/reported against that archive; the integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -69,15 +69,21 @@ additional baseline metrics; commit
 11f1a5963065cbb5025d5b54a1f712f6e82cec37 separates unordered timestamps from
 gapped series in fail-closed validation.
 
-GitHub Actions on commit 11f1a5963065cbb5025d5b54a1f712f6e82cec37:
-- Python tests: 572 passed.
-- Python unit tests: 572 passed.
-- Pages build and deployment: success.
+GitHub Actions on commit c102d8d66998ba655875f9d918567c026816080c:
+- Python tests: 575 passed in 6.25s.
+- Python unit tests: 575 passed in 5.51s.
+- Pages build/deployment: cancelled by workflow concurrency; no frontend files changed.
 
-The NO_TRADE and Buy & Hold calculation functions are not yet run against the frozen
-730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
-Random Entry lifecycle runner remain outstanding. Stage 9.3 remains open,
-and H1 remains blocked.
+The frozen dataset loader in src/backtesting/research_dataset.py now verifies the
+archive SHA-256, bundle manifest SHA-256, full Stage 9.0 semantic audit, exact
+13-member inventory, UTC range, all five datasets, current metadata snapshot
+and 35 Risk Limit tiers. Its integration test loads the actual committed
+730-day ZIP in GitHub Actions. This validates data ingestion, not control
+performance.
+
+The NO_TRADE and Buy & Hold functions have not yet been run to produce a
+committed baseline report. The integrated 1,000-path Random Entry lifecycle
+runner remains outstanding. Stage 9.3 remains open, and H1 remains blocked.
 
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
