@@ -1,7 +1,7 @@
 # Stage 9.2 — Frozen reference dataset
 
 **Status:** COMPLETE — frozen on 2026-12-06  
-**Dataset ID:** `BTCUSDT-BYBIT-V5-LINEAR-730D-20241206-20261206-v1`  
+**Dataset ID:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`  
 **Research scope:** Bybit V5, `category=linear`, BTCUSDT USDT perpetual  
 **Range:** `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)` (730 UTC days)  
 **Next gate:** Stage 9.3 — control baselines
@@ -13,12 +13,13 @@ The experiment input is the exact ZIP already committed to `main`:
 - Repository path: `research-results/inbox/BTCUSDT_historical_bundle 2.zip`
 - Archive size: `20,324,470` bytes
 - Archive SHA-256: `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`
+- Archive Git blob SHA-1: `6b1d2f0ab373096594075769af79c35ac48b9b67`
 - Top-level manifest inside the ZIP: `BTCUSDT_historical_bundle_manifest.json`
 - Top-level manifest SHA-256: `331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74`
 - Intake/audit report: `research-results/reports/BTCUSDT_historical_bundle 2.report.json`
 - Intake report Git blob SHA (Git object identifier, **not** a SHA-256): `7f524a8fb75aa7b2e98e2428ab792efe255a4bff`
 
-The archive SHA-256 is the primary immutable identity. Do not overwrite, repackage, normalize, or regenerate this ZIP under the same dataset ID. Any changed byte, new retrieval, altered range, or replacement snapshot creates a new dataset version and requires a new audit and freeze record.
+The machine-readable canonical record is `research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json`; this document is its human-readable companion. The archive SHA-256 is the primary immutable identity; Git blob SHA-1 identifies the exact Git object and is not interchangeable with SHA-256. Do not overwrite, repackage, normalize, or regenerate this ZIP under the same dataset ID. Any changed byte, new retrieval, altered range, or replacement snapshot creates a new dataset version and requires a new audit and freeze record.
 
 ## 2. Dataset inventory and payload hashes
 
