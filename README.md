@@ -40,8 +40,10 @@ Paper trading возможен только после закрытия Stage 9 
 4. **Stage 9.2 — закрыт.** Эталонный датасет V1 закреплён в [reference record](research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json): точный UTC диапазон, ZIP SHA-256, Git blob SHA, bundle manifest и payload hashes.
 5. **Stage 9.3 — закрыт.** NO_TRADE, Buy & Hold и 1 000-path Random Entry рассчитаны на frozen 730-day dataset. Все 1 000 Random Entry путей завершены без ошибок. Повторный запуск #42 подтвердил полную семантическую идентичность всех path records исходному запуску #37 после исключения только per-path `code_revision`; остальные решения, сделки, события и финансовые метрики совпали. Semantic SHA-256: `ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`. Подробный gzip артефакт ID `15990147388`, raw SHA-256 `902d6ccb4b5781769ff91517884c82e27d92d5c3f705a2ab6970b508c9e92edd`; компактный summary сохранён в Git. [Отчёт v2](research-results/baselines/stage-9.3-control-baselines.v2.json) и [спецификация](docs/futures-core/stage-9.3-baseline-spec.md).
 
-6. **Stage 9.4–9.10.** Реализация и бэктест без lookahead, хронологические выборки, walk-forward, чувствительность к издержкам, статистика и каталог гипотез — строго по протоколу.
-7. **Stage 10 — Paper Trading.** Только после закрытия Stage 9 и отдельного решения пользователя; paper trading не является live execution.
+6. **Stage 9.4 — следующий этап после заморозки экспериментального плана.** Реализовать H1 строго по утверждённой спецификации; сигнал на закрытии N, исполнение не раньше open N+1, тесты отсутствия lookahead. До реализации закрепить train/validation/test boundaries, walk-forward fold schedule и bootstrap block length.
+7. **Stage 9.5–9.6.** Хронологическая валидация, однократное открытие финального test и walk-forward.
+8. **Stage 9.7.** Чувствительность к комиссиям, spread, impact и funding.
+9. **Stage 9.8–9.10.** Net expectancy, drawdown, число сделок, uncertainty, multiple-testing adjustment и каталог проверенных/отклонённых гипотез.
 
 Testnet и live execution не входят в текущий этап и требуют отдельных явных решений и допусков. Ни один этап не предполагает гарантированной доходности.
 
