@@ -5,6 +5,7 @@ import pytest
 from src.backtesting.bybit_market_data import InstrumentMetadata, MarkPriceBar, RiskLimitTier
 from src.backtesting.integrated_simulation import EntryIntent
 from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
+from src.backtesting.engine import BacktestConfig, Bar, run_backtest
 from src.backtesting.intrabar_arbitration import IntrabarArbitrationPolicy
 from src.backtesting.ledger import FundingSettlementEvent, LedgerConfig
 from src.backtesting.liquidation_execution import LiquidationExecutionConfig
@@ -48,10 +49,10 @@ def tiers():
     )
 
 
-def ledger_config(leverage="10"):
+def ledger_config(leverage="10", fee_rate="0.001"):
     return LedgerConfig(
         initial_balance=D("10000"), leverage=D(leverage),
-        taker_fee_rate=D("0.001"), instrument=instrument(), risk_tiers=tiers(),
+        taker_fee_rate=D(fee_rate), instrument=instrument(), risk_tiers=tiers(),
     )
 
 
@@ -1068,4 +1069,87 @@ def test_dynamic_atr_stop_reanchors_after_partial_entry_vwap_changes():
     assert result.filled_entry_quantity == D("0.020")
     assert result.protective_reason == "stop_loss"
     assert result.protective_fills[0].reference_open == D("49500")
+    assert result.final_position_quantity == D("0")
+
+
+def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_controlled_fixture():
+    # Three flat closes establish the slow EMA. The fourth candle creates one
+    # bullish crossover; the fifth candle fills at 102 and reaches the 2R target.
+    closes = (D("100"), D("100"), D("100"), D("102"), D("102"))
+    candles = tuple(Candle(
+        symbol="BTCUSDT", interval="5m", open_time_ms=index * INTERVAL,
+        open=close,
+        high=(D("113") if index == 4 else close + D("1")),
+        low=close - D("1"), close=close,
+        base_volume=D("100"), quote_volume=D("10000"),
+    ) for index, close in enumerate(closes))
+    decisions = generate_ema_atr_decisions(
+        candles, interval_ms=INTERVAL, fast_ema=2, slow_ema=3,
+        atr_period=2, stop_atr_multiple=D("2"),
+    )
+    assert len(decisions) == 1
+    decision = decisions[0]
+    assert decision.decision == "LONG"
+    assert decision.source_candle_open_ms == 3 * INTERVAL
+    assert decision.stop_distance == D("5")
+
+    legacy_bars = tuple(Bar(
+        timestamp_ms=row.open_time_ms, symbol=row.symbol,
+        open=float(row.open), high=float(row.high),
+        low=float(row.low), close=float(row.close),
+    ) for row in candles)
+    legacy = run_backtest(legacy_bars, BacktestConfig(
+        initial_equity=10_000.0, risk_per_trade=0.005, max_leverage=3.0,
+        fee_rate=0.0, slippage_rate=0.0, fast_ema=2, slow_ema=3,
+        atr_period=2, stop_atr_multiple=2.0, reward_risk=2.0,
+    ))
+    assert len(legacy.trades) == 1
+    legacy_trade = legacy.trades[0]
+    assert legacy_trade.side == "LONG"
+    assert legacy_trade.entry_time_ms == 4 * INTERVAL
+    assert legacy_trade.exit_time_ms == 4 * INTERVAL
+    assert legacy_trade.entry_price == 102.0
+    assert legacy_trade.exit_price == 112.0
+    assert legacy_trade.quantity == 10.0
+    assert legacy_trade.exit_reason == "target"
+
+    # Use the legacy-sized quantity to isolate execution/accounting parity;
+    # this test intentionally does not compare the two sizing implementations.
+    intent = decision.to_entry_intent(
+        interval_ms=INTERVAL, quantity=D(str(legacy_trade.quantity))
+    )
+    paired_bar = market_bar(
+        timestamp=4 * INTERVAL, last_open="102", last_high="113",
+        last_low="101", last_close="102", volume="100",
+        mark_open="102", mark_high="113", mark_low="101", mark_close="102",
+    )
+    result = run_unified_lifecycle_simulation(
+        intent=intent, market_bars=(paired_bar,), interval_ms=INTERVAL,
+        ledger_config=ledger_config(leverage="1.5", fee_rate="0"),
+        partial_fill=PartialFillConfig(
+            entry_participation_rate=D("1"), stop_exit_participation_rate=D("1"),
+            policy="carry", max_candles=1, fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"), fee_rate=D("0"),
+        ),
+        protective=ProtectiveExitConfig(allow_empty=True),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"), fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+        take_profit_r_multiple=D("2"),
+    )
+
+    assert result.status == "closed"
+    assert result.protective_reason == "take_profit"
+    assert result.entry_fills[0].timestamp_ms == legacy_trade.entry_time_ms
+    assert result.entry_fills[0].execution_price == D(str(legacy_trade.entry_price))
+    assert result.entry_fills[0].quantity == D(str(legacy_trade.quantity))
+    assert result.protective_fills[0].timestamp_ms == legacy_trade.exit_time_ms
+    assert result.protective_fills[0].reference_open == D(str(legacy_trade.exit_price))
+    assert result.protective_fills[0].execution_price == D(str(legacy_trade.exit_price))
+    assert result.ledger.final.realized_pnl == D(str(legacy_trade.gross_pnl))
+    assert result.ledger.final.fees_paid == D(str(legacy_trade.fees)) == D("0")
+    assert result.ledger.final.funding_cashflow == D(str(legacy_trade.funding)) == D("0")
+    assert result.ledger.final.balance == D(str(legacy.final_equity))
+    assert result.ledger.final.equity == result.ledger.final.balance
     assert result.final_position_quantity == D("0")
