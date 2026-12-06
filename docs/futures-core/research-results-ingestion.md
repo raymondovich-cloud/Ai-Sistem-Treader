@@ -1,7 +1,7 @@
 # Research results intake
 
 **Stage:** 9.0 — historical data acquisition and audit  
-**Status:** intake automation implemented; the 730-day Stage 9.0 bundle audit passed on 2026-12-06. Stage 9.0 is closed; the repository's current gate is Stage 9.2 dataset freeze.
+**Status:** intake automation implemented; the 730-day Stage 9.0 bundle audit passed on 2026-12-06. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baselines are next.
 
 ## User workflow
 
@@ -23,7 +23,7 @@ A push-triggered GitHub Actions workflow checks ZIP CRC/integrity, rejects unsaf
 - Funding intervals observed: 2,189 intervals of 8 hours. This is the observed series cadence, not proof of the exchange's historical configured interval.
 - Instrument Metadata and Risk Limit are current snapshots only (1 instrument row, 35 Risk Limit rows), not historical parameter records.
 
-Stage 9.0's 730-day data-quality gate is closed with the above limitations. Stage 9.1 is also complete: H1 and its numeric acceptance gates were approved by the user. Strategy implementation and performance testing remain blocked until Stage 9.2 freezes the exact reference dataset and Stage 9.3 establishes control baselines; implementation begins no earlier than Stage 9.4.
+Stage 9.0's 730-day data-quality gate is closed with the above limitations. Stage 9.1 is complete: H1 and its numeric acceptance gates were approved by the user. Stage 9.2 is complete: the immutable reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` and its full hash inventory are pinned in [the reference record](../reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 baselines are next; H1 implementation and performance testing remain blocked until Stage 9.3 is complete, and implementation begins no earlier than Stage 9.4.
 
 ## Important limitations
 
