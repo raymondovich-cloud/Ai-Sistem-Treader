@@ -207,13 +207,29 @@ def test_extracted_signals_match_actual_legacy_engine_trade_entries():
         stop_atr_multiple=2.0, reward_risk=2.0,
         fee_rate=0.0, slippage_rate=0.0,
     ))
-    # The fixture closes each position before the next signal candle, so
-    # the legacy portfolio's flat-only gate must not suppress either crossover.
+    # The extracted strategy is stateless and emits both crossovers. The
+    # legacy portfolio accepts a new signal only while flat, so its second
+    # crossover is suppressed while the first trade remains open.
+    suppressed = [
+        item for item in decisions
+        if any(
+            trade.entry_time_ms <= item.source_candle_open_ms < trade.exit_time_ms
+            for trade in legacy.trades
+        )
+    ]
     expected_entries = [
-        (item.decision_timestamp_ms, item.decision) for item in decisions
+        (item.decision_timestamp_ms, item.decision)
+        for item in decisions if item not in suppressed
     ]
     actual_entries = [
         (trade.entry_time_ms, trade.side) for trade in legacy.trades
     ]
     assert actual_entries == expected_entries
-    assert len(expected_entries) == 2
+    assert len(decisions) == 2
+    assert len(suppressed) == 1
+    assert len(legacy.trades) == 1
+    assert (
+        legacy.trades[0].entry_time_ms
+        <= suppressed[0].source_candle_open_ms
+        < legacy.trades[0].exit_time_ms
+    )
