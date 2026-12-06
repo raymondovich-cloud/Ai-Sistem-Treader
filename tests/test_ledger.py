@@ -8,6 +8,7 @@ from src.backtesting.ledger import (
     FillEvent,
     FundingSettlementEvent,
     LedgerConfig,
+    LiquidationSettlementEvent,
     fill_event_from_partial_fill,
     MarkPriceEvent,
     replay_ledger,
@@ -308,6 +309,19 @@ def test_rejects_fill_before_funding_at_shared_boundary(config):
             FillEvent("add-entry", 2_000, "BUY", "0.010", "50000", "0.50", "entry"),
             FundingSettlementEvent("funding", 2_000, "0.001", "50000"),
         ))
+
+
+def test_funding_at_shared_boundary_precedes_liquidation_settlement(config):
+    result = replay_ledger(config, (
+        MarkPriceEvent("mark-entry", 1_000, "50000"),
+        FillEvent("entry", 1_000, "BUY", "0.010", "50000", "0.50", "entry"),
+        MarkPriceEvent("mark-boundary", 2_000, "45000"),
+        FundingSettlementEvent("funding", 2_000, "0.001", "45000"),
+        LiquidationSettlementEvent("takeover", 2_000, "45000"),
+    ))
+    assert result.final.signed_position_quantity == D("0")
+    assert result.final.funding_cashflow == D("-0.450000")
+    assert result.final.liquidated_quantity == D("0.010")
 
 
 def test_external_cashflow_signs_are_validated(config):
