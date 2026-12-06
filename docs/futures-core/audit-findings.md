@@ -1817,5 +1817,6 @@ changed. The guard now reports the offending source path when AST parsing
 fails, rather than presenting a syntax error as an import-boundary violation.
 
 The CLI's network behavior was not exercised as part of this source repair.
-Offline CI verification is pending on
-`stage-9-4-ast-legacy-import-guard`.
+Both offline CI workflows passed on PR head `cc630d6661b05ea2a19c677f2e138676938ce1db`:
+Python tests **697 passed** (run `47677486438`) and Python unit tests
+**697 passed** (run `47677486444`). No local pytest run is claimed.
