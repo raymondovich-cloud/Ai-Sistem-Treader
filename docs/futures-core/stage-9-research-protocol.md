@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 controls implemented, tested and semantically reproduced — CLOSED (2026-12-06); Stage 9.4 H1 signals, shared Decimal risk sizing and Validation-only lifecycle runner implemented; no frozen-data performance run yet under Protocol 0.2.0  
+**Status:** Stage 9.0–9.2 complete; Stage 9.3 controls previously closed, with a semantic rerun pending after shared risk-sizing extraction; Stage 9.4 H1 implemented and Validation evaluated — H1 REJECTED ON VALIDATION; six walk-forward folds evaluated, 0/6 positive; final Test remains unopened.  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.2.0
 **Experiment-plan freeze:** approved by user on 2026-12-06  
@@ -203,11 +203,11 @@ final-test bootstrap.
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
 4. **9.3 Baselines — COMPLETE:** NO_TRADE, descriptive Buy & Hold and 1,000 Random Entry paths completed on the frozen reference. Run #42 passed with 1,000/1,000 paths and zero failures. Original and repeat path artifacts match under a versioned semantic SHA-256 that excludes only the per-path code-revision provenance field; all trading, event and financial fields remain covered. Details and artifact hashes are in [the Stage 9.3 specification](stage-9.3-baseline-spec.md) and [audit findings](audit-findings.md).
-5. **9.4 Backtest — IMPLEMENTED, VALIDATION NOT YET RUN:** `h1_strategy.py` implements fixed Decimal EMA20/EMA50 rules and completed-hour context. `risk_sizing.py` is the shared sizing implementation used by H1 and Random Entry. `h1_backtest.py` connects H1 signals and sizing to `run_unified_lifecycle_simulation(...)`, with a hard Validation-only date boundary. Synthetic integration tests verify close-N/open-N+1 timing and ledger reconciliation. Full frozen-data Validation metrics have not been generated. The final Test remains inaccessible through this runner.
-6. **9.5–9.6 Chronological validation:** apply the frozen 365/182/183-day partitions and six expanding-history monthly validation folds; open the final 183-day Test exactly once after implementation and validation decisions are frozen.
-7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
-8. **9.8–9.9 Statistical evaluation:** net expectancy, drawdown, trade count, uncertainty, and multiple-testing adjustment.
-9. **9.10 Hypothesis catalogue:** record accepted and rejected candidates with code/config/data hashes.
+5. **9.4 Backtest — IMPLEMENTED AND EXECUTED:** `h1_strategy.py` implements fixed Decimal EMA20/EMA50 rules and completed-hour context. `risk_sizing.py` is shared by H1 and Random Entry. `h1_backtest.py` connects H1 signals to `run_unified_lifecycle_simulation(...)` and refuses dates outside Validation. Synthetic integration and no-lookahead tests pass. Full Validation result: 559 completed trades, net return −73.13%, net expectancy −13.08 USDT/trade, net profit factor 0.421, maximum drawdown 74.06%.
+6. **9.5–9.6 Validation and walk-forward — EXECUTED FOR H1; FINAL TEST NOT OPENED:** all six frozen monthly folds had negative expectancy (0/6 positive versus the required 5/6). H1 is rejected on Validation. The final 183-day Test remains untouched and must not be opened for this rejected hypothesis.
+7. **9.7 Cost sensitivity — NOT RUN FOR H1:** the base-cost Validation already failed the pre-registered expectancy and walk-forward gates. No stress assumptions were changed.
+8. **9.8–9.9 Statistical evaluation — PARTIAL:** Validation expectancy, drawdown, completed-trade count and profit factor are recorded. The approved bootstrap applies to the final Test and was not run; final-Test uncertainty and multiple-testing acceptance remain unavailable.
+9. **9.10 Hypothesis catalogue — H1 RECORDED AS REJECTED:** see `research-results/hypotheses/H1-v1.json`. Stage 9 as a whole remains open because no hypothesis has passed the full protocol.
 
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
@@ -284,3 +284,14 @@ Test remains unopened until H1 implementation and validation decisions are
 frozen. Stage 9.4 is unblocked for implementation and must enforce signal at
 candle N close and earliest execution at candle N+1 open, with no-lookahead
 regression tests. No H1 performance conclusion is yet available.
+
+
+### Stage 9.4–9.6 — H1 Validation rejection (2026-12-06)
+
+The full Validation and six pre-registered monthly walk-forward folds were executed on the frozen Stage 9.2 archive. The report is `research-results/validation/stage-9.4-h1-validation-v1.json`; its Actions artifact is ID `15993308108` (expires 2027-03-06). Calculation source revision: `9a213d13d8705fd5a36453d8be85e111bcb0bf48`; H1 configuration SHA-256: `3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34`; archive SHA-256 remains `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+
+Validation `[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` completed 559 trades. Final equity was 2,686.9821 USDT from 10,000 USDT; net return −73.1302%; net expectancy −13.0823 USDT/trade; net profit factor 0.4205; maximum drawdown 74.0628%. Fees were 5,294.9592 USDT, spread 962.7199 USDT, fixed impact 962.7199 USDT, and funding cashflow −2.1606 USDT. No liquidations occurred.
+
+Walk-forward expectancy was negative in every fold: WF-1 −28.1372, WF-2 −14.8754, WF-3 −24.4947, WF-4 −16.8221, WF-5 −27.9205, WF-6 −14.4374 USDT/trade. Positive folds: 0/6; pre-registered requirement: at least 5/6. The deterministic full run was repeated byte-for-byte successfully (Stage 9.4 workflow run #5, ID `47662822961`). Python tests and Python unit tests each passed 650 tests on commit `2c590d94a6a5c56b7ca4e1ec7472343ce928e529`; Pages deployment succeeded on the report commit.
+
+H1 v1 is therefore `REJECTED_ON_VALIDATION`, recorded in `research-results/hypotheses/H1-v1.json`. The final Test `[2026-06-06, 2026-12-06)` was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. The final Test remains available only for a separately pre-registered hypothesis that survives Validation; any new hypothesis must be counted in the multiple-testing record. Historical Risk Limit and funding-interval limitations remain unchanged.
