@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 control baselines are next. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions are approved and frozen, with implementation and evaluation in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -36,7 +36,7 @@
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
 
-The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Stage 9.2 is now complete: exact dataset artifact, range, manifests, payload hashes, and Git object identity are pinned in [the frozen reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Next is Stage 9.3 control baselines. No H1 implementation or strategy performance run is authorized before Stage 9.3 is complete. The 730-day extension passed the Stage 9.0 semantic audit with the limitations below.
+The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Stage 9.2 is now complete: exact dataset artifact, range, manifests, payload hashes, and Git object identity are pinned in [the frozen reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 is now in progress: baseline assumptions are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). Implementation and evaluation of NO_TRADE, descriptive Buy & Hold, and 1,000 Random Entry paths remain outstanding. No H1 implementation or strategy performance run is authorized before Stage 9.3 is complete. The 730-day extension passed the Stage 9.0 semantic audit with the limitations below.
 
 No strategy code is part of Stage 9.0 or Stage 9.1. Before Stage 9.4 strategy implementation and performance testing, retain the following data limitations explicitly:
 - Last Price 15m and 1h;
@@ -1009,3 +1009,4 @@ cryptographically authenticate the original exchange HTTP responses.
 structural and integrity checks, but the next data gate is the 24-month
 extension. Historical changes to funding interval and Risk Limit tiers remain
 unproven; current metadata snapshots must not be projected backward.
+\n\n## Stage 9.3 — approved baseline specification (2026-12-06)\n\nThe user approved the experiment package: 10,000 USDT initial capital; 0.5% equity risk budget per trade; 2x maximum leverage; Isolated / One-Way; 0.055% taker fee per entry/exit; 1 bp spread and 1 bp impact per execution; +50% spread/impact stress; explicit historical funding events with Mark Price 15m Open at the exact event timestamp; 1,000 Random Entry paths with seed 20261206. These assumptions and the full control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). The fee is not account-specific; spread/impact are scenario assumptions, not measured order-book history. Historical funding interval and Risk Limit changes remain unverified. Stage 9.3 remains OPEN pending implementation, tests, and committed reproducible outputs. No H1 strategy implementation or performance backtest is permitted yet.\n
