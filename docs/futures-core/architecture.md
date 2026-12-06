@@ -134,15 +134,27 @@ strategy profitability. The legacy float-based `engine.py` has not been
 replaced. Cross Margin, Hedge Mode, private account state, and live order
 execution remain out of scope.
 
-**Next engineering gate: Stage 9.0 — research protocol and historical-data audit.**
-The proposed protocol is maintained in
-[stage-9-research-protocol.md](stage-9-research-protocol.md). The user has
-confirmed a 12-month target with extension to 24 months only if a complete,
-aligned Bybit dataset is available. The required paired Last Price 15m/1h,
-Mark Price 15m/1h, Funding Rate and timestamped metadata bundle has not yet
-been acquired for that horizon. Data acquisition and audit precede strategy
-selection or implementation. No paper trading or live execution follows
-from Stage 8.6 tests alone.
+**Stage 9.0 — historical data quality gate complete (2026-12-06).**
+The 730-day Bybit BTCUSDT bundle
+`[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)` passed semantic audit:
+70,080 Last/Mark 15m candles each, 17,520 Last/Mark 1h candles each, and
+2,190 funding events. There are no candle gaps, duplicates, invalid/out-of-
+range rows, Last/Mark grid mismatches, Decimal 15m→1h aggregation mismatches,
+or manifest hash mismatches. The detailed evidence and archive hash are in
+[the Stage 9.0 audit findings](audit-findings.md#stage-90--730-day-bundle-audit-2026-12-06).
+
+Limitations remain explicit: current Instrument Metadata and Risk Limit
+snapshots do not establish historical parameter values; 8-hour spacing in
+the observed Funding series does not prove the historical exchange funding
+interval; SHA-256 agreement proves internal consistency, not source
+authenticity.
+
+**Next engineering gate: Stage 9.1 — approve the research protocol.**
+Before strategy code, approve a falsifiable hypothesis, deterministic
+LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria. The
+protocol draft is maintained in
+[stage-9-research-protocol.md](stage-9-research-protocol.md). No paper
+trading or live execution follows from data-quality success alone.
 
 ## 11. Non-negotiable safety rule
 
