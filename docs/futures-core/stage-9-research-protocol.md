@@ -114,6 +114,8 @@ Candidate families for later review:
 3. Range breakout with volatility/volume confirmation.
 4. A transparent trend/momentum baseline.
 
+A concrete H2 breakout candidate has been prepared for review in [the H2 v1 proposal](stage-9.1-h2-hypothesis-proposal.md). Its status is PROPOSED_NOT_APPROVED: it is not yet a registered experiment and must not be implemented or evaluated until the user approves the complete specification, including multiplicity treatment.
+
 The existing EMA 20/50 + ATR stop + 2R implementation is a software baseline only. It is not H1, is not a validated strategy, and must not be assumed profitable.
 
 ## 7. Experiment design and leakage controls
@@ -207,7 +209,7 @@ final-test bootstrap.
 6. **9.5–9.6 Validation and walk-forward — EXECUTED; H1 REJECTED:** all six pre-registered monthly folds had negative expectancy (0/6 positive versus the required 5/6). The full Validation and six folds were repeated byte-for-byte. The final 183-day Test remains unopened and untouched.
 7. **9.7 Cost sensitivity — NOT RUN FOR H1:** corrected base-cost Validation failed the pre-registered expectancy and walk-forward gates. No stress assumptions were changed.
 8. **9.8–9.9 Statistical evaluation — PARTIAL:** corrected Validation expectancy, drawdown, trade count and profit factor are recorded. The approved bootstrap applies to the final Test and was not run; final-Test uncertainty and acceptance remain unavailable.
-9. **9.10 Hypothesis catalogue — H1 RECORDED AS REJECTED:** see `research-results/hypotheses/H1-v1.json`. Stage 9 remains open because no hypothesis has passed the full protocol.
+9. **9.10 Hypothesis catalogue — H1 RECORDED AS REJECTED:** see `research-results/hypotheses/H1-v1.json`. Stage 9 remains open because no hypothesis has passed the full protocol. H2 v1 exists only as a review proposal in [stage-9.1-h2-hypothesis-proposal.md](stage-9.1-h2-hypothesis-proposal.md); it is not approved, registered, implemented, or tested.
 
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
