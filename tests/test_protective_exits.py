@@ -420,8 +420,7 @@ def test_runner_uses_validated_one_minute_bars_for_exit_order_and_partial_slices
 
 
 def test_protective_exit_uses_fixed_impact_and_exposes_cost_components():
-    instrument = make_instrument()
-    market = market_bar(
+    market = bar(
         last_open="50000", last_high="50100", last_low="48900",
         mark_open="50000", mark_high="50100", mark_low="48900",
     )
@@ -443,7 +442,7 @@ def test_protective_exit_uses_fixed_impact_and_exposes_cost_components():
             stop_loss_price=D("49000"), stop_loss_source="last_price"
         ),
         partial_fill=config,
-        instrument=instrument,
+        instrument=instrument(),
     )
     assert result.fills[0].slippage_bps == D("2")
     assert result.fills[0].spread_bps == D("1")
