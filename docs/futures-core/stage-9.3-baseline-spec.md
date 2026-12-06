@@ -9,6 +9,8 @@
 
 Stage 9.3 establishes control results against which the later H1 evaluation will be interpreted. The controls are not candidate strategies and must not be used to select H1 parameters.
 
+**H1 and Random Entry have different roles.** H1 is the actual research hypothesis: every LONG, SHORT, or NO_TRADE decision must follow its approved market-analysis rules (1h/15m EMA trend and pullback confirmation). H1 must never use random numbers to create, suppress, or choose trading signals. The pseudo-random generator belongs exclusively to the Random Entry control, where it deliberately replaces market-based signal selection so that the H1 results can be compared with a non-predictive control under the same execution and risk assumptions. Random Entry is not an alternative implementation of H1 and is not used to generate production signals.
+
 Three controls are required:
 
 1. **NO_TRADE** — hold the initial USDT cash balance unchanged. This is the zero-trading baseline.
@@ -73,9 +75,10 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 ### 4.3 Random Entry
 
 - Build the eligible entry-time universe from the frozen reference data after all data-quality, warm-up, stop-validity, next-candle availability and risk-precondition checks.
-- Randomly sample eligible entry timestamps without replacement within each path; enforce one open position at a time.
-- Maintain a 50/50 LONG/SHORT target balance per path, with any unavoidable one-trade imbalance recorded. Random side assignment must not use future returns or future candle values.
-- At each selected timestamp, choose direction independently of market outcome using the frozen pseudo-random generator and seed. Random selection must be reproducible.
+- Randomly select entry timestamps from the frozen eligible universe without replacement within each path. The selected timestamps must be processed in strictly increasing market-time order; the simulator must never move backward in time. A path may enter only while flat, and must ignore/skip candidate timestamps while a position is open. There is no preset trade count per path: the realized count is an output of the randomized selection and non-overlap rules.
+- Select LONG/SHORT independently of market outcomes using the frozen pseudo-random generator. Target a 50/50 side balance per path; record any unavoidable one-trade imbalance. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
+- Random timestamp/side selection is confined to this control. It must not be reused by H1 or alter H1's deterministic EMA-based signal rules.
+- Freeze the exact timestamp-sampling algorithm, PRNG algorithm/version, seed handling, and path independence before implementation. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
 - Use the selected signal candle's low as the LONG stop and high as the SHORT stop; use a fixed 2R target measured from the actual simulated entry, matching the common H1 exit geometry but not H1's EMA signal filters.
 - If the stop is not protective relative to next-candle entry or cannot survive tick rounding, reject that timestamp and draw another eligible timestamp without replacement. Record rejected samples and reasons.
 - Ignore new random selections while a position is open. No overlapping trades.
