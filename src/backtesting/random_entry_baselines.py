@@ -143,17 +143,28 @@ def _max_drawdown_duration_ms(points: Sequence[tuple[int, Decimal]]) -> int:
         return 0
     peak_equity = points[0][1]
     peak_timestamp = points[0][0]
+    drawdown_start_ms: int | None = None
     maximum_duration = 0
     previous_timestamp = points[0][0]
     for timestamp, equity in points[1:]:
         if timestamp < previous_timestamp:
             raise ValueError("equity timeline must be chronological")
-        if equity >= peak_equity:
-            maximum_duration = max(maximum_duration, timestamp - peak_timestamp)
-            peak_equity = equity
-            peak_timestamp = timestamp
+        if equity < peak_equity:
+            if drawdown_start_ms is None:
+                drawdown_start_ms = peak_timestamp
+        else:
+            if drawdown_start_ms is not None:
+                maximum_duration = max(maximum_duration, timestamp - drawdown_start_ms)
+                drawdown_start_ms = None
+            if equity > peak_equity:
+                peak_equity = equity
+                peak_timestamp = timestamp
         previous_timestamp = timestamp
-    return max(maximum_duration, points[-1][0] - peak_timestamp)
+    if drawdown_start_ms is not None:
+        maximum_duration = max(
+            maximum_duration, points[-1][0] - drawdown_start_ms
+        )
+    return maximum_duration
 
 
 def _path_metrics(
