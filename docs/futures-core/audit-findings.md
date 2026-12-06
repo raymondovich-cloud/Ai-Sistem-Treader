@@ -38,7 +38,7 @@
 
 The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Next is Stage 9.2: freeze the exact dataset artifact/range/manifest/hash, followed by Stage 9.3 baselines. No strategy performance run is authorized before those gates. The user confirmed the 12-month target with a 24-month extension if all required series were complete; the 730-day extension has now passed.
 
-No strategy code is part of Stage 9.0. Before Stage 9.1 implementation, retain the following data limitations explicitly:
+No strategy code is part of Stage 9.0 or Stage 9.1. Before Stage 9.4 strategy implementation and performance testing, retain the following data limitations explicitly:
 - Last Price 15m and 1h;
 - Mark Price 15m and 1h;
 - Funding Rate events;
