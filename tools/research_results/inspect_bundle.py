@@ -10,6 +10,8 @@ import zipfile
 from pathlib import PurePosixPath
 from typing import Any
 
+from tools.research_results.audit_market_bundle import audit_payloads
+
 
 MAX_ENTRIES = 2_000
 MAX_UNCOMPRESSED_BYTES = 2_000_000_000
@@ -132,6 +134,7 @@ def inspect_archive(archive_path: str, report_path: str) -> dict[str, Any]:
                 report["warnings"].append("No CSV datasets found in archive")
             if not any(path.lower().endswith(".json") for path in payloads):
                 report["warnings"].append("No JSON manifests found in archive")
+            report["stage_9_0_audit"] = audit_payloads(payloads)
             report["status"] = "INTAKE_OK" if not report["errors"] else "REJECTED"
     except (OSError, zipfile.BadZipFile, RuntimeError, ValueError) as exc:
         report["errors"].append(str(exc))
