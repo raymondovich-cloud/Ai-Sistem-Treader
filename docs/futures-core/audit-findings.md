@@ -1774,3 +1774,17 @@ The post-dynamic-stop Stage 9.3 Random Entry semantic regression is now **comple
 H1 Validation and six walk-forward folds remain byte-for-byte reproducible after the dynamic-stop lifecycle change (run 47673109858), with the original rejected disposition and financial metrics unchanged. H2 historical Validation and final-Test access remain untouched.
 
 Full engine consolidation is still incomplete: the legacy float engine has no paired Mark risk/liquidation model, no partial-fill lifecycle, and a different funding/cost model. It remains only as a parity-test reference; physical deletion is separately gated.
+
+
+### Functional runtime engine consolidation closed (2026-12-06)
+
+The legacy float engine is no longer a runtime execution option:
+
+- src/backtesting/__init__.py no longer exports BacktestConfig, BacktestResult or run_backtest.
+- A static audit of all 52 Python modules under src/ and all four Python research tools found no runtime import of src.backtesting.engine. A pytest guard now enforces this boundary.
+- The single-dataset and six-dataset CLI entry points fail closed; the six-dataset Actions workflow is disabled. The Last-only parser and one-minute Mark Price Funding proxy adapter were removed from bundle_cli.py.
+- H1, H2 and Random Entry continue to use the canonical Decimal lifecycle. engine.py remains only as a direct-import compatibility reference for tests; physical deletion is separately gated.
+
+Python tests and unit tests each passed 696 tests on commit 21077099bb3b8565e1f6f0d7d767ca8a05c9912a (runs 47676444257 and 47676444213). Stage 9.3 post-dynamic-stop semantic repeat passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six folds remain unchanged and rejected; H2 historical Validation and final-Test access remain untouched.
+
+**Disposition:** functional runtime consolidation is complete within the approved Step 0 scope. No claim is made that the legacy float model is historically or financially equivalent to the Decimal lifecycle. Deleting engine.py requires separate explicit approval.
