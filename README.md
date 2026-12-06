@@ -631,3 +631,9 @@ real order execution. The legacy float-based `engine.py` remains unchanged.
 No profitability claim is made.
 
 **Историческая заметка, заменена актуальным статусом выше:** на момент этой записи Stage 9.4 ещё ожидал фиксации параметров. Пользователь утвердил границы Train/Validation/Test, шесть folds и bootstrap block в Protocol 0.2.0; H1 lifecycle integration теперь реализована, но не оценена на полном frozen dataset.
+
+
+**Engine-isolation follow-up (2026-12-06):** a draft branch adds an AST
+regression test preventing production modules under `src/backtesting/` from
+importing the legacy float engine. CI verification is pending; this does not
+remove the legacy reference engine or establish full execution parity.
