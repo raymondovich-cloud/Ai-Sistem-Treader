@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, SHA-verified frozen-data loader, and integrated Random Entry lifecycle runner are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner is implemented and synthetic-dataset tested; the full 1,000 × 1,000 frozen-dataset evaluation remains pending. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, SHA-verified frozen-data loader, and integrated Random Entry lifecycle runner are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner is implemented and synthetic-dataset tested. The first 1,000 × 1,000 frozen-dataset run is INCOMPLETE: 0/1,000 paths completed; 553 paths stopped on funding/protective-exit ambiguity and 447 on fill/funding same-timestamp ambiguity. Aggregate metrics are null. A rerun after lifecycle fixes is in progress; the funding-collision policy remains unresolved. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -33,6 +33,31 @@
 - Documentation was updated through PR #4 and the README current-stage correction through PR #5. Current `main` includes the later README fix at `e4e1a26a9098f3f0b2819097d0aac9630718324d`.
 
 ## Current Stage 9 gate
+
+### Stage 9.3 — first full Random Entry run: INCOMPLETE
+
+The full 1,000-path × 1,000-candidate evaluation ran against the frozen
+730-day reference dataset. Report:
+`research-results/baselines/stage-9.3-control-baselines.v2.json`.
+
+- Dataset archive SHA-256:
+  `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+- Candidate universe: 70,079 eligible 15m signal timestamps.
+- Sample: 1,000 unique timestamps per path, partial Fisher-Yates without
+  replacement, sorted chronologically.
+- Completed paths: 0/1,000; failed paths: 1,000/1,000.
+- Failure classes: 553 funding/protective-exit candle ambiguities and 447
+  fill/funding same-timestamp ambiguities.
+- Random Entry aggregate metrics are null. Partial path metrics before each
+  failure are diagnostics only and must not be interpreted as control
+  performance.
+
+The run correctly failed closed under the currently frozen rule that refuses
+to guess funding/fill/exit chronology from 15m OHLC. A rerun on the later
+lifecycle corrections is in progress, but those corrections do not resolve
+this model ambiguity. Stage 9.3 remains open and H1 remains blocked pending
+an explicit funding-collision policy decision.
+
 
 ### Stage 9.3 checkpoint — frozen NO_TRADE and Buy & Hold results
 
