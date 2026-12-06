@@ -114,6 +114,10 @@ def test_runtime_source_and_tools_do_not_import_legacy_engine():
                 continue
             module_package = ".".join(path.relative_to(repository_root).parent.parts)
             source = path.read_text(encoding="utf-8")
-            assert not _imports_legacy_engine(
-                source, module_package=module_package
-            ), f"legacy engine import remains in {path}"
+            try:
+                imports_legacy_engine = _imports_legacy_engine(
+                    source, module_package=module_package
+                )
+            except SyntaxError as exc:
+                pytest.fail(f"invalid Python source in {path}: {exc}")
+            assert not imports_legacy_engine, f"legacy engine import remains in {path}"
