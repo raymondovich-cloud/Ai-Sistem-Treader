@@ -74,63 +74,63 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 
 ### 4.3 Random Entry
 
-#### Frozen Random Entry selection algorithm
+Random Entry is a control only. It replaces H1's market-based signal selection
+with a reproducible randomized selection process; it never creates or modifies
+H1 signals.
 
-The control uses a repository-owned, runtime-independent PRNG implementation:
-**SplitMix64 v1** (splitmix64-v1). It does not use Python's random module or
-NumPy RNG APIs.
+#### Frozen selection algorithm
 
-- Master seed: unsigned 64-bit integer 20261206.
-- Path i seed: the unsigned big-endian integer represented by the first
-  eight bytes of SHA-256 over the ASCII string
-  splitmix64-v1:<master_seed>:<path_index>; path indices start at zero.
-  This domain-separated derivation avoids overlapping sequential PRNG streams.
-- SplitMix64 state transition: add 0x9E3779B97F4A7C15 modulo 2**64;
-  apply the xor-shift/multiply sequence with constants 0xBF58476D1CE4E5B9
-  and 0x94D049BB133111EB; final xor-shift by 31.
-- Bounded integers use rejection sampling, not a biased direct modulo.
-- Candidate timestamps are all verified 15m signal-candle opens for which the
-  following 15m execution candle exists. No EMA warm-up is required because
-  this control does not calculate indicators. Candidate universe is sorted,
-  unique, and frozen before path generation.
-- Each path makes one descending Fisher-Yates shuffle of that timestamp list.
-  The simulator consumes this permutation in order. A candidate at or before
-  the previous trade's exit-candle open is skipped; selected entries therefore
-  cannot move backward in market time. There is no preset trade count and
-  no unapproved entry probability.
-- Stop geometry and risk filters are checked only after a timestamp has been
-  selected, using the signal candle and the next candle's executable open.
-  A failed candidate is recorded with its rejection reason and consumes its
-  timestamp; no future return or future candle range is used to choose the
-  timestamp or side.
-- For each otherwise valid candidate, choose a side randomly when LONG/SHORT
+- PRNG: repository-owned **SplitMix64 v1** (`splitmix64-v1`), independent of
+  Python and NumPy RNG implementations.
+- Master seed: unsigned 64-bit integer `20261206`.
+- Path i seed: unsigned big-endian integer from the first eight bytes of
+  SHA-256 over ASCII `splitmix64-v1:<master_seed>:<path_index>`; path indices
+  start at zero.
+- SplitMix64 state transition: add `0x9E3779B97F4A7C15` modulo `2**64`,
+  apply xor-shift/multiply constants `0xBF58476D1CE4E5B9` and
+  `0x94D049BB133111EB`, then final xor-shift by 31. Bounded integers use
+  rejection sampling.
+- Candidate universe: every verified, aligned paired Last/Mark 15m candle
+  whose next 15m execution candle exists. No EMA warm-up is required. The
+  sorted unique candidate timestamp list is frozen and hashed before path
+  generation.
+- Each path makes one descending Fisher-Yates permutation of the candidate
+  list. The permutation RNG state is continued for side draws; no second
+  independent RNG or runtime-specific random implementation is used.
+- Process candidates in permutation order. Track both the previous processed
+  candidate timestamp and the previous trade's exit-candle open timestamp.
+  A candidate is usable only if it is strictly later than the maximum of
+  those two timestamps. Every examined candidate advances the processed
+  candidate cursor, including rejected candidates. This ensures market-time
+  monotonicity even though the permutation itself is shuffled.
+- For each usable candidate, draw LONG/SHORT randomly when accepted-trade
   counts are equal; otherwise choose the currently underrepresented side.
-  Counts change only for accepted entries. This keeps path side counts within
-  one trade without consulting future market outcomes.
-- Store the candidate-universe SHA-256, path seed, PRNG version, selected and
-  rejected timestamps in processing order, side sequence, code revision and
-  config hash in each path artifact. The complete permutation is reproducible
-  from the frozen candidate universe, PRNG version and path seed; it need not
-  be duplicated in every path report. Include PRNG and Fisher-Yates
-  reference-vector tests.
+  Increment side counts only after an entry passes risk checks and is accepted.
+  The two accepted-side counts therefore differ by at most one.
+- Use the selected signal candle's low as LONG stop and high as SHORT stop.
+  Check stop geometry against the next candle's executable Last Price open.
+  Reject and record the candidate if the stop is not protective, is not
+  representable on tickSize, or risk/quantity/filter checks fail. The candidate
+  remains consumed; continue through the existing permutation without
+  replacement. No future return or future candle range may influence the
+  timestamp or side selection.
+- Entry is no earlier than the next 15m candle open. One position at a time;
+  no overlapping trades, pyramiding or averaging down. While a position is
+  open, candidate timestamps are skipped.
+- Target is fixed at 2R from the actual simulated average entry fill, not
+  merely the next candle reference open. The lifecycle implementation must
+  calculate this from actual fills and the signal-candle stop.
+- Use the same frozen position-sizing, leverage, fill, fee, spread, impact,
+  funding, liquidation and ledger model as the later candidate evaluation.
+- Every path records its seed, PRNG version, candidate-universe hash, selected
+  and rejected timestamps in processing order, sides, code revision,
+  configuration hash and reference dataset ID.
+- Generate exactly 1,000 deterministic paths. Report mean, median, 5th/95th
+  percentiles and all path-level outcomes. Do not select or highlight the best
+  random path. Failed paths must be reported, never silently dropped.
 
-This is a deliberately randomized control only. H1 remains fully deterministic
-and never imports or calls this module.
-
-
-- Build the candidate universe from verified, aligned 15m Last/Mark candles whose next 15m execution candle exists. No EMA warm-up is required. Structural data eligibility is frozen before path generation; stop geometry and risk filters are checked only after a timestamp and side are selected, using the next candle's executable open.
-- Each path consumes its Fisher-Yates candidate permutation. The simulator tracks the later of the previous processed candidate timestamp and the previous trade's exit-candle open; a new candidate must be strictly later than that timestamp. Candidates that would move the path backward in time, or fall while a position is open, are skipped. This produces strictly chronological, non-overlapping entries even when a selected candidate is later rejected. There is no preset trade count per path.
-- For each structurally eligible selected timestamp, assign a side with the balanced side rule in the frozen algorithm. A side is counted only if the stop/risk checks pass and the entry is accepted; LONG/SHORT counts therefore differ by at most one. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
-- Random timestamp/side selection is confined to this control. It must not be reused by H1 or alter H1's deterministic EMA-based signal rules.
-- The timestamp permutation, PRNG, path-seed derivation, and side-balancing algorithm are frozen above and implemented in src/backtesting/random_entry.py. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
-- Use the selected signal candle's low as the LONG stop and high as the SHORT stop; use a fixed 2R target measured from the actual simulated entry, matching the common H1 exit geometry but not H1's EMA signal filters.
-- If the stop is not protective relative to next-candle entry or cannot survive tick rounding, reject that timestamp and draw another eligible timestamp without replacement. Record rejected samples and reasons.
-- Ignore new random selections while a position is open. No overlapping trades.
-- Apply the same position sizing, leverage cap, partial-fill/lifecycle model, taker fees, spread, impact, funding and end-of-data handling as all other perpetual controls.
-- Generate 1,000 paths with the fixed seed. Store the PRNG algorithm/runtime version, seed, selected timestamps, sides, rejected candidates, code revision, config hash and reference dataset ID for every run.
-- Report the distribution across paths (median, mean, 5th/95th percentiles and path count), not only the best path. No selecting or highlighting the best random path.
-
-The random control must not inspect H1 results to choose its timestamps, directions, count, or seed. If exact eligible-universe parity with H1 cannot be established without executing H1, use a separately frozen eligibility definition and disclose the difference; do not claim matched controls.
+This control is deliberately random; H1 remains deterministic and must not
+import or call the Random Entry module.
 
 ## 4.4 Implemented control and data primitives
 
@@ -192,6 +192,17 @@ Acceptance checks for Stage 9.3:
 7. No H1 strategy code or H1 performance result is introduced in Stage 9.3.
 
 ## 6. Known limitations and unresolved validation
+
+### 6.1 Execution parameters still requiring explicit freeze
+
+The approved parameter table does not specify candle-volume participation
+caps for entry, protective exits and liquidation IOC, the carry duration for
+partial fills, or the end-of-data forced-close convention. These are required
+inputs to the unified lifecycle runner. Do not silently choose them or run the
+1,000 Random Entry paths until they are explicitly approved and recorded.
+The 2R target must be computed from the actual average entry fill; the current
+static protective-price interface does not by itself establish that contract.
+
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
 - Instrument Metadata and Risk Limit are current snapshots retrieved 2026-12-06, not historical records. Historical tier/filter changes cannot be reconstructed from this dataset.
