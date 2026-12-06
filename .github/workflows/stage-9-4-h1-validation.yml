@@ -47,7 +47,7 @@ jobs:
           echo "Calculation source revision: ${CODE_REVISION}"
           python -m tools.research_results.run_h1_validation \
             --archive "research-results/inbox/BTCUSDT_historical_bundle 2.zip" \
-            --output "research-results/validation/stage-9.4-h1-validation-v1.json" \
+            --output "research-results/validation/stage-9.4-h1-validation-v2.json" \
             --code-revision "${CODE_REVISION}"
 
       - name: Repeat the complete Validation run and compare byte-for-byte
@@ -63,9 +63,9 @@ jobs:
             --output "/tmp/stage-9.4-h1-validation-repeat.json" \
             --code-revision "${CODE_REVISION}"
           cmp \
-            "research-results/validation/stage-9.4-h1-validation-v1.json" \
+            "research-results/validation/stage-9.4-h1-validation-v2.json" \
             "/tmp/stage-9.4-h1-validation-repeat.json"
-          sha256sum "research-results/validation/stage-9.4-h1-validation-v1.json"
+          sha256sum "research-results/validation/stage-9.4-h1-validation-v2.json"
 
       - name: Verify report integrity and frozen partition boundaries
         run: |
@@ -74,7 +74,7 @@ jobs:
           from pathlib import Path
 
           report = json.loads(Path(
-              "research-results/validation/stage-9.4-h1-validation-v1.json"
+              "research-results/validation/stage-9.4-h1-validation-v2.json"
           ).read_text(encoding="utf-8"))
           expected = [
               1764979200000, 1767657600000, 1770336000000,
@@ -110,8 +110,8 @@ jobs:
       - name: Upload full Validation report
         uses: actions/upload-artifact@v4
         with:
-          name: stage-9-4-h1-validation-v1
-          path: research-results/validation/stage-9.4-h1-validation-v1.json
+          name: stage-9-4-h1-validation-v2
+          path: research-results/validation/stage-9.4-h1-validation-v2.json
           retention-days: 90
           compression-level: 0
           if-no-files-found: error
@@ -121,7 +121,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const path = 'research-results/validation/stage-9.4-h1-validation-v1.json';
+            const path = 'research-results/validation/stage-9.4-h1-validation-v2.json';
             const content = fs.readFileSync(path);
             let sha;
             try {
