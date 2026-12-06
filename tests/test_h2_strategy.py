@@ -86,6 +86,18 @@ def test_h2_uses_exact_inclusive_thresholds():
     assert signal.decision == "LONG"
     assert signal.close_location == D("0.75")
 
+    rows = baseline()
+    rows[32] = candle(
+        32, open_price="99", high="102", low="94", close="96",
+        volume="150",
+    )
+    validated, features = build_h2_features(rows)
+    signal = evaluate_h2_signal(
+        candles_15m=validated, features=features, index_15m=32,
+    )
+    assert signal.decision == "SHORT"
+    assert signal.close_location == D("0.25")
+
 
 def test_h2_rejects_non_strict_breakout_and_insufficient_volume():
     rows = baseline()
