@@ -5,7 +5,9 @@
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
 **Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths and its then-current repeat check; after extracting shared Decimal sizing into `risk_sizing.py`, a fresh full 1,000-path semantic revalidation is still in progress and Stage 9.3 regression status is pending. Stage 9.4 implementation and Stage 9.5–9.6 Validation/walk-forward are complete for H1 v1; H1 is REJECTED_ON_VALIDATION (0/6 positive folds). The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
 
-**Current-status precedence:** the Stage 9.4–9.6 result recorded at the end of this document supersedes older dated checkpoint sections below. Those sections are retained as audit history, not current status.\n\n## Current implementation state
+**Current-status precedence:** the Stage 9.4–9.6 result recorded at the end of this document supersedes older dated checkpoint sections below. Those sections are retained as audit history, not current status.
+
+## Current implementation state
 
 ### Market data evidence
 
