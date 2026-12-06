@@ -1,0 +1,121 @@
+# Stage 9.3 — Control Baseline Specification
+
+**Status:** SPECIFICATION FROZEN; baseline implementation and evaluation are in progress.  
+**Approval:** User approved the parameter package on 2026-12-06.  
+**Reference dataset:** `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`.  
+**Scope:** Offline research only. No H1 implementation, parameter tuning, paper trading, testnet, private API, or live orders.
+
+## 1. Purpose and separation
+
+Stage 9.3 establishes control results against which the later H1 evaluation will be interpreted. The controls are not candidate strategies and must not be used to select H1 parameters.
+
+Three controls are required:
+
+1. **NO_TRADE** — hold the initial USDT cash balance unchanged. This is the zero-trading baseline.
+2. **Buy & Hold** — descriptive unleveraged BTC price exposure over the exact reference interval. It is not a directly comparable leveraged perpetual strategy.
+3. **Random Entry** — 1,000 deterministic randomized trade paths, using the same eligible entry-time universe, LONG/SHORT balance, position sizing, stop/target mechanics, lifecycle model, and cost model as the later candidate evaluation. Randomization replaces only the directional signal/selection process; it must not change the execution or risk model.
+
+## 2. Frozen experiment assumptions
+
+| Parameter | Frozen value | Semantics |
+|---|---:|---|
+| Initial capital | 10,000 USDT | Starting ledger balance for simulated controls |
+| Per-trade risk budget | 0.5% | Fraction of current pre-entry equity at stop distance |
+| Maximum leverage | 2x | Hard cap on gross notional / current equity |
+| Margin mode | Isolated | Stage 8.6 supported model boundary |
+| Position mode | One-Way | No simultaneous opposing positions |
+| Contract | BTCUSDT USDT linear perpetual | Bybit V5, category `linear` |
+| Entry fee | 0.055% | Taker |
+| Exit fee | 0.055% | Taker |
+| Spread | 1 bp per execution | Adverse half-spread/slippage charge applied per fill |
+| Market impact | 1 bp per execution | Additional adverse execution cost per fill |
+| Stress case | +50% spread and impact | 1.5 bp spread and 1.5 bp impact per execution |
+| Funding | Frozen dataset events only | No interpolation or inferred events |
+| Funding settlement price | Mark Price 15m Open at exact event timestamp | If exact timestamp mapping is unavailable, fail closed; do not substitute a nearby candle |
+| Price for simulated fills | Last Price | Mark Price remains the risk/liquidation input |
+| Random paths | 1,000 | Fixed, versioned deterministic seed |
+| Random seed | 20261206 | Seed identifier for reproducibility; algorithm/version must be recorded with results |
+
+All financial calculations, fees, position quantities, PnL and ledger postings must use `Decimal`. Apply instrument tick size and quantity step from the frozen current metadata snapshot; do not use binary floating-point arithmetic for financial values.
+
+The 0.055% taker fee is the approved research assumption, not a claim about the user's account-specific fee tier. It must be treated as an assumption and included in sensitivity analysis. Spread and impact values are explicit scenario assumptions, not measured historical BTCUSDT order-book observations.
+
+## 3. Shared execution and risk contract
+
+- Signal/decision timestamps are after a fully closed 15m candle; earliest entry is the next 15m candle open. No same-candle execution.
+- Entry and exit fills use Last Price; liquidation and maintenance-margin checks use Mark Price.
+- One position at a time; no pyramiding, averaging down, or overlapping positions.
+- Risk quantity is calculated from 0.5% of current pre-entry equity and the stop distance, then constrained by 2x notional leverage and current instrument filters.
+- Reject a candidate entry if the stop is not protective relative to the next-candle executable entry, the rounded stop distance is zero/nonpositive, quantity is below minimum, or required risk metadata is unavailable.
+- The Stage 8.6 conservative intrabar arbitration applies. If stop and target are both touched in an unresolved candle, use the conservative outcome; liquidation priority remains as defined by the lifecycle runner.
+- Apply taker fees, spread and impact to every actual fill, including partial fills. Do not apply costs to unfilled quantity.
+- Apply only explicit historical funding events while a position is open. Do not infer the historical configured funding interval from the observed 8-hour event cadence.
+- At the end of the evaluation window, close any remaining position using the documented end-of-data execution convention; record the convention and costs. Do not silently mark an open position as realized cash.
+- Every run must preserve trade/event-level output and reconcile the Decimal ledger.
+
+## 4. Control definitions
+
+### 4.1 NO_TRADE
+
+- Hold 10,000 USDT in cash for the full evaluation interval.
+- No market exposure, fees, spread, impact, funding, or trades.
+- Net PnL is zero; return is zero; drawdown is zero.
+- This is a control for accounting/reporting and the cash hurdle, not a performance benchmark.
+
+### 4.2 Buy & Hold
+
+- Buy BTC at the first eligible Last Price 15m open in the reference interval and hold through the last available closed 15m candle.
+- Use unleveraged, spot-like price return on the initial 10,000 USDT notional.
+- Report gross price return and, separately, a clearly labeled cost-adjusted descriptive variant if costs are applied.
+- Do not apply perpetual funding or futures liquidation to this spot-like descriptive benchmark.
+- Do not compare its raw return directly with leveraged perpetual results; display its instrument/exposure distinction prominently.
+
+### 4.3 Random Entry
+
+- Build the eligible entry-time universe from the frozen reference data after all data-quality, warm-up, stop-validity, next-candle availability and risk-precondition checks.
+- Randomly sample eligible entry timestamps without replacement within each path; enforce one open position at a time.
+- Maintain a 50/50 LONG/SHORT target balance per path, with any unavoidable one-trade imbalance recorded. Random side assignment must not use future returns or future candle values.
+- At each selected timestamp, choose direction independently of market outcome using the frozen pseudo-random generator and seed. Random selection must be reproducible.
+- Use the selected signal candle's low as the LONG stop and high as the SHORT stop; use a fixed 2R target measured from the actual simulated entry, matching the common H1 exit geometry but not H1's EMA signal filters.
+- If the stop is not protective relative to next-candle entry or cannot survive tick rounding, reject that timestamp and draw another eligible timestamp without replacement. Record rejected samples and reasons.
+- Ignore new random selections while a position is open. No overlapping trades.
+- Apply the same position sizing, leverage cap, partial-fill/lifecycle model, taker fees, spread, impact, funding and end-of-data handling as all other perpetual controls.
+- Generate 1,000 paths with the fixed seed. Store the PRNG algorithm/runtime version, seed, selected timestamps, sides, rejected candidates, code revision, config hash and reference dataset ID for every run.
+- Report the distribution across paths (median, mean, 5th/95th percentiles and path count), not only the best path. No selecting or highlighting the best random path.
+
+The random control must not inspect H1 results to choose its timestamps, directions, count, or seed. If exact eligible-universe parity with H1 cannot be established without executing H1, use a separately frozen eligibility definition and disclose the difference; do not claim matched controls.
+
+## 5. Required outputs and checks
+
+For each control and each random path, report at minimum:
+
+- initial/final equity and net return;
+- gross PnL, commissions, spread cost, impact cost and funding cashflow separately;
+- net expectancy per completed trade (not applicable to NO_TRADE and Buy & Hold);
+- completed, partial, rejected and open-at-end trade counts;
+- maximum peak-to-trough drawdown and drawdown duration;
+- exposure time, turnover and long/short counts where applicable;
+- liquidation count and any unresolved/invalid lifecycle event;
+- data/reference ID, code revision, configuration hash, seed and random generator version.
+
+Acceptance checks for Stage 9.3:
+
+1. NO_TRADE remains exactly 10,000 USDT with zero cashflows and zero trades.
+2. Buy & Hold uses only the frozen Last Price series and has independently hand-calculated reference vectors.
+3. Random Entry is deterministic: identical code/config/data/seed produces identical selected entries, fills, event log and metrics.
+4. Every Random Entry path respects no-overlap, next-candle entry, risk sizing, leverage cap, fees, funding and ledger invariants.
+5. The 1,000-path aggregate is complete; no failed path may be silently dropped.
+6. All control results identify the frozen dataset and exact assumptions.
+7. No H1 strategy code or H1 performance result is introduced in Stage 9.3.
+
+## 6. Known limitations and unresolved validation
+
+- Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
+- Instrument Metadata and Risk Limit are current snapshots retrieved 2026-12-06, not historical records. Historical tier/filter changes cannot be reconstructed from this dataset.
+- The 0.055% taker fee is not account-specific; fee sensitivity is required later.
+- Spread and impact assumptions are not measured from historical order-book data. The stress case is a scenario, not a confidence bound.
+- OHLC does not reveal tick-level event order. Stage 8.6 conservative arbitration remains an approximation.
+- Buy & Hold is spot-like descriptive exposure and is not directly comparable to leveraged perpetual controls.
+- The random generator algorithm and runtime version must be captured in the experiment artifact; a seed alone is insufficient for cross-runtime reproducibility.
+
+Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, tested, run against the frozen dataset, and their outputs are committed with reproducibility metadata. Stage 9.4 remains blocked until that evidence is reviewed and Stage 9.3 is formally closed.
