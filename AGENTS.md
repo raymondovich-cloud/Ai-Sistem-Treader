@@ -105,7 +105,8 @@ Stage 9 is governed by `docs/futures-core/stage-9-research-protocol.md` Protocol
 6. 9.7–9.9: cost sensitivity, net expectancy/drawdown/trade-count and uncertainty/multiple-testing analysis.
 7. 9.10: catalogue accepted and rejected hypotheses with code, configuration and dataset provenance.
 
-Stage 9.4 H1 implementation uses:
+Stage 9.4 H1/H2 implementation uses:
+- `src/backtesting/strategy_contract.py`: shared completed-candle `StrategyDecision` contract; directional decisions convert to lifecycle `EntryIntent` only after interval-close validation.
 - `src/backtesting/h1_strategy.py` / `h1_backtest.py`: frozen H1 EMA20/EMA50 signal rules and Validation-only runner.
 - `src/backtesting/h2_strategy.py` / `h2_backtest.py`: frozen H2 Donchian/volume signal rules and Validation-only runner; H2 is implemented but not historically evaluated.
 - `src/backtesting/risk_sizing.py`: shared Decimal risk sizing for H1, H2 and Random Entry.
