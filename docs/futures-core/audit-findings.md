@@ -1114,3 +1114,26 @@ processed candidate and the previous trade's exit-candle open. The scheduler
 helper now accepts both bounds and has a regression test for backward-time
 selection. The integrated 1,000-path runner remains pending; this correction
 does not close Random Entry or Stage 9.3.
+
+
+### Stage 9.3 — execution assumptions frozen (v1)
+
+The user authorized selecting explicit research assumptions on 2026-12-06.
+Implemented immutable configuration in `src/backtesting/stage_9_3_execution.py`:
+
+- Entry participation: 5% of each Last Price candle base volume.
+- Protective-exit participation: 10%.
+- Liquidation IOC participation: 10%.
+- Partial fills: carry, maximum 3 candles.
+- Base per-fill costs: taker fee 0.055%, spread 1 bp, fixed impact 1 bp.
+- Stress per-fill costs: spread 1.5 bp and fixed impact 1.5 bp.
+- End-of-data convention: synthetic full close at final closed Last Price
+  candle close, full remaining quantity (no candle-volume cap), adverse spread
+  and impact plus taker fee. This is terminal accounting, not an executable
+  liquidity claim.
+
+The configuration factory and invalid-override cases have deterministic unit
+tests. These settings are uncalibrated scenario assumptions, not historical
+order-book measurements. The unified lifecycle runner still needs dynamic
+2R target calculation from actual average entry fills and explicit terminal
+close settlement. Random Entry remains unexecuted and Stage 9.3 remains open.

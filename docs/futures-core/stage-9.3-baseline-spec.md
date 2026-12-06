@@ -164,8 +164,11 @@ return −55.6014%, net return −55.7097%, maximum drawdown 67.2563%, final equ
 4,429.0270 USDT. Buy & Hold remains an unleveraged spot-like descriptive
 benchmark, not a directly comparable perpetual strategy.
 
+The versioned execution-assumption contract is implemented and unit-tested.
 The integrated 1,000-path Random Entry lifecycle runner and its evaluation
-against the reference dataset are not yet implemented or executed. Stage 9.3
+against the reference dataset are not yet implemented or executed. Dynamic
+2R-from-average-fill and synthetic end-of-data settlement remain lifecycle
+integration requirements. Stage 9.3
 remains open; no H1 performance conclusion is available.
 
 ## 5. Required outputs and checks
@@ -193,15 +196,39 @@ Acceptance checks for Stage 9.3:
 
 ## 6. Known limitations and unresolved validation
 
-### 6.1 Execution parameters still requiring explicit freeze
+### 6.1 Frozen Stage 9.3 execution scenario (v1)
 
-The approved parameter table does not specify candle-volume participation
-caps for entry, protective exits and liquidation IOC, the carry duration for
-partial fills, or the end-of-data forced-close convention. These are required
-inputs to the unified lifecycle runner. Do not silently choose them or run the
-1,000 Random Entry paths until they are explicitly approved and recorded.
-The 2R target must be computed from the actual average entry fill; the current
-static protective-price interface does not by itself establish that contract.
+The user authorized selecting and freezing explicit research assumptions on
+2026-12-06. The v1 scenario is implemented in
+`src/backtesting/stage_9_3_execution.py`. These values are not measurements of
+Bybit order-book liquidity or guarantees of real execution:
+
+| Parameter | Frozen v1 assumption |
+|---|---:|
+| Entry candle-volume participation cap | 5% |
+| Protective-exit candle-volume participation cap | 10% |
+| Liquidation IOC candle-volume participation cap | 10% |
+| Partial-fill policy | Carry |
+| Maximum entry/exit carry duration | 3 candles (45 minutes on 15m data) |
+| End-of-data convention | Synthetic full close at last closed Last Price candle close |
+| End-of-data fill capacity | Full remaining position; no candle-volume cap |
+| End-of-data cost | Taker fee 0.055%, spread 1 bp and fixed impact 1 bp, adverse side |
+| Stress costs | Spread 1.5 bp and fixed impact 1.5 bp per actual fill |
+
+The end-of-data close is a synthetic terminal accounting convention, not a
+claim that the full position could have been executed at that price in the
+market. It exists to avoid silently carrying unrealized exposure beyond the
+frozen evaluation interval. Results must flag its use and quantity.
+
+The 5%/10% participation caps and three-candle carry duration are explicit,
+un-calibrated scenario assumptions selected for reproducibility and a bounded
+fill horizon. Stage 9.7 must test their sensitivity.
+
+The 2R target must be computed from the actual weighted-average entry fill
+price and the signal-candle stop. This remains an integration requirement for
+the unified lifecycle runner. Do not report Random Entry performance paths
+until dynamic 2R and terminal close settlement are implemented and covered
+by lifecycle regression tests.
 
 
 - Funding series has 2,189 observed adjacent 8-hour intervals; this does not prove historical exchange funding-interval configuration.
