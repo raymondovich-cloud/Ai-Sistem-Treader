@@ -115,9 +115,15 @@ and 35 Risk Limit tiers. Its integration test loads the actual committed
 730-day ZIP in GitHub Actions. This validates data ingestion, not control
 performance.
 
-The NO_TRADE and Buy & Hold functions have not yet been run to produce a
-committed baseline report. The integrated 1,000-path Random Entry lifecycle
-runner remains outstanding. Stage 9.3 remains open, and H1 remains blocked.
+The NO_TRADE and Buy & Hold functions have now been run against the frozen
+730-day archive. The committed report
+`research-results/baselines/stage-9.3-control-baselines.v1.json` records
+NO_TRADE at 10,000 USDT with zero return/drawdown and Buy & Hold at gross
+−55.6014%, net −55.7097%, maximum drawdown 67.2563%, final equity
+4,429.0270 USDT. Buy & Hold is unleveraged spot-like descriptive exposure,
+not a perpetual strategy result. The integrated 1,000-path Random Entry
+lifecycle runner remains outstanding. Stage 9.3 remains open, and H1 remains
+blocked.
 
 
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
