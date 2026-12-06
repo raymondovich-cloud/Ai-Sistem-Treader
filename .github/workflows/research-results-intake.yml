@@ -41,7 +41,7 @@ jobs:
             mapfile -t changed_files < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")
             for candidate in research-results/inbox/*.zip; do
               [ -f "$candidate" ] || continue
-              if printf '%s\\n' "${changed_files[@]}" | grep -Fxq "$candidate"; then
+              if printf '%s\n' "${changed_files[@]}" | grep -Fxq "$candidate"; then
                 archive="$candidate"
                 break
               fi
@@ -56,7 +56,7 @@ jobs:
             fi
           fi
 
-          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._-]*\\.zip$ ]]; then
+          if [[ ! "$archive" =~ ^research-results/inbox/[A-Za-z0-9][A-Za-z0-9._-]*[.]zip$ ]]; then
             echo "Select exactly one ZIP directly inside research-results/inbox/." >&2
             exit 1
           fi
