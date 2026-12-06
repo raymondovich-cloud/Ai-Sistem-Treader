@@ -1,6 +1,6 @@
 {
   "candidate_assessment": "REJECTED_ON_VALIDATION",
-  "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+  "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
   "experiment_id": "H1_STAGE_9_4_VALIDATION_V1",
   "final_test_opened": false,
   "limitations": [
@@ -26,9 +26,9 @@
   "validation": {
     "accepted_signals": 559,
     "breakeven_trades": 0,
-    "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+    "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
     "completed_trades": 559,
-    "config_sha256": "3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34",
+    "config_sha256": "ea6031a0116b4c355eeb7684f4723ade562e3986432c8e3c377e081db83d861a",
     "configuration": {
       "category": "linear",
       "ema_periods": [
@@ -43,7 +43,7 @@
       "execution_assumptions_version": "stage-9.3-execution-v1",
       "execution_price_source": "last_price",
       "fixed_impact_bps_per_fill": "1",
-      "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+      "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
       "funding_settlement_price": "mark_price_15m_open",
       "initial_capital_usdt": "10000",
       "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -975,16 +975,16 @@
       {
         "completed_trades": 6,
         "day_start_ms": 1780617600000,
-        "net_pnl": "27.4186477108330"
+        "net_pnl": "27.3593991500000"
       }
     ],
     "evaluation_end_ms_exclusive": 1780704000000,
     "evaluation_partition": "validation",
     "evaluation_start_ms": 1764979200000,
     "fees_paid": "5294.9592417700",
-    "final_equity": "2686.9821385758027",
-    "funding_cashflow": "-2.1606196541973",
-    "gross_losing_net_pnl": "12620.2404084922811",
+    "final_equity": "2686.9228900149697",
+    "funding_cashflow": "-2.2198682150303",
+    "gross_losing_net_pnl": "12620.2996570531141",
     "gross_pnl": "-2015.8980000000000",
     "gross_winning_net_pnl": "5307.2225470680838",
     "impact_cost": "962.71986812",
@@ -1001,13 +1001,13 @@
     "long_trades": 241,
     "losing_trades": 389,
     "max_drawdown": "0.74062819702748287",
-    "net_expectancy_per_completed_trade": "-13.08232175567834937388193202",
-    "net_pnl": "-7313.0178614241973",
-    "net_return": "-0.73130178614241973",
+    "net_expectancy_per_completed_trade": "-13.08242774594817584973166369",
+    "net_pnl": "-7313.0771099850303",
+    "net_return": "-0.73130771099850303",
     "no_trade_reasons": {
       "no_complete_h1_setup": 12942
     },
-    "profit_factor": "0.4205326028097533486941282625",
+    "profit_factor": "0.4205306285340089602709963446",
     "profit_factor_status": "DEFINED",
     "reference_archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
     "reference_bundle_manifest_sha256": "331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74",
@@ -30335,15 +30335,13 @@
             "timestamp_ms": 1780704000001
           }
         ],
-        "funding_cashflow": "0.0592485608330",
-        "funding_event_ids": [
-          "bybit-funding-1780704000000"
-        ],
+        "funding_cashflow": "0",
+        "funding_event_ids": [],
         "gross_pnl": "-4.8825000000000",
         "hourly_context_open_ms": 1780696800000,
         "impact_cost": "0.4267837",
         "liquidation_count": 0,
-        "net_pnl": "-7.1705637141670",
+        "net_pnl": "-7.2298122750000",
         "partial_entry": false,
         "reason_code": "hourly_downtrend_pullback_recapture",
         "requested_quantity": "0.035",
@@ -30375,18 +30373,18 @@
         "evaluation_start_ms": 1764979200000,
         "fold_id": "WF-1",
         "max_drawdown": "0.2879314632675628",
-        "net_expectancy_per_completed_trade": "-28.13715822023940198019801980",
-        "net_pnl": "-2841.8529802441796",
-        "net_return": "-0.28418529802441796",
+        "net_expectancy_per_completed_trade": "-28.13884688235688712871287129",
+        "net_pnl": "-2842.0235351180456",
+        "net_return": "-0.28420235351180456",
         "positive_expectancy": false,
-        "profit_factor": "0.2286610972465534316245922511",
+        "profit_factor": "0.2286148050526286954793148224",
         "profit_factor_status": "DEFINED",
         "result": {
           "accepted_signals": 101,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 101,
-          "config_sha256": "a1b91d1c1e3d9668c904821a3ef3311a62ded02a97767f612bb9ea93fbe74d3b",
+          "config_sha256": "c46f415296bb547410e76627007f16ddc1432b22436e5c9ec5781b7d89f296e8",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -30401,7 +30399,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -30578,18 +30576,18 @@
             {
               "completed_trades": 6,
               "day_start_ms": 1767571200000,
-              "net_pnl": "-38.0643383241651"
+              "net_pnl": "-38.2348931980311"
             }
           ],
           "evaluation_end_ms_exclusive": 1767657600000,
           "evaluation_partition": "validation",
           "evaluation_start_ms": 1764979200000,
           "fees_paid": "1674.8877065250",
-          "final_equity": "7158.1470197558204",
-          "funding_cashflow": "-3.2843737191796",
+          "final_equity": "7157.9764648819544",
+          "funding_cashflow": "-3.4549285930456",
           "gross_losing_net_pnl": "3684.3117468853497",
           "gross_pnl": "-1163.6809000000000",
-          "gross_winning_net_pnl": "842.4587666411701",
+          "gross_winning_net_pnl": "842.2882117673041",
           "impact_cost": "304.52502674",
           "initial_equity": "10000",
           "limitations": [
@@ -30604,13 +30602,13 @@
           "long_trades": 53,
           "losing_trades": 77,
           "max_drawdown": "0.2879314632675628",
-          "net_expectancy_per_completed_trade": "-28.13715822023940198019801980",
-          "net_pnl": "-2841.8529802441796",
-          "net_return": "-0.28418529802441796",
+          "net_expectancy_per_completed_trade": "-28.13884688235688712871287129",
+          "net_pnl": "-2842.0235351180456",
+          "net_return": "-0.28420235351180456",
           "no_trade_reasons": {
             "no_complete_h1_setup": 1969
           },
-          "profit_factor": "0.2286610972465534316245922511",
+          "profit_factor": "0.2286148050526286954793148224",
           "profit_factor_status": "DEFINED",
           "reference_archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
           "reference_bundle_manifest_sha256": "331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74",
@@ -35910,16 +35908,15 @@
                   "timestamp_ms": 1767657600001
                 }
               ],
-              "funding_cashflow": "-0.0124368435516",
+              "funding_cashflow": "-0.1829917174176",
               "funding_event_ids": [
-                "bybit-funding-1767628800000",
-                "bybit-funding-1767657600000"
+                "bybit-funding-1767628800000"
               ],
               "gross_pnl": "21.3915000000000",
               "hourly_context_open_ms": 1767618000000,
               "impact_cost": "0.72955350",
               "liquidation_count": 0,
-              "net_pnl": "17.3665210514484",
+              "net_pnl": "17.1959661775824",
               "partial_entry": false,
               "reason_code": "hourly_uptrend_pullback_recapture",
               "requested_quantity": "0.039",
@@ -35953,9 +35950,9 @@
         "result": {
           "accepted_signals": 102,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 102,
-          "config_sha256": "84144f908fccd046038aa366f23b00488a19eaddca4a4b13a3e06836815fb9ad",
+          "config_sha256": "bcb9d032d668772714a022d651612fdb64942d339dd21110ec545bd888082118",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -35970,7 +35967,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -41565,9 +41562,9 @@
         "result": {
           "accepted_signals": 90,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 90,
-          "config_sha256": "830162591b476659d079053dd786f532d6750aacf775d0b3e89bd0348fef444b",
+          "config_sha256": "c2aba4c6a4be2235e8b3d510bf84ff8db0cd3b1fa3725ac01904aca8cbf1f8cb",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -41582,7 +41579,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -46535,9 +46532,9 @@
         "result": {
           "accepted_signals": 94,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 94,
-          "config_sha256": "6778ae5c8004fb5d4f96004acf208cd489df2a2baf9d8c2b4949dcec29d818dd",
+          "config_sha256": "f0a0c7489e0d1d990d5e9d94f75a418b6e086fc7226e001f1d7fff79401ab0c6",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -46552,7 +46549,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -51714,9 +51711,9 @@
         "result": {
           "accepted_signals": 86,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 86,
-          "config_sha256": "3ab6ae633da6e990a3ecbcb04db9ba0bb174a5bbef84b9e95425b9cb023754c3",
+          "config_sha256": "9ef446de0e55ab4980f706c68291aa1f0028a89526f86a9a865608d30eda2811",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -51731,7 +51728,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -56469,18 +56466,18 @@
         "evaluation_start_ms": 1778025600000,
         "fold_id": "WF-6",
         "max_drawdown": "0.1731407842014148720607893863",
-        "net_expectancy_per_completed_trade": "-14.43742356006662527472527473",
-        "net_pnl": "-1313.8055439660629",
-        "net_return": "-0.13138055439660629",
+        "net_expectancy_per_completed_trade": "-14.43956283306373516483516484",
+        "net_pnl": "-1314.0002178087999",
+        "net_return": "-0.13140002178087999",
         "positive_expectancy": false,
-        "profit_factor": "0.5912008368080107745707637590",
+        "profit_factor": "0.5911650275564895409623167856",
         "profit_factor_status": "DEFINED",
         "result": {
           "accepted_signals": 91,
           "breakeven_trades": 0,
-          "code_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+          "code_revision": "5198be503f69db6ad2656c7bb6f6e8a8c09fe2b2",
           "completed_trades": 91,
-          "config_sha256": "101940b179b2e098c0f1d12052a24a63244c74b1e606d88e85289a32fe8178e6",
+          "config_sha256": "1424df1ef019faf2c2c38f17060bd46db72e5c2a0010001ef8f69cde7e4c993f",
           "configuration": {
             "category": "linear",
             "ema_periods": [
@@ -56495,7 +56492,7 @@
             "execution_assumptions_version": "stage-9.3-execution-v1",
             "execution_price_source": "last_price",
             "fixed_impact_bps_per_fill": "1",
-            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v1",
+            "funding_policy": "explicit_events_boundary_after_prior_candle_before_next_open_fills_v2_half_open_end",
             "funding_settlement_price": "mark_price_15m_open",
             "initial_capital_usdt": "10000",
             "instrument_snapshot_retrieved_at": "2026-12-06T05:24:36.019Z",
@@ -56672,16 +56669,16 @@
             {
               "completed_trades": 6,
               "day_start_ms": 1780617600000,
-              "net_pnl": "89.4439875127370"
+              "net_pnl": "89.2493136700000"
             }
           ],
           "evaluation_end_ms_exclusive": 1780704000000,
           "evaluation_partition": "validation",
           "evaluation_start_ms": 1778025600000,
           "fees_paid": "1522.5498373800",
-          "final_equity": "8686.1944560339371",
-          "funding_cashflow": "0.9476934139371",
-          "gross_losing_net_pnl": "3213.8166176946031",
+          "final_equity": "8685.9997821912001",
+          "funding_cashflow": "0.7530195712001",
+          "gross_losing_net_pnl": "3214.0112915373401",
           "gross_pnl": "207.7966000000000",
           "gross_winning_net_pnl": "1900.0110737285402",
           "impact_cost": "276.82725267",
@@ -56698,13 +56695,13 @@
           "long_trades": 25,
           "losing_trades": 57,
           "max_drawdown": "0.1731407842014148720607893863",
-          "net_expectancy_per_completed_trade": "-14.43742356006662527472527473",
-          "net_pnl": "-1313.8055439660629",
-          "net_return": "-0.13138055439660629",
+          "net_expectancy_per_completed_trade": "-14.43956283306373516483516484",
+          "net_pnl": "-1314.0002178087999",
+          "net_return": "-0.13140002178087999",
           "no_trade_reasons": {
             "no_complete_h1_setup": 2228
           },
-          "profit_factor": "0.5912008368080107745707637590",
+          "profit_factor": "0.5911650275564895409623167856",
           "profit_factor_status": "DEFINED",
           "reference_archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
           "reference_bundle_manifest_sha256": "331b3af510248bfac44ef0cc9130ee5fb47cf21739999fed7155ff3b459e3c74",
@@ -61476,15 +61473,13 @@
                   "timestamp_ms": 1780704000001
                 }
               ],
-              "funding_cashflow": "0.1946738427370",
-              "funding_event_ids": [
-                "bybit-funding-1780704000000"
-              ],
+              "funding_cashflow": "0",
+              "funding_event_ids": [],
               "gross_pnl": "-16.0425000000000",
               "hourly_context_open_ms": 1780696800000,
               "impact_cost": "1.4022893",
               "liquidation_count": 0,
-              "net_pnl": "-23.5604236322630",
+              "net_pnl": "-23.7550974750000",
               "partial_entry": false,
               "reason_code": "hourly_downtrend_pullback_recapture",
               "requested_quantity": "0.115",
