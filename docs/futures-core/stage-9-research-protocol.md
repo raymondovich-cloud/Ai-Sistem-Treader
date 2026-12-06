@@ -294,7 +294,7 @@ Validation `[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` completed 559 trades. 
 
 Walk-forward expectancy was negative in every fold: WF-1 −28.1372, WF-2 −14.8754, WF-3 −24.4947, WF-4 −16.8221, WF-5 −27.9205, WF-6 −14.4374 USDT/trade. Positive folds: 0/6; pre-registered requirement: at least 5/6. The deterministic full run was repeated byte-for-byte successfully (Stage 9.4 workflow run #5, ID `47662822961`). Python tests and Python unit tests each passed 650 tests on commit `2c590d94a6a5c56b7ca4e1ec7472343ce928e529`; Pages deployment succeeded on the report commit.
 
-Do not use the v1 metrics to classify H1. The catalogue is now `VALIDATION_RECHECK_PENDING`; corrected half-open Validation v2 must complete first. The final Test `[2026-06-06, 2026-12-06)` was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. The final Test remains available only for a separately pre-registered hypothesis that survives Validation; any new hypothesis must be counted in the multiple-testing record. Historical Risk Limit and funding-interval limitations remain unchanged.
+Do not use the v1 metrics to classify H1. The catalogue is now `REJECTED_ON_VALIDATION` based on corrected half-open Validation v2; v1 metrics remain superseded and must not be used. The final Test `[2026-06-06, 2026-12-06)` was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. The final Test remains available only for a separately pre-registered hypothesis that survives Validation; any new hypothesis must be counted in the multiple-testing record. Historical Risk Limit and funding-interval limitations remain unchanged.
 
 
 ### Validation v1 superseded — exclusive Funding boundary correction (2026-12-06)

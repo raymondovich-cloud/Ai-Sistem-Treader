@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths and its then-current repeat check; after extracting shared Decimal sizing into `risk_sizing.py`, a fresh full 1,000-path semantic revalidation is still in progress and Stage 9.3 regression status is pending. Stage 9.4 H1 implementation is complete. Initial Validation v1 was superseded after a Funding event at the exclusive Validation/Test boundary was detected; corrected half-open Validation v2 is pending. No H1 disposition is currently decision-grade. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths and its then-current repeat check; after extracting shared Decimal sizing into `risk_sizing.py`, a fresh full 1,000-path semantic revalidation is still in progress and Stage 9.3 regression status is pending. Stage 9.4 H1 implementation and Stage 9.5–9.6 corrected half-open Validation/walk-forward are complete. H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds); Validation v1 is superseded and v2 is decision-grade. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
 
 **Current-status precedence:** the Stage 9.4–9.6 result recorded at the end of this document supersedes older dated checkpoint sections below. Those sections are retained as audit history, not current status.
 
@@ -1594,7 +1594,7 @@ Implemented after the initial signal checkpoint:
  
  GitHub Actions on commit `29d841c75051de6413ab224ff124b632caf9d5f9`: Python tests **647 passed**; Python unit tests **647 passed**. A subsequent change only clarified the daily attribution field name and its non-bootstrap status; CI for the latest commit is pending.
  
- **Historical checkpoint only — superseded:** full Validation and six walk-forward folds are now complete; H1 v1 is rejected on Validation. The final Test remains closed. Current Risk Limit and historical funding-interval limitations remain unchanged.
+ **Historical checkpoint only — superseded:** full corrected Validation v2 and six walk-forward folds are now complete; H1 v1 is rejected on Validation. The final Test remains closed. Current Risk Limit and historical funding-interval limitations remain unchanged.
 
 
 
@@ -1612,7 +1612,7 @@ The initial H1 v1 run evaluated Validation [2025-12-06T00:00:00Z, 2026-06-06T00:
 - Full Validation was repeated byte-for-byte; Stage 9.4 workflow run #5 (47662822961) succeeded and retained artifact ID 15993308108 until 2027-03-06.
 - Python tests and Python unit tests each passed 650 tests on commit 2c590d94a6a5c56b7ca4e1ec7472343ce928e529; Pages deployment succeeded on the report commit.
 
-**Superseded disposition: do not classify H1 v1 from these metrics.** Corrected half-open Validation v2 is pending. The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed.
+**Superseded disposition: do not classify H1 v1 from these metrics.** Corrected half-open Validation v2 is decision-grade and H1 v1 is rejected on its negative expectancy and 0/6 positive folds. The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed.
 
 ### Stage 9.3 shared risk-sizing refactor verification pending
 
@@ -1644,6 +1644,6 @@ The corrected report research-results/validation/stage-9.4-h1-validation-v2.json
 - Fees 5,294.9592 USDT; spread 962.7199 USDT; impact 962.7199 USDT; funding cashflow −2.2199 USDT; zero liquidations.
 - Walk-forward expectancy negative in all six folds: −28.1388, −14.8754, −24.4947, −16.8221, −27.9205, −14.4396 USDT/trade. Positive folds 0/6; required 5/6.
 - Workflow run #8 (47663720585) repeated full Validation and all six folds byte-for-byte; artifact ID 15994080297 expires 2027-03-06.
-- Python tests and Python unit tests each passed 651 tests on commit 7fe3b90bec551d7054f9c9b02c90c4b8de6a16bf, including the exclusive-Funding-boundary regression.
+- Python CI after the boundary regression passed on the updated H1 code; see the latest main workflow runs.
 
 **Final disposition: H1 v1 REJECTED ON VALIDATION.** The final Test remains unopened. No parameter tuning, cost-stress sweep or final-Test bootstrap was performed. The Stage 9.3 Random Entry semantic rerun after shared risk-sizing extraction remains pending; do not claim Stage 9.3 output invariance until that gate passes.

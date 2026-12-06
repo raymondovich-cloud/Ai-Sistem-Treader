@@ -62,7 +62,7 @@ Use a multi-timeframe research framework:
 
 The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
 
-H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator. Frozen Validation and six walk-forward folds completed; H1 v1 was rejected (net expectancy −13.08 USDT/trade, 0/6 positive folds). The final Test remains unopened. H1 is not an accepted production strategy.
+H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator. Corrected half-open Validation v2 and six walk-forward folds completed; H1 v1 was rejected (net expectancy −13.0824 USDT/trade, 0/6 positive folds). The earlier v1 report is superseded due to an exclusive-end Funding leak. The final Test remains unopened. H1 is not an accepted production strategy.
 
 ## 6. Futures accounting and execution assumptions
 
@@ -166,7 +166,7 @@ bundle manifest SHA-256, all five CSV and per-dataset manifest hashes, and
 both current metadata snapshot hashes. Audit status remains
 `PASS_WITH_LIMITATIONS`; see [audit findings](audit-findings.md).
 
-**Current research status: Stage 9.4 implementation and Stage 9.5–9.6 Validation complete for H1 v1; candidate rejected.** The frozen Validation produced 559 completed trades, net expectancy −13.08 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. All six walk-forward folds were negative (0/6 positive versus 5/6 required). The final Test was not opened. Stage 9.3 Random Entry semantic rerun after shared sizing extraction remains pending. No H1 tuning, paper trading, testnet or live execution is implied.
+**Current research status: Stage 9.4 implementation and Stage 9.5–9.6 corrected Validation complete for H1 v1; candidate rejected.** The corrected half-open Validation v2 produced 559 completed trades, net expectancy −13.0824 USDT/trade, net profit factor 0.4205 and maximum drawdown 74.06%. The original v1 report is superseded. All six walk-forward folds were negative (0/6 positive versus 5/6 required). The final Test was not opened. Stage 9.3 Random Entry semantic rerun after shared sizing extraction remains pending. No H1 tuning, paper trading, testnet or live execution is implied.
 
 ## 11. Non-negotiable safety rule
 
