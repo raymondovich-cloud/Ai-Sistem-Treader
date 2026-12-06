@@ -66,6 +66,42 @@ jobs:
             --output research-results/baselines/stage-9.3-control-baselines.v2.json \
             --code-revision "$CODE_REVISION"
 
+      - name: Verify deterministic repeat against the first full run
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path(
+              "research-results/baselines/stage-9.3-control-baselines.v2.json"
+          ).read_text(encoding="utf-8"))
+          random_entry = report["baselines"]["RANDOM_ENTRY"]
+          expected = {
+              "code_revision": "9a97ecf5b6bbeb34f605efa6c7de75f8be515734",
+              "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+              "config_sha256": "6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7",
+              "path_archive_sha256": "ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3",
+          }
+          actual = {
+              "code_revision": report["code_revision"],
+              "archive_sha256": report["archive_sha256"],
+              "config_sha256": random_entry["config_sha256"],
+              "path_archive_sha256": random_entry["path_details_artifact"]["sha256"],
+          }
+          if report["status"] != "COMPLETED" or random_entry["status"] != "COMPLETED":
+              raise SystemExit("baseline report is not COMPLETED")
+          if actual != expected:
+              raise SystemExit(f"deterministic repeat mismatch: {actual!r}")
+          paths = random_entry["path_summaries"]
+          if len(paths) != 1000 or any(
+              path["status"] != "completed" or path["failure"] is not None
+              or path["sample_size"] != 1000
+              for path in paths
+          ):
+              raise SystemExit("Random Entry path summary acceptance check failed")
+          print("Deterministic repeat verified:", actual)
+          PY
+
       - name: Upload baseline report
         uses: actions/upload-artifact@v4
         with:
