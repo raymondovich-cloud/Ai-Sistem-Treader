@@ -334,3 +334,14 @@ This parity is a deterministic synthetic compatibility check, not a historical p
 - Local pytest was not run because the execution environment could not resolve github.com for a repository clone. No H2 historical Validation or final-Test access occurred.
 
 **Remaining:** legacy engine still exists as a float reference used only in compatibility tests. Full parity under Stage 9.3 fees/spread/impact, partial fills, Mark Price liquidation, Funding events and portfolio-level ledger behavior is not established. The post-dynamic-stop Stage 9.3 Random Entry semantic regression remains pending (run 47673337441 in progress; run 47674664972 cancelled). Do not close this gate until a post-change 1,000-path report matches the frozen semantic SHA.
+
+
+## Superseding verification — fee parity and Stage 9.3 regression closed (2026-12-06)
+
+- Extended the controlled legacy/lifecycle event-ledger parity test to two vectors: zero taker fee and Bybit research taker fee 0.00055 per side. Both use zero spread, zero impact, zero funding, full fills and a non-triggered liquidation threshold. Entry/exit timestamps, prices, quantity, gross PnL, fees and final balance reconcile in both cases.
+- Decimal risk sizing matches the legacy risk quantity only on the zero-fee vector. The nonzero-fee vector deliberately uses a risk fraction that preserves the same 10-unit legacy quantity; it tests fee posting/reconciliation, not independent sizing parity.
+- Python tests and Python unit tests passed **694 tests each** on commit d62cc29c5e3afffe5a3a35b48ac5fb94b21df378 (runs 47675500773 and 47675500745).
+- The post-dynamic-stop Stage 9.3 semantic regression completed successfully: workflow run 47673337441, code revision 87fbb119ca23513d80ceac9169cd46bc0b2a9b77, 1,000/1,000 Random Entry paths, zero failures. Semantic SHA-256 exactly matches the approved baseline: ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73. Report committed to research-results/baselines/stage-9.3-control-baselines.v2.json; artifact ID 15998617112.
+- H1 Validation plus six walk-forward folds remain verified after dynamic-stop lifecycle changes (run 47673109858); H1 disposition and metrics unchanged.
+
+**Remaining:** the legacy engine is retained as a float reference only. The controlled parity tests do not establish equivalence under Stage 9.3 spread/impact, partial fills, Funding, Mark/Last divergence, liquidation, or historical portfolio paths. Full consolidation is not complete, and physical deletion of engine.py remains separately gated. H2 Validation and final-Test access remain unauthorized.
