@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +16,9 @@ FOLD_BOUNDARIES_MS = (
     1_764_979_200_000,
     1_767_657_600_000,
     1_770_336_000_000,
-    1_773_014_400_000,
-    1_775_606_400_000,
-    1_778_284_800_000,
+    1_772_755_200_000,
+    1_775_433_600_000,
+    1_778_025_600_000,
     1_780_704_000_000,
 )
 
@@ -60,7 +61,7 @@ def build_validation_report(
             "profit_factor_status": result["profit_factor_status"],
             "positive_expectancy": (
                 expectancy is not None and str(expectancy) != "0"
-                and __import__("decimal").Decimal(str(expectancy)) > 0
+                and Decimal(str(expectancy)) > 0
             ),
             "result": result,
         )
