@@ -6,6 +6,7 @@ create H1 signals, inspect market outcomes, or execute trades.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Literal, Sequence
 
 Side = Literal["LONG", "SHORT"]
@@ -61,14 +62,15 @@ class RandomEntryPathPlan:
 
 
 def derive_path_seed(master_seed: int, path_index: int) -> int:
-    """Derive deterministic path seeds from the master seed and path index."""
+    """Derive a path seed from a canonical SHA-256 domain-separated label."""
     if isinstance(master_seed, bool) or not isinstance(master_seed, int):
         raise ValueError("master_seed must be an integer")
     if not 0 <= master_seed <= _MASK_64:
         raise ValueError("master_seed must fit in an unsigned 64-bit integer")
     if isinstance(path_index, bool) or not isinstance(path_index, int) or path_index < 0:
         raise ValueError("path_index must be a non-negative integer")
-    return (master_seed + path_index * _GOLDEN_GAMMA) & _MASK_64
+    label = f"{RNG_ALGORITHM}:{master_seed}:{path_index}".encode("ascii")
+    return int.from_bytes(sha256(label).digest()[:8], byteorder="big", signed=False)
 
 
 def build_random_entry_path_plan(

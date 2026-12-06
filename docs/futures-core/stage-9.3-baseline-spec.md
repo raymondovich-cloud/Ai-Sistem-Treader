@@ -72,15 +72,19 @@ The 0.055% taker fee is the approved research assumption, not a claim about the 
 - Do not apply perpetual funding or futures liquidation to this spot-like descriptive benchmark.
 - Do not compare its raw return directly with leveraged perpetual results; display its instrument/exposure distinction prominently.
 
-### 4.3.1 Frozen Random Entry selection algorithm
+### 4.3 Random Entry
+
+### Frozen Random Entry selection algorithm
 
 The control uses a repository-owned, runtime-independent PRNG implementation:
 **SplitMix64 v1** (splitmix64-v1). It does not use Python's random module or
 NumPy RNG APIs.
 
 - Master seed: unsigned 64-bit integer 20261206.
-- Path i seed: (master_seed + i * 0x9E3779B97F4A7C15) modulo 2**64,
-  with path indices starting at zero.
+- Path i seed: the unsigned big-endian integer represented by the first
+  eight bytes of SHA-256 over the ASCII string
+  splitmix64-v1:<master_seed>:<path_index>; path indices start at zero.
+  This domain-separated derivation avoids overlapping sequential PRNG streams.
 - SplitMix64 state transition: add 0x9E3779B97F4A7C15 modulo 2**64;
   apply the xor-shift/multiply sequence with constants 0xBF58476D1CE4E5B9
   and 0x94D049BB133111EB; final xor-shift by 31.
@@ -110,13 +114,12 @@ NumPy RNG APIs.
 This is a deliberately randomized control only. H1 remains fully deterministic
 and never imports or calls this module.
 
-### 4.3 Random Entry
 
-- Build the eligible entry-time universe from the frozen reference data after all data-quality, warm-up, stop-validity, next-candle availability and risk-precondition checks.
-- Randomly select entry timestamps from the frozen eligible universe without replacement within each path. The selected timestamps must be processed in strictly increasing market-time order; the simulator must never move backward in time. A path may enter only while flat, and must ignore/skip candidate timestamps while a position is open. There is no preset trade count per path: the realized count is an output of the randomized selection and non-overlap rules.
-- Select LONG/SHORT independently of market outcomes using the frozen pseudo-random generator. Target a 50/50 side balance per path; record any unavoidable one-trade imbalance. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
+- Build the candidate universe from verified, aligned 15m Last/Mark candles whose next 15m execution candle exists. No EMA warm-up is required. Structural data eligibility is frozen before path generation; stop geometry and risk filters are checked only after a timestamp and side are selected, using the next candle's executable open.
+- Each path consumes its Fisher-Yates candidate permutation. A candidate is selected only if its signal-candle open is strictly later than the previous trade's exit-candle open; stale candidates and candidates encountered while a position is open are skipped. This produces strictly chronological, non-overlapping entries. There is no preset trade count per path.
+- For each structurally eligible selected timestamp, assign a side with the balanced side rule in the frozen algorithm. A side is counted only if the stop/risk checks pass and the entry is accepted; LONG/SHORT counts therefore differ by at most one. Neither side assignment nor timestamp selection may inspect future returns or future candle values.
 - Random timestamp/side selection is confined to this control. It must not be reused by H1 or alter H1's deterministic EMA-based signal rules.
-- The timestamp permutation, PRNG, path-seed derivation, and side-balancing algorithm are frozen in section 4.3.1 and implemented in src/backtesting/random_entry.py. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
+- The timestamp permutation, PRNG, path-seed derivation, and side-balancing algorithm are frozen above and implemented in src/backtesting/random_entry.py. A seed alone is insufficient, and no arbitrary trade count or unapproved selection probability may be introduced.
 - Use the selected signal candle's low as the LONG stop and high as the SHORT stop; use a fixed 2R target measured from the actual simulated entry, matching the common H1 exit geometry but not H1's EMA signal filters.
 - If the stop is not protective relative to next-candle entry or cannot survive tick rounding, reject that timestamp and draw another eligible timestamp without replacement. Record rejected samples and reasons.
 - Ignore new random selections while a position is open. No overlapping trades.
@@ -157,6 +160,6 @@ Acceptance checks for Stage 9.3:
 - Spread and impact assumptions are not measured from historical order-book data. The stress case is a scenario, not a confidence bound.
 - OHLC does not reveal tick-level event order. Stage 8.6 conservative arbitration remains an approximation.
 - Buy & Hold is spot-like descriptive exposure and is not directly comparable to leveraged perpetual controls.
-- The random generator algorithm and runtime version must be captured in the experiment artifact; a seed alone is insufficient for cross-runtime reproducibility.
+- The repository-owned SplitMix64 v1 algorithm and SHA-256 path-seed derivation are runtime-independent; record their version, master seed, derived path seed, code revision and candidate-universe hash in every path artifact.
 
 Stage 9.3 remains **IN PROGRESS** until the three controls are implemented, tested, run against the frozen dataset, and their outputs are committed with reproducibility metadata. Stage 9.4 remains blocked until that evidence is reviewed and Stage 9.3 is formally closed.

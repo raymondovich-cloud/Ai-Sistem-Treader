@@ -24,15 +24,16 @@ def test_path_plan_uses_reproducible_fisher_yates_permutation():
         [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
     )
     assert plan.rng_algorithm == RNG_ALGORITHM == "splitmix64-v1"
-    assert plan.path_seed == 20261206
-    assert plan.candidate_order_ms == (4000, 2000, 1000, 3000, 5000)
+    assert plan.path_seed == 5363765248365439843
+    assert plan.candidate_order_ms == (1000, 3000, 5000, 2000, 4000)
     assert plan == build_random_entry_path_plan(
         [1000, 2000, 3000, 4000, 5000], master_seed=20261206, path_index=0
     )
 
 
 def test_path_seeds_are_deterministic_and_distinct():
-    assert derive_path_seed(20261206, 0) == 20261206
+    assert derive_path_seed(20261206, 0) == 5363765248365439843
+    assert derive_path_seed(20261206, 1) == 1943434238514878011
     assert derive_path_seed(20261206, 1) != derive_path_seed(20261206, 0)
     assert derive_path_seed(20261206, 1) == derive_path_seed(20261206, 1)
 
