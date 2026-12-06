@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 baselines next  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved; Stage 9.2 reference dataset frozen; Stage 9.3 baseline specification frozen and implementation in progress  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.1.0  
 **Prepared:** 2026-12-05
@@ -9,7 +9,7 @@
 
 Stage 9 determines whether any simple, deterministic trading hypothesis has repeatable out-of-sample value after realistic costs and futures risk. It does not assume that a profitable strategy exists.
 
-Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 must establish control baselines before Stage 9.4 strategy implementation and performance testing. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
+Stage 9.0 is closed on the verified 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, stop/target logic, and numeric acceptance/rejection thresholds. Stage 9.2 is complete: the exact dataset artifact and its complete hash inventory are frozen in [the reference dataset record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 baseline assumptions are approved and frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md); its controls must be implemented, tested, and evaluated before Stage 9.4 strategy implementation and performance testing. Parameter optimization, paper trading, testnet execution, and live execution remain excluded unless separately authorized.
 
 ## 2. Research scope and fixed model boundary
 
@@ -166,7 +166,7 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
 2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
 3. **9.2 Reference dataset freeze — COMPLETE:** reference `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` is frozen in [the machine-readable record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). The record pins the archive SHA-256 and Git blob identity, exact `[start,end)` UTC range, bundle manifest SHA-256, five CSV hashes, five dataset-manifest hashes, two snapshot hashes, and audit-report identity.
-4. **9.3 Baselines — NEXT:** first freeze baseline execution/cost/risk assumptions, then implement/evaluate NO_TRADE, buy-and-hold, and random-entry controls on comparable eligible timestamps.
+4. **9.3 Baselines — IN PROGRESS:** approved execution/cost/risk assumptions and control definitions are frozen in [the Stage 9.3 specification](stage-9.3-baseline-spec.md). Implement/evaluate NO_TRADE, descriptive Buy & Hold, and 1,000 reproducible Random Entry paths; Stage 9.3 closes only after tests and output artifacts pass review.
 5. **9.4 Backtest:** implement the approved deterministic signals and lifecycle evaluation; signal at close N, earliest execution at open N+1, with no lookahead.
 6. **9.5–9.6 Chronological validation:** freeze train/validation/test splits, open final test once, and conduct walk-forward evaluation.
 7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
@@ -218,3 +218,4 @@ of the earlier 403 or bypass regional restrictions.
 ## 12. Safety boundary
 
 Stage 9 is offline historical research. Public market-data downloads only. No private API credentials, private account reads, order placement, testnet, paper trading, or live trading are introduced by this stage protocol. Paper trading remains a later, separately gated stage after Stage 9 review and explicit user decision.
+\n\nStage 9.3 assumptions were approved by the user on 2026-12-06. The specification fixes initial capital, per-trade risk budget, leverage cap, fee/spread/impact scenarios, funding settlement-price convention, random path count/seed, control definitions, output fields, and acceptance checks. See [Stage 9.3 baseline specification](stage-9.3-baseline-spec.md). The approved assumptions do not eliminate limitations in historical Risk Limit, funding-interval, account-specific fee, or order-book spread/impact evidence.\n
