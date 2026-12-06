@@ -1042,3 +1042,30 @@ def test_decimal_ema_atr_signal_runs_through_shared_contract_and_lifecycle():
     assert result.protective_fills
     assert result.final_position_quantity == D("0")
     assert result.ledger.final.equity == result.ledger.final.balance
+
+
+def test_dynamic_atr_stop_reanchors_after_partial_entry_vwap_changes():
+    rows = (
+        market_bar(
+            last_open="50000", last_high="50200", last_low="49800",
+            last_close="50000", volume="0.020",
+            mark_open="50000", mark_high="50200", mark_low="49800", mark_close="50000",
+        ),
+        market_bar(
+            2 * INTERVAL,
+            last_open="51000", last_high="51200", last_low="49400",
+            last_close="50500", volume="0.020",
+            mark_open="51000", mark_high="51200", mark_low="49400", mark_close="50500",
+        ),
+    )
+    result = run(
+        quantity="0.020", stop_distance="1000", bars=rows,
+        partial=partial_config(entry_rate="0.5", exit_rate="1"),
+        protective=ProtectiveExitConfig(allow_empty=True),
+        take_profit_r_multiple=D("2"),
+    )
+    assert result.status == "closed"
+    assert result.filled_entry_quantity == D("0.020")
+    assert result.protective_reason == "stop_loss"
+    assert result.protective_fills[0].reference_open == D("49500")
+    assert result.final_position_quantity == D("0")
