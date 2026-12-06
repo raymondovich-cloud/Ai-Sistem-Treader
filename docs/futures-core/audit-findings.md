@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, deterministic 1,000-timestamp-per-path sampling, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculations, and a SHA-verified loader for the frozen 730-day ZIP are implemented. NO_TRADE and Buy & Hold have been executed against the frozen archive and their reproducible report is committed at `research-results/baselines/stage-9.3-control-baselines.v1.json`. The integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -1163,3 +1163,22 @@ claim of available real-market liquidity.
 Added LONG/SHORT, partial-entry weighted-average, invalid-stop, static/dynamic
 configuration conflict, and terminal adverse-cost regression coverage.
 Random Entry has not yet been integrated or run; Stage 9.3 remains open.
+
+
+### Stage 9.3 Random Entry sample-selection correction
+
+User approved on 2026-12-06 exactly 1,000 unique candidate timestamps per
+path. The prior full-permutation-then-chronological-floor method was rejected:
+it biased selected timestamps toward record highs in the permutation and did
+not produce a uniform chronological sample.
+
+src/backtesting/random_entry.py now uses partial Fisher-Yates sampling
+without replacement from the entire frozen eligible timestamp universe,
+then sorts the 1,000 selected timestamps chronologically. Each path derives
+its own deterministic SplitMix64-v1 seed. The RNG state after sampling is
+retained for balanced LONG/SHORT side draws. The plan records both the
+candidate-universe SHA-256 and selected-timestamp SHA-256.
+
+This closes only the timestamp-selection primitive. The integrated
+1,000-path lifecycle runner has not yet been implemented or executed.
+Stage 9.3 remains open and H1 remains blocked.
