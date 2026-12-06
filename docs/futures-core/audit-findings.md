@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions are approved and frozen, with implementation and evaluation in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen; PRNG and fixed-impact execution primitives are implemented, while baseline runners and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -34,9 +34,31 @@
 
 ## Current Stage 9 gate
 
+### Stage 9.3 implementation checkpoint — deterministic Random Entry primitives
+
+Commit 336591e88994c3194c2f3cda4f2a5a6e8f5328a8 adds
+src/backtesting/random_entry.py with SplitMix64-v1, SHA-256 domain-separated
+path seeds, rejection-sampled bounded integers, Fisher-Yates candidate-time
+permutations, chronological candidate skipping, and balanced LONG/SHORT
+assignment. Reference vectors and input validation are covered by
+tests/test_random_entry.py.
+
+The same commit adds an optional fixed-impact-per-fill mode to
+PartialFillConfig and LiquidationExecutionConfig. The legacy participation-
+scaled impact mode remains the default for backward compatibility. Stage 9.3
+will explicitly use fixed impact of 1 bp per actual fill, separate from the
+1 bp spread assumption.
+
+This checkpoint does not implement or run the NO_TRADE, Buy & Hold, or
+1,000-path Random Entry baselines. Stage 9.3 remains open, and H1 remains
+blocked. Local pytest was not available in the execution environment; the
+GitHub Actions result for the subsequent path-seed correction is tracked
+separately and must be checked before treating these changes as verified.
+
+
 **Stage 9.0 — COMPLETE for the 730-day historical data-quality gate, with documented limitations.**
 
-The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Stage 9.2 is now complete: exact dataset artifact, range, manifests, payload hashes, and Git object identity are pinned in [the frozen reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 is now in progress: baseline assumptions are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). Implementation and evaluation of NO_TRADE, descriptive Buy & Hold, and 1,000 Random Entry paths remain outstanding. No H1 implementation or strategy performance run is authorized before Stage 9.3 is complete. The 730-day extension passed the Stage 9.0 semantic audit with the limitations below.
+The Stage 9.0 data gate is closed on the complete 730-day bundle. Stage 9.1 is complete: the user approved H1, deterministic LONG/SHORT/NO_TRADE rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance/rejection criteria. The approved specification is [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Stage 9.2 is now complete: exact dataset artifact, range, manifests, payload hashes, and Git object identity are pinned in [the frozen reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json). Stage 9.3 is now in progress: baseline assumptions and the deterministic SplitMix64-v1 Random Entry selection algorithm are frozen in [stage-9.3-baseline-spec.md](stage-9.3-baseline-spec.md). The PRNG/permutation module and fixed-impact-per-fill support in ordinary/liquidation fills are implemented; NO_TRADE, descriptive Buy & Hold, the integrated 1,000-path runner, and reference-dataset evaluation remain outstanding. No H1 implementation or strategy performance run is authorized before Stage 9.3 is complete. The 730-day extension passed the Stage 9.0 semantic audit with the limitations below.
 
 No strategy code is part of Stage 9.0 or Stage 9.1. Before Stage 9.4 strategy implementation and performance testing, retain the following data limitations explicitly:
 - Last Price 15m and 1h;
