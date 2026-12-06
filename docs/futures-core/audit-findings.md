@@ -1401,9 +1401,10 @@ same-candle protective exit or liquidation, and exact settlement Mark Price
 propagation.
 
 Implementation commit: `ec4a6ad8a8659cb4419add5a645041b18aa5f9b2`.
-Latest verified Python test commit at documentation review:
-`9825388214a157f6d6d481e99ecc82e2eb6a49e3`; Python tests and Python unit
-tests both passed (624 tests each). Local pytest was not run.
+After adding the required preceding-close input and fail-closed regression,
+commit `c609a5f316b28667f43673e357210cfd01139ac6` passed both Python tests
+and Python unit tests (624 tests each). Later commits in this documentation
+update are documentation-only. Local pytest was not run.
 
 The full 1,000-path × 1,000-candidate frozen-dataset rerun is executing in
 GitHub Actions run
