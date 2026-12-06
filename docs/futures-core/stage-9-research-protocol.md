@@ -286,15 +286,15 @@ candle N close and earliest execution at candle N+1 open, with no-lookahead
 regression tests. No H1 performance conclusion is yet available.
 
 
-### Stage 9.4–9.6 — H1 Validation rejection (2026-12-06)
+### Historical H1 Validation v1 report — superseded by boundary audit
 
-The full Validation and six pre-registered monthly walk-forward folds were executed on the frozen Stage 9.2 archive. The report is `research-results/validation/stage-9.4-h1-validation-v1.json`; its Actions artifact is ID `15993308108` (expires 2027-03-06). Calculation source revision: `9a213d13d8705fd5a36453d8be85e111bcb0bf48`; H1 configuration SHA-256: `3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34`; archive SHA-256 remains `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
+The initial v1 Validation and six pre-registered monthly walk-forward folds were executed on the frozen Stage 9.2 archive, but v1 included the Funding event at the exclusive Validation/Test boundary. The metrics in this historical section are not decision-grade. The superseded report is `research-results/validation/stage-9.4-h1-validation-v1.json`; its Actions artifact is ID `15993308108` (expires 2027-03-06). Calculation source revision: `9a213d13d8705fd5a36453d8be85e111bcb0bf48`; H1 configuration SHA-256: `3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34`; archive SHA-256 remains `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
 
 Validation `[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` completed 559 trades. Final equity was 2,686.9821 USDT from 10,000 USDT; net return −73.1302%; net expectancy −13.0823 USDT/trade; net profit factor 0.4205; maximum drawdown 74.0628%. Fees were 5,294.9592 USDT, spread 962.7199 USDT, fixed impact 962.7199 USDT, and funding cashflow −2.1606 USDT. No liquidations occurred.
 
 Walk-forward expectancy was negative in every fold: WF-1 −28.1372, WF-2 −14.8754, WF-3 −24.4947, WF-4 −16.8221, WF-5 −27.9205, WF-6 −14.4374 USDT/trade. Positive folds: 0/6; pre-registered requirement: at least 5/6. The deterministic full run was repeated byte-for-byte successfully (Stage 9.4 workflow run #5, ID `47662822961`). Python tests and Python unit tests each passed 650 tests on commit `2c590d94a6a5c56b7ca4e1ec7472343ce928e529`; Pages deployment succeeded on the report commit.
 
-H1 v1 is therefore `REJECTED_ON_VALIDATION`, recorded in `research-results/hypotheses/H1-v1.json`. The final Test `[2026-06-06, 2026-12-06)` was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. The final Test remains available only for a separately pre-registered hypothesis that survives Validation; any new hypothesis must be counted in the multiple-testing record. Historical Risk Limit and funding-interval limitations remain unchanged.
+Do not use the v1 metrics to classify H1. The catalogue is now `VALIDATION_RECHECK_PENDING`; corrected half-open Validation v2 must complete first. The final Test `[2026-06-06, 2026-12-06)` was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. The final Test remains available only for a separately pre-registered hypothesis that survives Validation; any new hypothesis must be counted in the multiple-testing record. Historical Risk Limit and funding-interval limitations remain unchanged.
 
 
 ### Validation v1 superseded — exclusive Funding boundary correction (2026-12-06)

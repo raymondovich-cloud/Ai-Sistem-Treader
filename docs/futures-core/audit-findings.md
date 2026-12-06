@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths and its then-current repeat check; after extracting shared Decimal sizing into `risk_sizing.py`, a fresh full 1,000-path semantic revalidation is still in progress and Stage 9.3 regression status is pending. Stage 9.4 implementation and Stage 9.5–9.6 Validation/walk-forward are complete for H1 v1; H1 is REJECTED_ON_VALIDATION (0/6 positive folds). The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths and its then-current repeat check; after extracting shared Decimal sizing into `risk_sizing.py`, a fresh full 1,000-path semantic revalidation is still in progress and Stage 9.3 regression status is pending. Stage 9.4 H1 implementation is complete. Initial Validation v1 was superseded after a Funding event at the exclusive Validation/Test boundary was detected; corrected half-open Validation v2 is pending. No H1 disposition is currently decision-grade. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
 
 **Current-status precedence:** the Stage 9.4–9.6 result recorded at the end of this document supersedes older dated checkpoint sections below. Those sections are retained as audit history, not current status.
 
@@ -1598,9 +1598,9 @@ Implemented after the initial signal checkpoint:
 
 
 
-## Stage 9.4–9.6 — H1 full Validation result (2026-12-06)
+## Historical Stage 9.4–9.6 — H1 Validation v1 result (superseded)
 
-The frozen H1 implementation was evaluated on Validation [2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z) and six pre-registered monthly walk-forward folds. Full machine-readable report: research-results/validation/stage-9.4-h1-validation-v1.json; catalogue disposition: research-results/hypotheses/H1-v1.json.
+The initial H1 v1 run evaluated Validation [2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z) and six pre-registered monthly walk-forward folds, but it included the Funding event at the exclusive end boundary. Its metrics below are preserved for audit only and are not decision-grade. Full machine-readable report: research-results/validation/stage-9.4-h1-validation-v1.json; catalogue disposition: research-results/hypotheses/H1-v1.json.
 
 - Calculation source revision: 9a213d13d8705fd5a36453d8be85e111bcb0bf48.
 - H1 config SHA-256: 3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34.
@@ -1612,7 +1612,7 @@ The frozen H1 implementation was evaluated on Validation [2025-12-06T00:00:00Z, 
 - Full Validation was repeated byte-for-byte; Stage 9.4 workflow run #5 (47662822961) succeeded and retained artifact ID 15993308108 until 2027-03-06.
 - Python tests and Python unit tests each passed 650 tests on commit 2c590d94a6a5c56b7ca4e1ec7472343ce928e529; Pages deployment succeeded on the report commit.
 
-**Disposition: H1 v1 REJECTED ON VALIDATION.** The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed. Validation rejection is not a final-Test result. A new hypothesis requires separate pre-registration and must count H1 as a prior tested hypothesis for multiple-testing purposes.
+**Superseded disposition: do not classify H1 v1 from these metrics.** Corrected half-open Validation v2 is pending. The final Test [2026-06-06, 2026-12-06) remains unopened. No H1 tuning, cost-stress sweep, or final-Test bootstrap was performed.
 
 ### Stage 9.3 shared risk-sizing refactor verification pending
 
