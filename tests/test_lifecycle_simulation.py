@@ -199,18 +199,61 @@ def test_liquidation_wins_same_candle_conflict_with_protective_exit():
     assert result.liquidation_results[0].status == "liquidated"
 
 
-def test_funding_at_candle_boundary_conflicts_with_next_candle_entry_fill():
+def test_funding_at_candle_boundary_precedes_next_candle_entry_fill():
     rows = (
         market_bar(volume="0"),
         market_bar(2 * INTERVAL, volume="1"),
     )
-    with pytest.raises(ValueError, match="fill and funding settlement share a timestamp"):
-        run(
-            bars=rows,
-            funding=(FundingSettlementEvent(
-                "boundary-funding", 2 * INTERVAL, D("0.001"), D("50000")
-            ),),
-        )
+    result = run(
+        bars=rows,
+        funding=(FundingSettlementEvent(
+            "boundary-funding", 2 * INTERVAL, D("0.001"), D("50000")
+        ),),
+    )
+    assert result.status == "open_at_end"
+    assert result.funding_event_ids == ("boundary-funding",)
+    assert result.ledger.final.funding_cashflow == D("0")
+    assert result.ledger.final.signed_position_quantity == D("0.010")
+
+
+def test_funding_at_first_execution_open_precedes_new_entry_fill():
+    result = run(funding=(FundingSettlementEvent(
+        "first-open-funding", INTERVAL, D("0.001"), D("50000")
+    ),))
+    assert result.status == "open_at_end"
+    assert result.funding_event_ids == ("first-open-funding",)
+    assert result.ledger.final.funding_cashflow == D("0")
+    assert result.ledger.final.signed_position_quantity == D("0.010")
+
+
+def test_funding_at_candle_close_posts_after_protective_exit():
+    result = run(
+        protective=ProtectiveExitConfig(
+            take_profit_price=D("51000"), take_profit_source="last_price"
+        ),
+        bars=(market_bar(last_high="51200", last_close="51000"),),
+        funding=(FundingSettlementEvent(
+            "funding-after-tp", 2 * INTERVAL, D("0.001"), D("50000")
+        ),),
+    )
+    assert result.status == "closed"
+    assert result.funding_event_ids == ("funding-after-tp",)
+    assert result.ledger.final.funding_cashflow == D("0")
+    assert result.ledger.final.signed_position_quantity == D("0")
+
+
+def test_funding_at_candle_close_posts_after_liquidation():
+    result = run(
+        leverage="150",
+        bars=(market_bar(last_low="48900", mark_low="49000"),),
+        funding=(FundingSettlementEvent(
+            "funding-after-liquidation", 2 * INTERVAL, D("0.001"), D("50000")
+        ),),
+    )
+    assert result.status == "liquidated"
+    assert result.funding_event_ids == ("funding-after-liquidation",)
+    assert result.ledger.final.funding_cashflow == D("0")
+    assert result.ledger.final.signed_position_quantity == D("0")
 
 
 def test_partial_entry_then_same_candle_exit_cancels_entry_remainder():
@@ -479,7 +522,7 @@ def test_funding_settles_while_carried_protective_order_has_no_fill():
             stop_loss_price=D("49000"), stop_loss_source="last_price"
         ),
         funding=(FundingSettlementEvent(
-            "funding-during-carried-exit", 750_000, D("0.001"), D("50000")
+            "funding-during-carried-exit", 3 * INTERVAL, D("0.001"), D("50000")
         ),),
     )
     assert result.status == "open_at_end"
@@ -489,26 +532,26 @@ def test_funding_settles_while_carried_protective_order_has_no_fill():
     assert result.ledger.final.funding_cashflow == D("-0.500000")
 
 
-def test_funding_and_liquidation_trigger_in_same_candle_fail_closed():
-    with pytest.raises(ValueError, match="funding settlement and intrabar liquidation"):
+def test_funding_strictly_inside_candle_is_rejected_even_with_liquidation():
+    with pytest.raises(ValueError, match="not aligned to candle boundary"):
         run(
             leverage="150",
             bars=(market_bar(last_low="48900", mark_low="49000"),),
             funding=(FundingSettlementEvent(
-                "funding-liquidation-conflict", 450_000, D("0.001"), D("50000")
+                "funding-inside-liquidation", 450_000, D("0.001"), D("50000")
             ),),
         )
 
 
-def test_funding_and_protective_trigger_in_same_candle_fail_closed():
-    with pytest.raises(ValueError, match="funding settlement and intrabar protective exit"):
+def test_funding_strictly_inside_candle_is_rejected_even_with_protective_exit():
+    with pytest.raises(ValueError, match="not aligned to candle boundary"):
         run(
             protective=ProtectiveExitConfig(
                 take_profit_price=D("51000"), take_profit_source="last_price"
             ),
             bars=(market_bar(last_high="51200", mark_high="51200"),),
             funding=(FundingSettlementEvent(
-                "funding-conflict", 450_000, D("0.001"), D("50000")
+                "funding-inside-protective", 450_000, D("0.001"), D("50000")
             ),),
         )
 
@@ -730,7 +773,7 @@ def test_prevalidated_market_and_funding_windows_reuse_series_without_changing_l
     funding = ValidatedFundingSeries((
         FundingSettlementEvent(
             "validated-funding",
-            2 * INTERVAL + INTERVAL // 2,
+            3 * INTERVAL,
             D("0.001"),
             D("50000"),
         ),
@@ -802,7 +845,8 @@ def test_unfilled_entry_stops_at_expiry_without_scanning_later_market_data():
     assert result.status == "expired"
     assert result.entry_order_status == "expired"
     assert result.filled_entry_quantity == D("0")
-    assert result.funding_event_ids == ()
+    assert result.funding_event_ids == ("funding-at-flat-expiry-boundary",)
+    assert result.ledger.final.funding_cashflow == D("0")
     assert result.ledger.final.timestamp_ms == 4 * INTERVAL
     assert result.transitions[-1].cause == "entry_order_expired_without_position"
 
@@ -819,7 +863,7 @@ def test_validated_funding_series_uses_the_same_exclusive_inclusive_window():
     window = events.window(
         first_open_ms=INTERVAL, final_close_ms=3 * INTERVAL
     )
-    assert tuple(item.event_id for item in window) == ("inside", "end")
+    assert tuple(item.event_id for item in window) == ("before", "inside", "end")
 
 
 
