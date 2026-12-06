@@ -178,23 +178,32 @@ def evaluate_h2_signal(
         return no_trade("prior_mean_volume_zero")
 
     volume_ratio = current.base_volume / prior_mean_volume
-    close_location = (current.close - current.low) / (current.high - current.low)
+    candle_range = current.high - current.low
+    close_from_low = current.close - current.low
+    close_location = close_from_low / candle_range
     if not volume_ratio.is_finite() or not close_location.is_finite():
         return no_trade("invalid_volume_or_close_location")
-    if volume_ratio < MINIMUM_VOLUME_MULTIPLE:
+
+    # Compare against rational thresholds by cross-multiplication. This avoids
+    # making a directional decision from a context-rounded Decimal quotient.
+    volume_confirmed = (
+        current.base_volume * Decimal("2")
+        >= prior_mean_volume * Decimal("3")
+    )
+    if not volume_confirmed:
         return no_trade(
             "volume_confirmation_failed",
             volume_ratio=volume_ratio, close_location=close_location,
         )
 
-    long_setup = (
-        current.close > prior_high
-        and close_location >= LONG_CLOSE_LOCATION_MIN
+    long_close_confirmed = (
+        close_from_low * Decimal("4") >= candle_range * Decimal("3")
     )
-    short_setup = (
-        current.close < prior_low
-        and close_location <= SHORT_CLOSE_LOCATION_MAX
+    short_close_confirmed = (
+        close_from_low * Decimal("4") <= candle_range
     )
+    long_setup = current.close > prior_high and long_close_confirmed
+    short_setup = current.close < prior_low and short_close_confirmed
     if long_setup and short_setup:
         return no_trade(
             "conflicting_directional_rules",
