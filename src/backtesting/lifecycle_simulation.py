@@ -217,6 +217,7 @@ def _validate_market_series(
     market_bars: Sequence[ExecutionMarketBar],
     interval_ms: int,
     start_index: int = 0,
+    prevalidated: bool = False,
 ) -> Sequence[ExecutionMarketBar]:
     if not isinstance(interval_ms, int) or interval_ms <= 0:
         raise ValueError("interval_ms must be a positive integer")
@@ -380,6 +381,8 @@ def run_unified_lifecycle_simulation(
     take_profit_r_multiple: Decimal | None = None,
     close_at_end: bool = False,
     market_bars_start_index: int = 0,
+    market_bars_prevalidated: bool = False,
+    funding_events_prevalidated: bool = False,
     arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
     funding_events: Sequence[FundingSettlementEvent] = (),
     one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
@@ -391,7 +394,8 @@ def run_unified_lifecycle_simulation(
     refinements are validated against every parent candle before being used.
     """
     parents = _validate_market_series(
-        intent, market_bars, interval_ms, market_bars_start_index
+        intent, market_bars, interval_ms, market_bars_start_index,
+        prevalidated=market_bars_prevalidated,
     )
     if take_profit_r_multiple is not None:
         if not isinstance(take_profit_r_multiple, Decimal) or not take_profit_r_multiple.is_finite() or take_profit_r_multiple <= _ZERO:
@@ -432,9 +436,18 @@ def run_unified_lifecycle_simulation(
 
     first_open = parents[0].last_price.timestamp_ms
     final_close = parents[-1].last_price.timestamp_ms + interval_ms
-    funding = _validate_funding(
-        funding_events, first_open_ms=first_open, final_close_ms=final_close
-    )
+    if funding_events_prevalidated:
+        funding = tuple(funding_events)
+        if funding and (
+            not isinstance(funding[0], FundingSettlementEvent)
+            or not isinstance(funding[-1], FundingSettlementEvent)
+            or funding[-1].timestamp_ms > final_close
+        ):
+            raise ValueError("prevalidated funding series has invalid boundary records")
+    else:
+        funding = _validate_funding(
+            funding_events, first_open_ms=first_open, final_close_ms=final_close
+        )
 
     events: list[LedgerEvent] = []
     ledger = replay_ledger(ledger_config, events)
