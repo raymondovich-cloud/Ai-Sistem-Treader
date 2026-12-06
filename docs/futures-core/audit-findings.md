@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 is next, but H1 implementation is gated on freezing chronological split boundaries, walk-forward fold schedule and bootstrap block length. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6, Stage 9.0, Stage 9.1, Stage 9.2 and Stage 9.3 are COMPLETE. Stage 9.3 closed after successful full repeat run #42 (47653799523): 1,000/1,000 Random Entry paths, zero failures, semantic checksum equal to the original full run, exact equality of all path summaries and aggregates, and exact equality of NO_TRADE and Buy & Hold results. Downloaded artifact ID 15990147388 passed ZIP SHA-256, detailed gzip SHA-256 and gzip integrity checks. Python tests and unit tests passed 632 each. Stage 9.4 is unblocked for H1 implementation under frozen research protocol v0.2.0 (approved 2026-12-06): 365/182/183-day Train/Validation/Test, six monthly expanding-history validation folds, and seven-day Moving Block Bootstrap. Final Test remains unopened until H1 and validation decisions are frozen. Offline research/simulation only; no private order placement or live trading.
 
 ## Current implementation state
 
@@ -1556,9 +1556,15 @@ On that commit, Python tests passed 632/632, Python unit tests passed 632/632,
 and Pages build/deployment succeeded (runs 47653874932, 47653874964 and
 47653874421). The full baseline calculation step took approximately 13m43s.
 
-Stage 9.4 is the next gate, but H1 implementation and performance evaluation
-have not started. Before them, freeze chronological train/validation/test
-boundaries, walk-forward fold schedule and bootstrap block length. The
-capital, risk, leverage, fee, spread/impact and funding assumptions are
-already frozen in the Stage 9.3 specification. Stage 9.4 must enforce signal
-at candle N close, earliest fill at candle N+1 open, and no-lookahead tests.
+The experiment plan was frozen by explicit user approval on 2026-12-06 in
+`stage-9-research-protocol.md` v0.2.0: Train
+`[2024-12-06T00:00:00Z, 2025-12-06T00:00:00Z)` (365 days), Validation
+`[2025-12-06T00:00:00Z, 2026-06-06T00:00:00Z)` (182 days), and Test
+`[2026-06-06T00:00:00Z, 2026-12-06T00:00:00Z)` (183 days); six consecutive
+monthly expanding-history validation folds; seven-calendar-day Moving Block
+Bootstrap, 10,000 replications, seed `20261206`, percentile 95% interval.
+Train is causal indicator history only; H1 has no fitted parameters. The final
+Test remains unopened until H1 implementation and validation decisions are
+frozen. Stage 9.4 is now unblocked for implementation and must enforce signal
+at candle N close and earliest execution at candle N+1 open, with no-lookahead
+regression tests. No performance conclusion is yet available.
