@@ -170,11 +170,16 @@ return −55.6014%, net return −55.7097%, maximum drawdown 67.2563%, final equ
 benchmark, not a directly comparable perpetual strategy.
 
 The versioned execution-assumption contract is implemented and unit-tested.
-The deterministic 1,000-timestamp-per-path sampling primitive is now
-implemented and regression-tested. The integrated 1,000-path Random Entry
-lifecycle runner and evaluation against the reference dataset are not yet
-implemented or executed. Dynamic 2R-from-average-fill and synthetic
-end-of-data settlement are integrated into the unified lifecycle runner. Stage 9.3
+The deterministic 1,000-timestamp-per-path sampling primitive and integrated
+Random Entry lifecycle runner are implemented. The runner uses 70,079 eligible
+signal-candle timestamps from the frozen 730-day 15m dataset, samples 1,000
+unique timestamps without replacement per path, sorts each sample
+chronologically, and processes 1,000 independently seeded paths. Each path
+records its sample hash, decisions, trades, fills, and lifecycle transitions.
+The full 1,000 × 1,000 reference-dataset evaluation has not yet completed;
+there are no Random Entry performance results yet. Dynamic 2R-from-average-fill
+and synthetic end-of-data settlement are integrated into the unified lifecycle
+runner. Stage 9.3
 remains open; no H1 performance conclusion is available.
 
 ## 5. Required outputs and checks
