@@ -66,6 +66,12 @@ def build_validation_report(
         })
 
     positive_folds = sum(bool(item["positive_expectancy"]) for item in folds)
+    full_expectancy = full["net_expectancy_per_completed_trade"]
+    validation_reasons: list[str] = []
+    if full_expectancy is None or Decimal(str(full_expectancy)) <= 0:
+        validation_reasons.append("full_validation_net_expectancy_not_positive")
+    if positive_folds < 5:
+        validation_reasons.append("walk_forward_positive_fold_requirement_failed")
     return {
         "schema_version": 1,
         "experiment_id": "H1_STAGE_9_4_VALIDATION_V1",
@@ -82,6 +88,10 @@ def build_validation_report(
             "end_time_ms_exclusive": dataset.end_time_ms_exclusive,
         },
         "validation": full,
+        "candidate_assessment": (
+            "REJECTED_ON_VALIDATION" if validation_reasons else "VALIDATION_SURVIVED"
+        ),
+        "validation_rejection_reasons": validation_reasons,
         "walk_forward": {
             "fold_count": len(folds),
             "positive_expectancy_folds": positive_folds,
