@@ -199,21 +199,34 @@ def test_liquidation_wins_same_candle_conflict_with_protective_exit():
     assert result.liquidation_results[0].status == "liquidated"
 
 
-def test_funding_at_candle_boundary_precedes_next_candle_entry_fill():
+def test_funding_at_candle_boundary_precedes_next_mark_open_and_entry_fill():
     rows = (
-        market_bar(volume="0"),
-        market_bar(2 * INTERVAL, volume="1"),
+        market_bar(volume="0", mark_close="49900"),
+        market_bar(2 * INTERVAL, volume="1", mark_open="50000"),
     )
     result = run(
         bars=rows,
         funding=(FundingSettlementEvent(
-            "boundary-funding", 2 * INTERVAL, D("0.001"), D("50000")
+            "boundary-funding", 2 * INTERVAL, D("0.001"), D("50050")
         ),),
     )
     assert result.status == "open_at_end"
     assert result.funding_event_ids == ("boundary-funding",)
     assert result.ledger.final.funding_cashflow == D("0")
     assert result.ledger.final.signed_position_quantity == D("0.010")
+
+    event_ids = result.ledger.event_ids
+    prior_close_index = event_ids.index(f"lifecycle-mark-close-{2 * INTERVAL}")
+    funding_index = event_ids.index("boundary-funding")
+    next_open_index = event_ids.index(f"lifecycle-mark-open-{2 * INTERVAL}")
+    entry_index = next(
+        index for index, event_id in enumerate(event_ids)
+        if event_id.startswith("lifecycle-entry-")
+    )
+    assert prior_close_index < funding_index < next_open_index < entry_index
+    assert result.ledger.snapshots[prior_close_index].mark_price == D("49900")
+    assert result.ledger.snapshots[funding_index].mark_price == D("50050")
+    assert result.ledger.snapshots[next_open_index].mark_price == D("50000")
 
 
 def test_funding_at_first_execution_open_precedes_mark_open_and_entry_fill():
