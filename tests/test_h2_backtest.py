@@ -47,7 +47,7 @@ def _instrument() -> InstrumentMetadata:
     )
 
 
-def _dataset() -> FrozenResearchDataset:
+def _dataset(side: str = "LONG") -> FrozenResearchDataset:
     start = VALIDATION_START - 40 * INTERVAL_15M
     last_15 = [
         _candle(
@@ -58,16 +58,28 @@ def _dataset() -> FrozenResearchDataset:
     ]
     # Signal at the close immediately preceding Validation. All 32 prior
     # highs are 101 and all prior 20 volumes are 100.
-    last_15[39] = _candle(
-        start + 39 * INTERVAL_15M,
-        open_price="101", high="106", low="100", close="105",
-        volume="150",
-    )
-    # Next-candle entry reference and subsequent candles remain below 2R.
+    if side == "LONG":
+        last_15[39] = _candle(
+            start + 39 * INTERVAL_15M,
+            open_price="101", high="106", low="100", close="105",
+            volume="150",
+        )
+        next_bar = ("105", "106", "104", "105")
+    elif side == "SHORT":
+        last_15[39] = _candle(
+            start + 39 * INTERVAL_15M,
+            open_price="99", high="100", low="94", close="95",
+            volume="150",
+        )
+        next_bar = ("95", "96", "94", "95")
+    else:
+        raise ValueError("side must be LONG or SHORT")
+    # Next-candle entry reference and subsequent candles remain inside 2R.
     for index in range(40, len(last_15)):
         last_15[index] = _candle(
             start + index * INTERVAL_15M,
-            open_price="105", high="106", low="104", close="105",
+            open_price=next_bar[0], high=next_bar[1],
+            low=next_bar[2], close=next_bar[3],
         )
 
     mark_15 = tuple(
@@ -108,8 +120,9 @@ def _dataset() -> FrozenResearchDataset:
     )
 
 
-def test_h2_validation_runner_uses_next_open_and_reconciles_lifecycle():
-    dataset = _dataset()
+@pytest.mark.parametrize(("side", "stop"), [("LONG", "100"), ("SHORT", "100")])
+def test_h2_validation_runner_uses_next_open_and_reconciles_lifecycle(side, stop):
+    dataset = _dataset(side)
     result = run_h2_validation_backtest(
         dataset, code_revision="test-revision",
         evaluation_start_ms=VALIDATION_START,
@@ -125,7 +138,9 @@ def test_h2_validation_runner_uses_next_open_and_reconciles_lifecycle():
     assert result["strategy_id"] == "H2"
     assert result["completed_trades"] == 1
     trade = result["trades"][0]
-    assert trade["side"] == "LONG"
+    assert trade["side"] == side
+    assert trade["stop_loss_price"] == stop
+    assert trade["take_profit_r_multiple"] == "2"
     assert trade["signal_timestamp_ms"] == VALIDATION_START
     assert trade["entry_timestamp_ms"] == VALIDATION_START
     assert trade["entry_timestamp_ms"] >= trade["signal_timestamp_ms"]
