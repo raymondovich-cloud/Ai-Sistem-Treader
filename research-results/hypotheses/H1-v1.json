@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "hypothesis_id": "H1",
+  "hypothesis_version": "1.0.0",
+  "status": "REJECTED_ON_VALIDATION",
+  "assessment_scope": "frozen Validation partition only",
+  "protocol_version": "0.2.0",
+  "reference_dataset": {
+    "reference_id": "BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1",
+    "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
+    "validation_start_utc": "2025-12-06T00:00:00Z",
+    "validation_end_utc_exclusive": "2026-06-06T00:00:00Z"
+  },
+  "provenance": {
+    "calculation_source_revision": "9a213d13d8705fd5a36453d8be85e111bcb0bf48",
+    "configuration_sha256": "3437282a4f7e56fd896726202bdf8f6b0197864ebad63a3556d19fd95bd05c34",
+    "report_path": "research-results/validation/stage-9.4-h1-validation-v1.json",
+    "workflow_run_id": 47662822961,
+    "workflow_run_number": 5,
+    "deterministic_repeat": "byte-for-byte identical",
+    "artifact_id": 15993308108,
+    "artifact_expires_at": "2027-03-06T14:46:14Z"
+  },
+  "validation_metrics": {
+    "initial_equity_usdt": "10000",
+    "final_equity_usdt": "2686.9821385758027",
+    "net_pnl_usdt": "-7313.0178614241973",
+    "net_return": "-0.73130178614241973",
+    "completed_trades": 559,
+    "accepted_signals": 559,
+    "rejected_signals": 0,
+    "unfilled_entries": 0,
+    "liquidation_count": 0,
+    "net_expectancy_per_completed_trade_usdt": "-13.08232175567834937388193202",
+    "profit_factor_net": "0.4205326028097533486941282625",
+    "max_drawdown": "0.74062819702748287",
+    "fees_paid_usdt": "5294.9592417700",
+    "spread_cost_usdt": "962.71986812",
+    "impact_cost_usdt": "962.71986812",
+    "funding_cashflow_usdt": "-2.1606196541973"
+  },
+  "walk_forward": {
+    "required_positive_folds": 5,
+    "total_folds": 6,
+    "positive_folds": 0,
+    "fold_expectancy_usdt": [
+      "-28.13715822023940198019801980",
+      "-14.87536457870951764705882353",
+      "-24.49467068416587",
+      "-16.82210805523071063829787234",
+      "-27.92048127430645465116279070",
+      "-14.43742356006662527472527473"
+    ],
+    "completed_trades": [
+      101,
+      102,
+      90,
+      94,
+      86,
+      91
+    ]
+  },
+  "rejection_reasons": [
+    "full_validation_net_expectancy_not_positive",
+    "walk_forward_positive_fold_requirement_failed"
+  ],
+  "not_run": [
+    "final 183-day Test",
+    "seven-day Moving Block Bootstrap on final Test",
+    "Stage 9.7 cost-sensitivity matrix; base-cost Validation already failed",
+    "final-Test acceptance gates"
+  ],
+  "final_test_opened": false,
+  "notes": [
+    "No H1 parameters were optimized or changed after observing Validation.",
+    "This is a rejection on the pre-registered Validation/walk-forward evidence, not a final-Test result.",
+    "Validation drawdown and profit factor are descriptive diagnostics; final-Test thresholds were not claimed as formally tested.",
+    "Current Instrument Metadata and Risk Limit snapshots are not historical; observed Funding events do not prove historical configured Funding interval.",
+    "Spread, impact, volume participation and taker fee are frozen scenario assumptions, not measured order-book execution."
+  ]
+}
