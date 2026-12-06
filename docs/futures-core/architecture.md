@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls previously closed, semantic rerun pending after shared sizing extraction; Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; H1 rejected on full Validation and 0/6 walk-forward folds; final Test unopened; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
+**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls previously closed, semantic rerun pending after shared sizing extraction; Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; initial Validation v1 superseded after exclusive Funding boundary leak; corrected v2 pending; final Test unopened; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -1065,6 +1065,4 @@ This historical status note is superseded: the user froze all remaining protocol
 
 ## 30. Stage 9.4–9.6 H1 Validation disposition (2026-12-06)
 
-H1 v1 was executed on the frozen six-month Validation partition and all six pre-registered monthly walk-forward folds. Results: 559 completed trades, net return −73.13%, net expectancy −13.08 USDT/trade, net profit factor 0.4205, and maximum drawdown 74.06%. All six folds had negative expectancy (0/6 positive; required 5/6). The candidate is recorded as REJECTED_ON_VALIDATION in research-results/hypotheses/H1-v1.json; detailed results are in research-results/validation/stage-9.4-h1-validation-v1.json.
-
-The final Test [2026-06-06T00:00:00Z, 2026-12-06T00:00:00Z) was not opened. No parameter tuning, cost-stress sweep, or final-Test bootstrap was performed. H1 is not a viable candidate under the frozen Validation protocol. Stage 9 as a whole remains open because no hypothesis has passed the full out-of-sample process. A future H2 must be separately pre-registered and included in multiple-testing accounting; H1 remains a rejected prior experiment.
+The initial H1 Validation v1 report was superseded after an audit found that it included the Funding event at the exclusive Validation/Test boundary (2026-06-06T00:00:00Z). It is retained for audit only and is not decision-grade. The runner now excludes funding events with timestamp_ms >= evaluation_end_ms; corrected Validation v2 and the six folds are being rerun. The final Test remains unopened. No parameter tuning, cost-stress sweep, or final-Test bootstrap has been performed. H1 disposition is pending the corrected v2 report; Stage 9 remains open.
