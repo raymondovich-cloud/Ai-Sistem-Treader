@@ -186,10 +186,7 @@ def evaluate_h2_signal(
 
     # Compare against rational thresholds by cross-multiplication. This avoids
     # making a directional decision from a context-rounded Decimal quotient.
-    volume_confirmed = (
-        current.base_volume * Decimal("2")
-        >= prior_mean_volume * Decimal("3")
-    )
+    volume_confirmed = current.base_volume >= prior_mean_volume * MINIMUM_VOLUME_MULTIPLE
     if not volume_confirmed:
         return no_trade(
             "volume_confirmation_failed",
@@ -197,10 +194,10 @@ def evaluate_h2_signal(
         )
 
     long_close_confirmed = (
-        close_from_low * Decimal("4") >= candle_range * Decimal("3")
+        close_from_low >= candle_range * LONG_CLOSE_LOCATION_MIN
     )
     short_close_confirmed = (
-        close_from_low * Decimal("4") <= candle_range
+        close_from_low <= candle_range * SHORT_CLOSE_LOCATION_MAX
     )
     long_setup = current.close > prior_high and long_close_confirmed
     short_setup = current.close < prior_low and short_close_confirmed
