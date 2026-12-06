@@ -54,6 +54,7 @@ After implementation:
 - Distinguish initial margin, maintenance margin, liquidation price, bankruptcy price, liquidation trigger, and actual liquidation execution.
 - Risk-limit tiers and maintenance-margin deductions must be modeled from verified exchange data. Never hardcode unverified values or formulas.
 - Candle OHLC does not reveal intrabar event order. Use conservative documented assumptions or finer-grained data, with boundary tests.
+- Stage 9 research funding convention (user-approved 2026-12-06): use only explicit frozen Funding events; timestamps must align exactly to the 15m candle grid; funding strictly inside a candle fails closed. At a boundary, process the preceding candle's modeled intrabar events first, then funding against the remaining pre-boundary position, then next-candle fills/liquidation settlement at the same timestamp. Ledger replay must enforce funding-first order. This is a research-model assumption, not proof of Bybit's internal historical event sequence.
 - Maintain accounting invariants. At minimum, closed-trade net PnL must reconcile gross PnL, fees, and funding; portfolio equity must reconcile balance and unrealized PnL when those concepts are implemented.
 - Backtest results must expose missing costs/data and must not be presented as decision-grade when material inputs are absent.
 - Prevent look-ahead bias. Signals from a candle may only act at a later executable event.
