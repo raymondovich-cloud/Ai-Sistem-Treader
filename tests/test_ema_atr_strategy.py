@@ -189,8 +189,8 @@ def test_ema_atr_strategy_rejects_interval_label_mismatch():
 def test_extracted_signals_match_actual_legacy_engine_trade_entries():
     closes = (
         [str(Decimal("100") + Decimal(index) * Decimal("0.2")) for index in range(60)]
-        + [str(Decimal("111.8") - Decimal(index) * Decimal("0.5")) for index in range(30)]
-        + [str(Decimal("97.3") + Decimal(index) * Decimal("0.3")) for index in range(40)]
+        + [str(Decimal("112") - Decimal(index) * Decimal("0.25")) for index in range(30)]
+        + [str(Decimal("104") + Decimal(index) * Decimal("0.3")) for index in range(40)]
     )
     candles = make_candles(closes)
     decisions = generate_ema_atr_decisions(
