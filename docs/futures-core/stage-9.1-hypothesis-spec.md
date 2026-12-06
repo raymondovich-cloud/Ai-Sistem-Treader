@@ -7,7 +7,7 @@
 
 ## 1. Frozen research boundary
 
-- Dataset candidate: 730-day BTCUSDT bundle, UTC range
+- Frozen dataset reference: `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1` ([immutable reference record](../../research-results/reference-datasets/BTCUSDT_BYBIT_730D_2024-12-06_2026-12-06.v1.json)); 730-day BTCUSDT bundle, UTC range
   `[2024-12-06T00:00:00Z, 2026-12-06T00:00:00Z)`.
 - Archive SHA-256:
   `8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf`.
