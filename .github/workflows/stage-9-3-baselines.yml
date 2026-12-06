@@ -71,12 +71,12 @@ jobs:
           expected = {
               "archive_sha256": "8f63d3a7baa5b82d7d3e714dd266737149b0ad9cbf6839d591ce12897a6d87cf",
               "config_sha256": "6cac3839766a886aa8a191de3ea2f4afea983fc34aa20e48b7e5798be87afdd7",
-              "path_archive_sha256": "ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3",
+              "path_details_semantic_sha256": "ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73",
           }
           actual = {
               "archive_sha256": report["archive_sha256"],
               "config_sha256": random_entry["config_sha256"],
-              "path_archive_sha256": random_entry["path_details_artifact"]["sha256"],
+              "path_details_semantic_sha256": random_entry["path_details_semantic_sha256"],
           }
           if not report.get("code_revision"):
               raise SystemExit("simulation code revision is missing from the report")

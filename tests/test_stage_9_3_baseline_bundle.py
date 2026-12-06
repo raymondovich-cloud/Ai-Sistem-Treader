@@ -43,3 +43,29 @@ def test_parse_last_price_15m_fails_closed(payload, message):
 def test_parse_last_price_15m_checks_expected_count():
     with pytest.raises(ValueError, match="row count mismatch"):
         parse_last_price_15m_csv((HEADER + row(0) + row(900_000)).encode(), expected_rows=3)
+
+
+def test_path_details_semantic_checksum_ignores_only_code_revision():
+    from tools.research_results.run_stage_9_3_baselines import _path_details_semantic_sha256
+
+    first = [{
+        "path_index": 0,
+        "code_revision": "old-revision",
+        "metrics": {"net_return": "-0.5", "fees_paid": "12.3"},
+        "trades": [{"net_pnl": "-10.0"}],
+    }]
+    second = [{**first[0], "code_revision": "new-revision"}]
+
+    assert _path_details_semantic_sha256(first) == _path_details_semantic_sha256(second)
+    second[0]["metrics"]["net_return"] = "-0.4"
+    assert _path_details_semantic_sha256(first) != _path_details_semantic_sha256(second)
+
+
+def test_path_details_semantic_checksum_is_order_sensitive():
+    from tools.research_results.run_stage_9_3_baselines import _path_details_semantic_sha256
+
+    paths = [
+        {"path_index": 0, "code_revision": "rev", "metrics": {"net_return": "-0.1"}},
+        {"path_index": 1, "code_revision": "rev", "metrics": {"net_return": "-0.2"}},
+    ]
+    assert _path_details_semantic_sha256(paths) != _path_details_semantic_sha256(list(reversed(paths)))

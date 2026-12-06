@@ -32,6 +32,21 @@ def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _path_details_semantic_sha256(paths: list[dict[str, Any]]) -> str:
+    """Hash ordered path records while excluding only per-run code provenance."""
+    digest = hashlib.sha256()
+    for path in paths:
+        if not isinstance(path, dict):
+            raise TypeError("path details must contain JSON objects")
+        semantic_path = {key: value for key, value in path.items() if key != "code_revision"}
+        canonical = json.dumps(
+            semantic_path, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+        ).encode("utf-8")
+        digest.update(canonical)
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
 def _utc_ms(value: str) -> int:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
@@ -234,6 +249,8 @@ def main() -> None:
     report = run_frozen_bundle_baselines(args.archive, args.reference, code_revision=args.code_revision)
     random_entry = report["baselines"]["RANDOM_ENTRY"]
     details = random_entry.pop("path_details")
+    random_entry["path_details_semantic_sha256"] = _path_details_semantic_sha256(details)
+    random_entry["path_details_semantic_checksum_version"] = "stage-9.3-path-semantic-v1"
     details_payload = json.dumps(details, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     compressed_details = gzip.compress(details_payload, mtime=0)
     details_path = Path(args.random_entry_details_output)

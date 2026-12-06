@@ -374,6 +374,30 @@ The original lifecycle implementation called batch replay_ledger() on the full a
 
 The lifecycle now uses LedgerReplaySession: each event is validated and applied once, and the current snapshot is read without reconstructing the full LedgerResult on every candle. Newly created snapshots are checked incrementally. A complete immutable result is materialized once at lifecycle completion. Batch replay_ledger() is preserved as an independent oracle; exact result equality and same-timestamp ordering regressions are covered by tests.
 
-The workflow code revision now includes the complete backtesting and research source trees, including ledger, margin, liquidation, fill and execution dependencies. The repeat gate checks the frozen archive hash, frozen configuration hash and detailed compressed path archive hash. The code revision is retained in the report as provenance but is expected to differ from the original run because this is an intentional implementation change.
+The workflow code revision now includes the complete backtesting and research source trees, including ledger, margin, liquidation, fill and execution dependencies. The repeat gate checks the frozen archive hash, Random Entry configuration hash and a semantic SHA-256 over all ordered path records. The semantic checksum excludes only each path's `code_revision` provenance field; decisions, selected timestamps, fills, event logs, accounting values, trade metrics and all other fields remain included. The report-level code revision and compressed artifact SHA-256 are retained independently. A byte-for-byte gzip checksum is expected to differ when provenance changes.
 
 Corrected code passed 630 Python tests and 630 Python unit tests. The full 1,000-path deterministic repeat remains pending; Stage 9.3 stays open until all paths complete and the output archive checksum is independently verified. Runtime improvement has not yet been quantified.
+
+
+## 9. Run #41 — provenance-aware repeat validation
+
+Run #41 (`47651586261`) completed the full calculation in approximately
+11 minutes 37 seconds: 1,000/1,000 paths completed, zero path failures.
+The frozen archive and Random Entry configuration hashes matched the
+reference. The workflow's initial raw gzip checksum comparison failed:
+`35b164d16d54eb44784ba8a6665ac09db1d87d6c295b1b4fa0a1caa4e63c8dd3`
+versus the original
+`ae9765f1e9b80e45c832c1e41f7badb709372008eedb541e2ebfa4b5ed6d37a3`.
+
+Inspection identified the expected per-path `code_revision` field as a
+run-provenance difference introduced by the Ledger performance refactor.
+The original artifact was downloaded and independently streamed through
+canonical JSON normalization, removing only that field. Its semantic
+SHA-256 is
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+This does not yet prove run #41's financial output is equivalent: its
+detailed artifact was not uploaded because the raw-hash gate failed. The
+workflow now compares the semantic checksum on the next full run while
+retaining the full raw artifact checksum for byte integrity. Stage 9.3
+remains open until that comparison passes and the new artifact is downloaded,
+gzip-tested and independently verified.

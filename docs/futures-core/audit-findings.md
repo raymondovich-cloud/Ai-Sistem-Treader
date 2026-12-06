@@ -1471,3 +1471,28 @@ Implementation commits: 10bbc5b5427efc38242f8e9bb703acd9c942d659 (initial integr
 Corrected implementation verification: Python unit tests 630 passed in 5.50s; Python tests 630 passed in 4.86s. Run #40 failed immediately on the initial commit's syntax error; it did not produce a control result. The corrected commit passed both test workflows. No local pytest run was possible because this environment could not resolve github.com for a local clone.
 
 The workflow now fingerprints the complete backtesting/research source directories rather than a short list that omitted ledger.py and other financial-model dependencies. The deterministic output guard compares the frozen archive, configuration and compressed path-output SHA-256 values; the exact current code revision remains recorded in the report. The next 1,000-path repeat is required before Stage 9.3 can close. No speedup percentage is claimed until its end-to-end runtime is measured.
+
+
+### Stage 9.3 — run #41 checksum mismatch diagnosis
+
+Run #41 (`47651586261`) completed all 1,000 Random Entry paths in
+approximately 11m37s with zero path failures. Frozen archive SHA-256 and
+Random Entry configuration SHA-256 matched the initial reference. The
+workflow failed only because the raw compressed path archive hash changed.
+
+The original run #37 artifact (`15981329680`) was downloaded. A streaming
+canonicalization pass over all 1,000 path objects removed only the repeated
+`code_revision` field and retained every other key/value, including selected
+timestamps, candidate decisions, trades, event/fill details and financial
+metrics. The resulting semantic SHA-256 is
+`ee0f5d83455183238fbc803b6cf33e5bdf57522ab8ee50550a3436f1ab08bc73`.
+
+The code writes `code_revision` into each path record, so the intentional
+Ledger refactor necessarily changes the raw gzip bytes even if all economic
+outputs are identical. This explains the observed mismatch but does not
+establish equivalence for run #41 because its artifact was not uploaded.
+The repeat workflow now compares the semantic checksum, while preserving
+and reporting the raw compressed SHA-256 for artifact integrity. Next full
+run must pass this gate, upload its artifact, and undergo independent
+gzip and content verification. Stage 9.3 remains OPEN; Stage 9.4 remains
+blocked.

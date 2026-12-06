@@ -189,6 +189,11 @@ do not commit the large compressed archive through the GitHub Contents API.
 The report's `path_details_artifact.sha256` is the authoritative checksum
 for the compressed payload. Verify it after download with `sha256sum` and
 `gzip -t`; also confirm artifact ID, workflow run, and expiration date.
-A deterministic rerun must preserve the simulation-code revision, frozen
-dataset hash, configuration hash, seed and output hash. A workflow or
+A byte-for-byte deterministic rerun must preserve the simulation-code revision,
+frozen dataset hash, configuration hash, seed and compressed output hash. When
+an intentional implementation refactor changes the code revision, compare a
+separate semantic checksum over every ordered path record while excluding only
+the per-path `code_revision` provenance field. All decisions, fills, events,
+financial metrics and configuration fields remain covered by that checksum.
+The report-level code revision remains mandatory provenance. A workflow or
 documentation-only commit is not itself a simulation-code revision.
