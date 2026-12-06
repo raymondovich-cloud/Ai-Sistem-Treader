@@ -6,6 +6,7 @@ on:
     paths:
       - "research-results/inbox/*.zip"
       - ".github/workflows/research-results-intake.yml"
+      - "tools/research_results/**"
   workflow_dispatch:
     inputs:
       archive:
