@@ -39,12 +39,33 @@ jobs:
       - name: Run frozen H1 Validation and six walk-forward folds
         run: |
           set -euo pipefail
-          CODE_REVISION="$(git rev-parse HEAD)"
+          CODE_REVISION="$(git log -1 --format=%H -- \
+            src/backtesting/h1_strategy.py \
+            src/backtesting/h1_backtest.py \
+            src/backtesting/risk_sizing.py \
+            tools/research_results/run_h1_validation.py)"
           echo "Calculation source revision: ${CODE_REVISION}"
           python -m tools.research_results.run_h1_validation \
             --archive "research-results/inbox/BTCUSDT_historical_bundle 2.zip" \
             --output "research-results/validation/stage-9.4-h1-validation-v1.json" \
             --code-revision "${CODE_REVISION}"
+
+      - name: Repeat the complete Validation run and compare byte-for-byte
+        run: |
+          set -euo pipefail
+          CODE_REVISION="$(git log -1 --format=%H -- \
+            src/backtesting/h1_strategy.py \
+            src/backtesting/h1_backtest.py \
+            src/backtesting/risk_sizing.py \
+            tools/research_results/run_h1_validation.py)"
+          python -m tools.research_results.run_h1_validation \
+            --archive "research-results/inbox/BTCUSDT_historical_bundle 2.zip" \
+            --output "/tmp/stage-9.4-h1-validation-repeat.json" \
+            --code-revision "${CODE_REVISION}"
+          cmp \
+            "research-results/validation/stage-9.4-h1-validation-v1.json" \
+            "/tmp/stage-9.4-h1-validation-repeat.json"
+          sha256sum "research-results/validation/stage-9.4-h1-validation-v1.json"
 
       - name: Verify report integrity and frozen partition boundaries
         run: |
@@ -68,6 +89,8 @@ jobs:
               raise SystemExit("H1 Validation report is incomplete")
           if actual != expected:
               raise SystemExit(f"Walk-forward boundaries mismatch: {actual!r}")
+          if report["candidate_assessment"] not in {"REJECTED_ON_VALIDATION", "VALIDATION_SURVIVED"}:
+              raise SystemExit("H1 Validation assessment is missing or invalid")
           if report["final_test_opened"] is not False:
               raise SystemExit("Final Test must remain unopened")
           if report["reference_dataset"]["archive_sha256"] != (
@@ -79,6 +102,8 @@ jobs:
           print("Net expectancy:", report["validation"]["net_expectancy_per_completed_trade"])
           print("Positive walk-forward folds:", report["walk_forward"]["positive_expectancy_folds"], "/ 6")
           print("Consistency pass:", report["walk_forward"]["consistency_pass"])
+          print("Candidate assessment:", report["candidate_assessment"])
+          print("Rejection reasons:", report["validation_rejection_reasons"])
           print("Performance gates are reported, not used to suppress negative results.")
           PY
 
