@@ -1,7 +1,7 @@
 # BTCUSDT Futures Core — Architecture Specification
 
 **Document version:** 1.0.0  
-**Status:** Design baseline; Stage 9.1 approved, Stage 9.2 dataset freeze complete, Stage 9.3 controls closed; shared sizing extraction passed full 1,000-path semantic rerun; Stage 9.4 H1 signal, shared Decimal sizing and Validation-only lifecycle runner implemented; corrected Validation v2 rejects H1; all six walk-forward folds negative; final Test unopened; dynamic 2R and synthetic terminal close integrated; approved funding-first 15m boundary ordering implemented; no live execution  
+**Status:** Design baseline; Stage 9.0–9.3 complete; H1 v1 rejected on corrected Validation (0/6 positive walk-forward folds); H2 v1 signal engine and Validation-only unified-lifecycle runner implemented with deterministic synthetic tests passing; no historical H2 evaluation has run; final Test unopened; shared Decimal sizing, dynamic 2R, synthetic terminal close and approved funding-first 15m boundary ordering integrated; no live execution  
 **Scope:** Bybit V5 USDT linear perpetual futures, BTCUSDT only
 
 ## 1. Product objective
@@ -63,6 +63,10 @@ Use a multi-timeframe research framework:
 The first strategy candidate should be simple, deterministic, explainable, and falsifiable. Compare trend continuation after a confirmed pullback, range reversion only when a range is objectively identified, and a no-trade baseline. Each feature must have a stated hypothesis and be tested for incremental out-of-sample value. Select parameters on training data and freeze them before validation/test periods. Avoid repeated optimization against the same test set.
 
 H1 is specified in `stage-9.1-hypothesis-spec.md` and approved by the user. The Decimal signal engine in `src/backtesting/h1_strategy.py`, shared sizing in `src/backtesting/risk_sizing.py`, and Validation-only runner in `src/backtesting/h1_backtest.py` are implemented. The runner uses the unified lifecycle simulator. Corrected half-open Validation v2 and six walk-forward folds completed; H1 v1 was rejected (net expectancy −13.0824 USDT/trade, 0/6 positive folds). The earlier v1 report is superseded due to an exclusive-end Funding leak. The final Test remains unopened. H1 is not an accepted production strategy.
+
+### Approved H2 v1 — implemented, not evaluated
+
+H2 v1 is the separately registered Donchian breakout with volume confirmation in `stage-9.1-h2-hypothesis-proposal.md` and `research-results/hypotheses/H2-v1.json`. `src/backtesting/h2_strategy.py` implements the fixed 32-candle prior Donchian extrema, 20-candle prior base-volume mean, 1.50 volume multiple and 0.75/0.25 close-location thresholds using Decimal only. `src/backtesting/h2_backtest.py` routes H2 decisions through the shared Decimal risk sizing and unified lifecycle, restricted to the frozen Validation interval and half-open evaluation ranges. Synthetic strategy and lifecycle tests pass in CI. No historical dataset backtest or Validation has been executed; H2 is not a validated or profitable strategy. H1 code and reports remain unchanged.
 
 ## 6. Futures accounting and execution assumptions
 
@@ -151,12 +155,7 @@ the observed Funding series does not prove the historical exchange funding
 interval; SHA-256 agreement proves internal consistency, not source
 authenticity.
 
-**Stage 9.1 — hypothesis approval COMPLETE (2026-12-06).** The user approved
-H1 (trend continuation after pullback), deterministic LONG/SHORT/NO_TRADE
-rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance /
-rejection thresholds. The binding rules are recorded in
-[stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Approval does not
-establish profitability.
+**Stage 9.1 — H1 and H2 hypothesis approval COMPLETE (2026-12-06).** H1 was approved and subsequently rejected on Validation. H2 v1's fixed Donchian/volume rules and Bonferroni multiplicity treatment were separately approved and registered; its Decimal signal module and Validation-only lifecycle runner are implemented and covered by synthetic tests. No historical H2 evaluation has run. See [H2 specification](stage-9.1-h2-hypothesis-proposal.md) and [H2 registry record](../../research-results/hypotheses/H2-v1.json). Approval and implementation do not establish profitability.
 
 **Stage 9.2 — reference dataset freeze COMPLETE (2026-12-06).** The immutable
 reference is `BYBIT_BTCUSDT_LINEAR_730D_2024-12-06_2026-12-06_V1`, recorded in
