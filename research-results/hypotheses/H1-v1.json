@@ -2,7 +2,7 @@
   "schema_version": 1,
   "hypothesis_id": "H1",
   "hypothesis_version": "1.0.0",
-  "status": "REJECTED_ON_VALIDATION",
+  "status": "VALIDATION_RECHECK_PENDING",
   "assessment_scope": "frozen Validation partition only",
   "protocol_version": "0.2.0",
   "reference_dataset": {
@@ -19,9 +19,28 @@
     "workflow_run_number": 5,
     "deterministic_repeat": "byte-for-byte identical",
     "artifact_id": 15993308108,
-    "artifact_expires_at": "2027-03-06T14:46:14Z"
+    "artifact_expires_at": "2027-03-06T14:46:14Z",
+    "superseded_report_path": "research-results/validation/stage-9.4-h1-validation-v1.json",
+    "superseded_reason": "The v1 Validation runner included the Funding event at the exclusive Validation end boundary (2026-06-06T00:00:00Z), which belongs to the untouched Test partition. v1 is retained for audit but is not decision-grade.",
+    "current_report_path": "research-results/validation/stage-9.4-h1-validation-v2.json"
   },
-  "validation_metrics": {
+  "rejection_reasons": [],
+  "not_run": [
+    "final 183-day Test",
+    "seven-day Moving Block Bootstrap on final Test",
+    "Stage 9.7 cost-sensitivity matrix; base-cost Validation already failed",
+    "final-Test acceptance gates",
+    "corrected half-open Validation v2 is pending"
+  ],
+  "final_test_opened": false,
+  "notes": [
+    "The initial v1 report is superseded: it included a Funding event at the exclusive Validation/Test boundary. Do not use v1 metrics for candidate disposition; corrected v2 must exclude funding timestamps at or after evaluation_end_ms.",
+    "This is a rejection on the pre-registered Validation/walk-forward evidence, not a final-Test result.",
+    "Validation drawdown and profit factor are descriptive diagnostics; final-Test thresholds were not claimed as formally tested.",
+    "Current Instrument Metadata and Risk Limit snapshots are not historical; observed Funding events do not prove historical configured Funding interval.",
+    "Spread, impact, volume participation and taker fee are frozen scenario assumptions, not measured order-book execution."
+  ],
+  "superseded_validation_v1_metrics": {
     "initial_equity_usdt": "10000",
     "final_equity_usdt": "2686.9821385758027",
     "net_pnl_usdt": "-7313.0178614241973",
@@ -39,7 +58,7 @@
     "impact_cost_usdt": "962.71986812",
     "funding_cashflow_usdt": "-2.1606196541973"
   },
-  "walk_forward": {
+  "superseded_validation_v1_walk_forward": {
     "required_positive_folds": 5,
     "total_folds": 6,
     "positive_folds": 0,
@@ -59,23 +78,5 @@
       86,
       91
     ]
-  },
-  "rejection_reasons": [
-    "full_validation_net_expectancy_not_positive",
-    "walk_forward_positive_fold_requirement_failed"
-  ],
-  "not_run": [
-    "final 183-day Test",
-    "seven-day Moving Block Bootstrap on final Test",
-    "Stage 9.7 cost-sensitivity matrix; base-cost Validation already failed",
-    "final-Test acceptance gates"
-  ],
-  "final_test_opened": false,
-  "notes": [
-    "No H1 parameters were optimized or changed after observing Validation.",
-    "This is a rejection on the pre-registered Validation/walk-forward evidence, not a final-Test result.",
-    "Validation drawdown and profit factor are descriptive diagnostics; final-Test thresholds were not claimed as formally tested.",
-    "Current Instrument Metadata and Risk Limit snapshots are not historical; observed Funding events do not prove historical configured Funding interval.",
-    "Spread, impact, volume participation and taker fee are frozen scenario assumptions, not measured order-book execution."
-  ]
+  }
 }
