@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen; PRNG and fixed-impact execution primitives are implemented, while baseline runners and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
+**Status:** Stage 8.6 is closed and merged. Stage 9.0 730-day data audit and Stage 9.1 H1 approval are complete. Stage 9.2 reference dataset freeze is complete; Stage 9.3 baseline assumptions and Random Entry selection algorithm are frozen. PRNG, fixed-impact execution, NO_TRADE and descriptive Buy & Hold calculation functions are implemented and covered by CI, but the controls have not yet been run against the frozen ZIP; the integrated 1,000-path Random Entry runner and evaluation remain in progress. H1 implementation and performance backtesting remain blocked until Stage 9.3 is complete. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
 
@@ -73,11 +73,6 @@ GitHub Actions on commit 11f1a5963065cbb5025d5b54a1f712f6e82cec37:
 - Python tests: 572 passed.
 - Python unit tests: 572 passed.
 - Pages build and deployment: success.
-
-The NO_TRADE and Buy & Hold calculation functions are not yet run against the frozen
-730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
-Random Entry lifecycle runner remain outstanding. Stage 9.3 remains open,
-and H1 remains blocked.
 
 The NO_TRADE and Buy & Hold calculation functions are not yet run against the frozen
 730-day ZIP. A ZIP-verified CLI/report path and the integrated 1,000-path
