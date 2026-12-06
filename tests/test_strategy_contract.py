@@ -82,3 +82,43 @@ def test_entry_conversion_rejects_misaligned_interval():
             interval_ms=0,
             quantity=Decimal("0.010"),
         )
+
+
+def test_directional_decision_accepts_positive_decimal_stop_distance():
+    normalized = StrategyDecision(
+        strategy_id="fixture",
+        strategy_version="1.0.0",
+        decision="LONG",
+        source_candle_open_ms=900_000,
+        decision_timestamp_ms=1_800_000,
+        reason_code="fixture_signal",
+        stop_distance=Decimal("125.50"),
+    )
+    assert normalized.stop_distance == Decimal("125.50")
+
+
+@pytest.mark.parametrize("stop_distance", [Decimal("0"), Decimal("-1"), Decimal("NaN"), 1.0])
+def test_directional_decision_rejects_invalid_stop_distance(stop_distance):
+    with pytest.raises(ValueError, match="stop_distance"):
+        StrategyDecision(
+            strategy_id="fixture",
+            strategy_version="1.0.0",
+            decision="LONG",
+            source_candle_open_ms=900_000,
+            decision_timestamp_ms=1_800_000,
+            reason_code="fixture_signal",
+            stop_distance=stop_distance,
+        )
+
+
+def test_no_trade_decision_cannot_carry_stop_distance():
+    with pytest.raises(ValueError, match="NO_TRADE"):
+        StrategyDecision(
+            strategy_id="fixture",
+            strategy_version="1.0.0",
+            decision="NO_TRADE",
+            source_candle_open_ms=900_000,
+            decision_timestamp_ms=1_800_000,
+            reason_code="no_setup",
+            stop_distance=Decimal("10"),
+        )
