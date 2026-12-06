@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -5,7 +6,7 @@ import pytest
 from src.backtesting.bybit_market_data import InstrumentMetadata, MarkPriceBar, RiskLimitTier
 from src.backtesting.integrated_simulation import EntryIntent
 from src.backtesting.ema_atr_strategy import generate_ema_atr_decisions
-from src.backtesting.engine import BacktestConfig, Bar, run_backtest
+from src.backtesting.engine import BacktestConfig, Bar, FundingEvent, run_backtest
 from src.backtesting.risk_sizing import calculate_risk_limited_quantity_for_stop_distance
 from src.backtesting.intrabar_arbitration import IntrabarArbitrationPolicy
 from src.backtesting.ledger import FundingSettlementEvent, LedgerConfig
@@ -1177,3 +1178,167 @@ def test_legacy_and_decimal_lifecycle_match_single_trade_event_ledger_on_control
     assert result.ledger.final.balance == D(str(legacy.final_equity))
     assert result.ledger.final.equity == result.ledger.final.balance
     assert result.final_position_quantity == D("0")
+
+
+
+def test_legacy_and_decimal_lifecycle_reconcile_slippage_and_boundary_funding():
+    fee_rate = 0.00055
+    slippage_rate = 0.001
+    entry_reference = 102.0
+    stop_distance = 5.0
+    expected_entry = entry_reference * (1 + slippage_rate)
+    expected_stop_fill = (
+        expected_entry - stop_distance
+    ) * (1 - slippage_rate)
+    risk_per_unit = (
+        abs(expected_entry - expected_stop_fill)
+        + expected_entry * fee_rate
+        + expected_stop_fill * fee_rate
+    )
+    risk_fraction = 10.0 * risk_per_unit / 10_000.0
+
+    closes = (D("100"), D("100"), D("100"), D("102"), D("102"), D("102"))
+    candles = tuple(Candle(
+        symbol="BTCUSDT",
+        interval="5m",
+        open_time_ms=index * INTERVAL,
+        open=close,
+        high=D("113") if index == 5 else close + D("1"),
+        low=close - D("1"),
+        close=close,
+        base_volume=D("100"),
+        quote_volume=D("10000"),
+    ) for index, close in enumerate(closes))
+    decisions = generate_ema_atr_decisions(
+        candles,
+        interval_ms=INTERVAL,
+        fast_ema=2,
+        slow_ema=3,
+        atr_period=2,
+        stop_atr_multiple=D("2"),
+    )
+    assert len(decisions) == 1
+    decision = decisions[0]
+    assert decision.decision == "LONG"
+    assert decision.source_candle_open_ms == 3 * INTERVAL
+    assert decision.stop_distance == D("5")
+
+    funding_timestamp = 5 * INTERVAL
+    legacy = run_backtest(
+        tuple(Bar(
+            timestamp_ms=row.open_time_ms,
+            symbol=row.symbol,
+            open=float(row.open),
+            high=float(row.high),
+            low=float(row.low),
+            close=float(row.close),
+        ) for row in candles),
+        BacktestConfig(
+            initial_equity=10_000.0,
+            risk_per_trade=risk_fraction,
+            max_leverage=3.0,
+            fee_rate=fee_rate,
+            slippage_rate=slippage_rate,
+            fast_ema=2,
+            slow_ema=3,
+            atr_period=2,
+            stop_atr_multiple=2.0,
+            reward_risk=2.0,
+            funding_events=(
+                FundingEvent(funding_timestamp, 0.001, 102.0),
+            ),
+        ),
+    )
+    assert len(legacy.trades) == 1
+    legacy_trade = legacy.trades[0]
+    assert legacy_trade.quantity == pytest.approx(10.0, abs=1e-10)
+    assert legacy_trade.entry_time_ms == 4 * INTERVAL
+    assert legacy_trade.exit_time_ms == funding_timestamp
+    assert legacy_trade.funding == pytest.approx(1.02, abs=1e-10)
+
+    fine_tick_instrument = replace(instrument(), tick_size=D("0.000001"))
+    lifecycle = run_unified_lifecycle_simulation(
+        intent=decision.to_entry_intent(
+            interval_ms=INTERVAL,
+            quantity=D(str(legacy_trade.quantity)),
+        ),
+        market_bars=(
+            market_bar(
+                4 * INTERVAL,
+                last_open="102", last_high="103", last_low="101",
+                last_close="102", volume="100",
+                mark_open="102", mark_high="103", mark_low="101",
+                mark_close="102",
+            ),
+            market_bar(
+                5 * INTERVAL,
+                last_open="102", last_high="113", last_low="101",
+                last_close="102", volume="100",
+                mark_open="102", mark_high="113", mark_low="101",
+                mark_close="102",
+            ),
+        ),
+        interval_ms=INTERVAL,
+        ledger_config=LedgerConfig(
+            initial_balance=D("10000"),
+            leverage=D("1.5"),
+            taker_fee_rate=D(str(fee_rate)),
+            instrument=fine_tick_instrument,
+            risk_tiers=tiers(),
+        ),
+        partial_fill=PartialFillConfig(
+            entry_participation_rate=D("1"),
+            stop_exit_participation_rate=D("1"),
+            policy="carry",
+            max_candles=2,
+            fixed_spread_bps=D("10"),
+            impact_bps_at_full_participation=D("0"),
+            fee_rate=D(str(fee_rate)),
+        ),
+        protective=ProtectiveExitConfig(allow_empty=True),
+        liquidation=LiquidationExecutionConfig(
+            ioc_participation_rate=D("1"),
+            fixed_spread_bps=D("0"),
+            impact_bps_at_full_participation=D("0"),
+        ),
+        take_profit_r_multiple=D("2"),
+        funding_events=(
+            FundingSettlementEvent(
+                "legacy-parity-funding",
+                funding_timestamp,
+                D("0.001"),
+                D("102"),
+            ),
+        ),
+    )
+
+    tolerance = D("0.00000001")
+    assert lifecycle.status == "closed"
+    assert lifecycle.entry_fills[0].timestamp_ms == legacy_trade.entry_time_ms
+    assert abs(
+        lifecycle.entry_fills[0].execution_price
+        - D(str(legacy_trade.entry_price))
+    ) <= tolerance
+    assert lifecycle.protective_fills[0].timestamp_ms == legacy_trade.exit_time_ms
+    assert abs(
+        lifecycle.protective_fills[0].reference_open
+        - D(str(legacy_trade.exit_price)) / (D("1") - D(str(slippage_rate)))
+    ) <= tolerance
+    assert abs(
+        lifecycle.protective_fills[0].execution_price
+        - D(str(legacy_trade.exit_price))
+    ) <= tolerance
+    assert abs(
+        lifecycle.ledger.final.realized_pnl - D(str(legacy_trade.gross_pnl))
+    ) <= tolerance
+    assert abs(
+        lifecycle.ledger.final.fees_paid - D(str(legacy_trade.fees))
+    ) <= tolerance
+    assert abs(
+        lifecycle.ledger.final.funding_cashflow + D(str(legacy_trade.funding))
+    ) <= tolerance
+    assert abs(
+        lifecycle.ledger.final.balance
+        - (D("10000") + D(str(legacy_trade.net_pnl)))
+    ) <= tolerance
+    assert lifecycle.final_position_quantity == D("0")

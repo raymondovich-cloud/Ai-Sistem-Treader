@@ -1788,3 +1788,63 @@ The legacy float engine is no longer a runtime execution option:
 Python tests and unit tests each passed 696 tests on commit 21077099bb3b8565e1f6f0d7d767ca8a05c9912a (runs 47676444257 and 47676444213). Stage 9.3 post-dynamic-stop semantic repeat passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six folds remain unchanged and rejected; H2 historical Validation and final-Test access remain untouched.
 
 **Disposition:** functional runtime consolidation is complete within the approved Step 0 scope. No claim is made that the legacy float model is historically or financially equivalent to the Decimal lifecycle. Deleting engine.py requires separate explicit approval.
+
+
+### AST legacy-engine import guard hardening (2026-12-06)
+
+The runtime import-boundary regression check in `tests/test_bundle_cli.py`
+now parses Python source with the standard-library AST instead of relying on
+a regular expression. It scans Python modules under both `src/` and
+`tools/`, excluding only the legacy reference module itself. It rejects
+absolute imports, `from src.backtesting import engine`, and resolvable
+package-relative imports of `src.backtesting.engine`. Focused detector
+cases cover supported import spellings and non-violating imports.
+
+This remains a static-import guard: it does not prove the absence of dynamic
+`importlib`, `__import__`, or reflective loading. It also does not establish
+financial parity or authorize physical deletion of `engine.py`. The updated guard and the accompanying Bitunix CLI syntax repair passed
+697 Python tests and 697 unit tests on PR head
+`cc630d6661b05ea2a19c677f2e138676938ce1db` (runs `47677486438` and
+`47677486444`). The follow-up remains in draft PR #8; local pytest and the
+Bitunix CLI network behavior were not run.
+
+
+### Source syntax defect found by AST audit (2026-12-06)
+
+The expanded AST scan exposed malformed literal escaped-newline sequences in
+`src/market_data/bitunix_history_cli.py`, which made that CLI module invalid
+Python syntax. The statement boundaries were restored as actual newlines;
+the existing download, quality-split and reporting logic was not otherwise
+changed. The guard now reports the offending source path when AST parsing
+fails, rather than presenting a syntax error as an import-boundary violation.
+
+The CLI's network behavior was not exercised as part of this source repair.
+Both offline CI workflows passed on PR head `cc630d6661b05ea2a19c677f2e138676938ce1db`:
+Python tests **697 passed** (run `47677486438`) and Python unit tests
+**697 passed** (run `47677486444`). No local pytest run is claimed.
+
+
+### Additional matched-scope legacy/lifecycle parity vector (2026-12-06)
+
+Added a second controlled one-trade regression that compares the legacy float
+engine and Decimal lifecycle with:
+- 10 bps adverse execution adjustment on entry and protective exit. In the
+  lifecycle fixture this is represented by 10 bps fixed spread; it is an
+  arithmetic mapping of the legacy slippage parameter, not a calibrated
+  market-spread estimate.
+- 0.00055 taker fee per side.
+- One positive Funding event exactly at a candle boundary while the position
+  remains open. The test verifies the legacy positive funding charge against
+  the lifecycle ledger's negative funding cashflow convention.
+- Full fills, zero impact, synthetic Mark Price equal to Last Price, and no
+  liquidation.
+
+The test compares entry/exit timing and prices, quantity, gross PnL, fees,
+funding and final balance within an explicit Decimal tolerance. It does not
+establish partial-fill, impact, Mark/Last-divergence, liquidation or
+historical-portfolio parity.
+
+Both Python CI workflows passed on commit
+`73a34d0e30624a6c1621b785250a12de11f064e6`: Python tests **698 passed**
+(run `47678020855`) and Python unit tests **698 passed**
+(run `47678020884`). Local pytest was not run.

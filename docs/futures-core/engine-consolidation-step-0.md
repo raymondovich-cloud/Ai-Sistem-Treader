@@ -357,3 +357,39 @@ Historical status at the time of this note: the one-trade parity test initially 
 - Post-dynamic-stop Stage 9.3 semantic regression passed 1,000/1,000 paths with the approved semantic SHA (run 47673337441). H1 Validation and six walk-forward folds remain unchanged and rejected. H2 historical Validation and final-Test access remain untouched.
 
 This closes functional runtime consolidation within the approved scope. It does not claim full historical parity between the legacy float engine and the Decimal lifecycle. Physical deletion of the legacy module remains a separate user-approval boundary.
+
+
+## AST import-boundary regression hardening (2026-12-06)
+
+The existing runtime import-boundary test was strengthened from a regular
+expression scan to Python AST inspection. It now scans all Python modules
+under `src/` and `tools/` (excluding only `src/backtesting/engine.py`) and
+detects absolute imports, package-level imports of the `engine` submodule,
+and resolvable relative imports. Detector fixtures cover these forms and
+confirm that imports of the Decimal lifecycle are allowed.
+
+The guard only covers static Python import statements; dynamic loading through
+`importlib`, `__import__`, or reflection is not established by this check.
+This is a narrower, stronger architecture regression check—not proof of
+financial parity and not authorization to delete the legacy reference module.
+CI passed on PR head `cc630d6661b05ea2a19c677f2e138676938ce1db`:
+Python tests **697 passed** (run `47677486438`) and Python unit tests
+**697 passed** (run `47677486444`).
+
+
+## Expanded controlled parity vector (2026-12-06)
+
+A second synthetic one-trade regression extends the narrow shared-model
+comparison to 10 bps adverse execution adjustment (mapped to fixed spread in
+the Decimal lifecycle), 0.00055 taker fee per side and one Funding event at
+the candle boundary while the position remains open. Entry/exit timing and
+prices, quantity, gross PnL, fees, funding and final balance reconcile within
+an explicit Decimal tolerance. The fixture still uses full fills, zero impact,
+Mark Price equal to Last Price and no liquidation. The spread mapping is a
+controlled arithmetic equivalence to the legacy slippage parameter, not a
+claim that the two models have independently calibrated market microstructure.
+
+CI on commit `73a34d0e30624a6c1621b785250a12de11f064e6` passed **698 tests**
+in each Python workflow (runs `47678020855` and `47678020884`). This does
+not close parity gaps for impact, partial fills, Mark/Last divergence,
+liquidation or historical portfolio paths.
