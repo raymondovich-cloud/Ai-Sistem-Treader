@@ -91,6 +91,105 @@ class UnifiedLifecycleResult:
 
 
 
+class ValidatedExecutionMarketSeries(Sequence[ExecutionMarketBar]):
+    """Immutable paired market series validated once for repeated lifecycle runs."""
+
+    def __init__(self, rows: Sequence[ExecutionMarketBar], interval_ms: int) -> None:
+        if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
+            raise ValueError("interval_ms must be a positive integer")
+        values = tuple(rows)
+        if not values:
+            raise ValueError("validated market series cannot be empty")
+        expected: int | None = None
+        for row in values:
+            if not isinstance(row, ExecutionMarketBar):
+                raise ValueError("market series must contain ExecutionMarketBar values")
+            timestamp = row.last_price.timestamp_ms
+            if timestamp % interval_ms:
+                raise ValueError("market candle timestamp is not interval-aligned")
+            if expected is not None and timestamp != expected:
+                raise ValueError("market series must be continuous and strictly ordered")
+            expected = timestamp + interval_ms
+        self._rows = values
+        self.interval_ms = interval_ms
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __getitem__(self, index: int | slice):
+        return self._rows[index]
+
+
+class _FundingEventWindow(Sequence[FundingSettlementEvent]):
+    """Zero-copy window over a previously validated ordered funding series."""
+
+    def __init__(
+        self,
+        source: tuple[FundingSettlementEvent, ...],
+        start_index: int,
+        end_index: int,
+    ) -> None:
+        self._source = source
+        self._start_index = start_index
+        self._end_index = end_index
+
+    def __len__(self) -> int:
+        return self._end_index - self._start_index
+
+    def __getitem__(self, index: int | slice):
+        if isinstance(index, slice):
+            start, stop, step = index.indices(len(self))
+            return tuple(
+                self._source[self._start_index + item]
+                for item in range(start, stop, step)
+            )
+        if isinstance(index, bool) or not isinstance(index, int):
+            raise TypeError("funding event index must be an integer or slice")
+        normalized = index + len(self) if index < 0 else index
+        if not 0 <= normalized < len(self):
+            raise IndexError("funding event index out of range")
+        return self._source[self._start_index + normalized]
+
+
+class ValidatedFundingSeries(Sequence[FundingSettlementEvent]):
+    """Immutable ordered funding events validated once for repeated simulations."""
+
+    def __init__(self, events: Sequence[FundingSettlementEvent]) -> None:
+        rows = tuple(events)
+        previous = -1
+        identifiers: set[str] = set()
+        for event in rows:
+            if not isinstance(event, FundingSettlementEvent):
+                raise ValueError("funding_events must contain FundingSettlementEvent values")
+            if (
+                not isinstance(event.event_id, str)
+                or not event.event_id
+                or event.event_id in identifiers
+            ):
+                raise ValueError("funding event IDs must be non-empty and unique")
+            if (
+                isinstance(event.timestamp_ms, bool)
+                or not isinstance(event.timestamp_ms, int)
+                or event.timestamp_ms <= previous
+            ):
+                raise ValueError("funding events must be strictly ordered by timestamp")
+            identifiers.add(event.event_id)
+            previous = event.timestamp_ms
+        self._events = rows
+        self._timestamps = tuple(item.timestamp_ms for item in rows)
+
+    def __len__(self) -> int:
+        return len(self._events)
+
+    def __getitem__(self, index: int | slice):
+        return self._events[index]
+
+    def window(self, *, first_open_ms: int, final_close_ms: int) -> _FundingEventWindow:
+        start = bisect_right(self._timestamps, first_open_ms)
+        end = bisect_right(self._timestamps, final_close_ms)
+        return _FundingEventWindow(self._events, start, end)
+
+
 class _MarketBarWindow(Sequence[ExecutionMarketBar]):
     """Zero-copy sequence view beginning at a selected execution candle."""
 
@@ -125,12 +224,17 @@ def _validate_market_series(
         raise ValueError("at least one paired execution/Mark Price candle is required")
     if isinstance(start_index, bool) or not isinstance(start_index, int) or not 0 <= start_index < len(market_bars):
         raise ValueError("market_bars_start_index is outside the supplied market series")
-    rows: Sequence[ExecutionMarketBar] = (
-        market_bars if start_index == 0 else _MarketBarWindow(market_bars, start_index)
-    )
     if intent.signal_candle_open_ms % interval_ms:
         raise ValueError("signal candle timestamp is not interval-aligned")
     expected = intent.signal_candle_open_ms + interval_ms
+    if isinstance(market_bars, ValidatedExecutionMarketSeries):
+        if market_bars.interval_ms != interval_ms:
+            raise ValueError("validated market series interval differs from lifecycle interval")
+        rows: Sequence[ExecutionMarketBar] = _MarketBarWindow(market_bars, start_index)
+        if rows[0].last_price.timestamp_ms != expected:
+            raise ValueError("validated market window does not begin at the next candle")
+        return rows
+    rows = market_bars if start_index == 0 else _MarketBarWindow(market_bars, start_index)
     for row in rows:
         if not isinstance(row, ExecutionMarketBar):
             raise ValueError("market_bars must contain ExecutionMarketBar values")
@@ -148,6 +252,11 @@ def _validate_funding(
     first_open_ms: int,
     final_close_ms: int,
 ) -> tuple[FundingSettlementEvent, ...]:
+    if isinstance(funding_events, ValidatedFundingSeries):
+        return funding_events.window(
+            first_open_ms=first_open_ms,
+            final_close_ms=final_close_ms,
+        )
     rows = tuple(funding_events)
     previous = -1
     identifiers: set[str] = set()
