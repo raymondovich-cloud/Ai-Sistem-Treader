@@ -18,7 +18,6 @@ from src.backtesting.random_entry import (
     SplitMix64,
     build_random_entry_path_plan,
     next_balanced_side,
-    next_candidate_after,
 )
 from src.backtesting.research_baselines import maximum_drawdown
 from src.backtesting.research_dataset import FrozenResearchDataset
