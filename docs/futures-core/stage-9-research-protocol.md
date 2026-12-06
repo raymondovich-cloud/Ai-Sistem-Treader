@@ -199,6 +199,25 @@ the final-test expectancy interval in the H1 acceptance report. Walk-forward
 fold expectancy is reported separately; fold results are not pooled into the
 final-test bootstrap.
 
+### 9.2 Multiplicity adjustment for the registered H1/H2 family — frozen 2026-12-06
+
+The current candidate family is fixed as H1 v1.0.0 and H2 v1.0.0, including
+H1 even though it failed Validation and its final Test was never opened. The
+family-wise error rate is 0.05 and the pre-registered adjustment is Bonferroni
+across two hypotheses. For H2 final-Test expectancy, retain the seven-day
+Moving Block Bootstrap, 10,000 replications and seed `20261206`, but report a
+two-sided 97.5% interval using the 1.25th and 98.75th percentiles. H2 passes
+the uncertainty gate only when the adjusted lower bound is strictly above
+zero. This is the per-hypothesis two-sided alpha 0.025 required to keep the
+Bonferroni family-wise error rate at or below 0.05 for two candidates.
+
+This adjustment applies to H2's future final-Test inference only. It does not
+rewrite, recompute, or relabel H1's Validation report or any historical H1
+calculation. No final Test has been opened. Any additional hypothesis proposed
+for this same untouched Test family must be included in the family and the
+multiplicity procedure recalculated and frozen before any Test access; no
+candidate may be added after observing Test outcomes.
+
 ## 10. Stage 9 sub-gates
 
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
@@ -209,7 +228,7 @@ final-test bootstrap.
 6. **9.5–9.6 Validation and walk-forward — EXECUTED; H1 REJECTED:** all six pre-registered monthly folds had negative expectancy (0/6 positive versus the required 5/6). The full Validation and six folds were repeated byte-for-byte. The final 183-day Test remains unopened and untouched.
 7. **9.7 Cost sensitivity — NOT RUN FOR H1:** corrected base-cost Validation failed the pre-registered expectancy and walk-forward gates. No stress assumptions were changed.
 8. **9.8–9.9 Statistical evaluation — PARTIAL:** corrected Validation expectancy, drawdown, trade count and profit factor are recorded. The approved bootstrap applies to the final Test and was not run; final-Test uncertainty and acceptance remain unavailable.
-9. **9.10 Hypothesis catalogue — H1 RECORDED AS REJECTED:** see `research-results/hypotheses/H1-v1.json`. Stage 9 remains open because no hypothesis has passed the full protocol. H2 v1 exists only as a review proposal in [stage-9.1-h2-hypothesis-proposal.md](stage-9.1-h2-hypothesis-proposal.md); it is not approved, registered, implemented, or tested.
+9. **9.10 Hypothesis catalogue — H1 REJECTED; H2 REGISTERED:** H1 v1 is recorded in `research-results/hypotheses/H1-v1.json` as `REJECTED_ON_VALIDATION`; H2 v1 is recorded in `research-results/hypotheses/H2-v1.json` as `REGISTERED_NOT_IMPLEMENTED`. The H2 specification is approved, but no H2 implementation or evaluation has run. The two-hypothesis Bonferroni family and adjusted bootstrap bounds are frozen above. Stage 9 remains open; no hypothesis has passed the full protocol.
 
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
