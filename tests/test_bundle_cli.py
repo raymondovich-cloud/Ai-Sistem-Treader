@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
@@ -78,7 +79,7 @@ def test_disabled_bundle_cli_exposes_no_legacy_data_adapters():
 def test_legacy_bundle_execution_fails_closed():
     with pytest.raises(RuntimeError, match="Legacy six-dataset backtest is disabled"):
         bundle_cli.run_bundle(
-            __import__("argparse").Namespace(
+            Namespace(
                 share_url="https://invalid.example/share/test"
             )
         )
