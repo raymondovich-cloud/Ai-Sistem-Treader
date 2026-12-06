@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 
 from src.backtesting.bybit_market_data import InstrumentMetadata, RiskLimitTier
@@ -106,3 +107,12 @@ def test_invalid_stop_tick_and_missing_tiers_fail_closed():
         entry_reference=D("100"), instrument=instrument(), risk_tiers=(),
     )
     assert missing == (None, None, "risk_tiers_unavailable")
+
+
+def test_configured_leverage_must_fit_instrument_limits():
+    restricted = replace(instrument(), max_leverage=D("1.5"))
+    result = calculate_risk_limited_quantity(
+        equity=D("10000"), side="LONG", stop_price=D("90"),
+        entry_reference=D("100"), instrument=restricted, risk_tiers=tiers(),
+    )
+    assert result == (None, None, "configured_leverage_outside_instrument_limits")
