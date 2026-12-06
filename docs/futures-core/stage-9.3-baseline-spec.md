@@ -427,6 +427,8 @@ Both Python CI workflows passed 632 tests; Pages build succeeded.
 
 The control result remains strongly negative for Random Entry under the
 frozen assumptions. This is a valid negative control result, not an H1
-performance conclusion. Stage 9.4 may now begin with no-lookahead backtest
-implementation and tests. Stage 9.5 onward remain gated by the research
-protocol and preceding exit criteria.
+performance conclusion. Stage 9.4 is the next gate, but H1 implementation
+and performance evaluation have not started. Before them, freeze chronological
+train/validation/test boundaries, walk-forward fold schedule and bootstrap
+block length. Stage 9.4 must enforce signal at candle N close and earliest
+execution at candle N+1 open, with explicit no-lookahead regression tests.
