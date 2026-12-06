@@ -391,6 +391,7 @@ def _dynamic_take_profit_config(
             stop_loss_source=stop_source,
             take_profit_price=protective.take_profit_price,
             take_profit_source=protective.take_profit_source,
+            allow_empty=stop is None and protective.take_profit_price is None,
         )
     if stop is None or stop_source is None:
         raise ValueError("dynamic R-multiple target requires a configured or dynamic Stop Loss")
@@ -420,6 +421,7 @@ def _dynamic_take_profit_config(
         stop_loss_source=stop_source,
         take_profit_price=target,
         take_profit_source="last_price",
+        allow_empty=False,
     )
 
 
