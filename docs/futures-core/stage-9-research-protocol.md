@@ -1,6 +1,6 @@
 # Stage 9 — Strategy Research Protocol
 
-**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis specification in progress and awaiting explicit approval  
+**Status:** Stage 9.0 data gate complete; Stage 9.1 hypothesis approved and complete; Stage 9.2 dataset freeze next  
 **Scope:** Bybit V5, BTCUSDT USDT linear perpetual, historical research and simulation only  
 **Protocol version:** 0.1.0  
 **Prepared:** 2026-12-05
@@ -164,10 +164,14 @@ No universal numeric pass threshold is set here. Acceptance criteria must be app
 ## 10. Stage 9 sub-gates
 
 1. **9.0 Historical data audit — COMPLETE:** the 730-day bundle passed coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest SHA-256 checks, with limitations recorded below.
-2. **9.1 Hypothesis specification — IN PROGRESS:** define and approve a falsifiable hypothesis, exact LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria before coding. Draft: [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
-3. **9.2 Feature/signal implementation:** deterministic LONG/SHORT/NO_TRADE contract with unit tests and no-lookahead regression tests.
-4. **9.3 Lifecycle evaluation:** use the Decimal unified simulator; verify costs, funding, fills, Mark Price risk and ledger invariants.
-5. **9.4 Walk-forward/out-of-sample review:** frozen experiment plan, untouched final test, robustness and uncertainty analysis, documented acceptance/rejection.
+2. **9.1 Hypothesis specification — COMPLETE:** user-approved H1 rules and numeric acceptance/rejection thresholds are recorded in [stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md).
+3. **9.2 Reference dataset freeze — NEXT:** pin the exact archive, UTC range, manifest, and dataset SHA-256 as the experiment input.
+4. **9.3 Baselines:** implement/evaluate NO_TRADE, buy-and-hold, and random-entry controls with comparable execution costs.
+5. **9.4 Backtest:** implement the approved deterministic signals and lifecycle evaluation; signal at close N, earliest execution at open N+1, with no lookahead.
+6. **9.5–9.6 Chronological validation:** freeze train/validation/test splits, open final test once, and conduct walk-forward evaluation.
+7. **9.7 Cost sensitivity:** fees, spread, impact, and funding sensitivity under conservative assumptions.
+8. **9.8–9.9 Statistical evaluation:** net expectancy, drawdown, trade count, uncertainty, and multiple-testing adjustment.
+9. **9.10 Hypothesis catalogue:** record accepted and rejected candidates with code/config/data hashes.
 
 Stage 9 closes only when the chosen research process and its tests are reproducible and the out-of-sample evidence is reviewed. A negative result is a valid research outcome; it does not justify tuning against the final test.
 
