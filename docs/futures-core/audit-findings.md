@@ -3,9 +3,9 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.2 remain complete. The original Stage 9.3 control run #42 passed 1,000/1,000 Random Entry paths. After extracting shared Decimal sizing into `risk_sizing.py`, full workflow run #52 passed the 1,000-path semantic revalidation with the original archive/config/semantic hashes; current Random Entry dependencies are byte-identical to that verified revision. A redundant latest-source run #60 (47663708888) is in progress. Stage 9.4 H1 implementation and Stage 9.5–9.6 corrected half-open Validation/walk-forward are complete. H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds); Validation v1 is superseded and v2 is decision-grade. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds and seven-day Moving Block Bootstrap. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (661 tests in each Python workflow). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
 
-**Current-status precedence:** the Stage 9.4–9.6 result recorded at the end of this document supersedes older dated checkpoint sections below. Those sections are retained as audit history, not current status.
+**Current-status precedence:** this top-level status and the H2 implementation note below supersede older dated checkpoint sections. Those sections are retained as audit history, not current status.
 
 ## Current implementation state
 
@@ -21,6 +21,7 @@
 ### Simulation and accounting baseline
 
 - `src/backtesting/lifecycle_simulation.py` provides `run_unified_lifecycle_simulation(...)`, the unified Decimal lifecycle runner integrated into `main`.
+- `src/backtesting/h2_strategy.py` and `h2_backtest.py` implement the fixed H2 signal and Validation-only runner. The runner uses Last Price 15m signals, Mark Price risk checks, shared Decimal risk sizing, explicit Funding and the same unified lifecycle. H2 has only been verified on deterministic synthetic tests; historical evaluation remains unrun.
 - It composes next-candle entry, partial fills, Mark Price risk/liquidation checks, SL/TP arbitration and partial exits, isolated liquidation IOC reduction / Bankruptcy Price takeover, explicit funding events, and ledger replay/invariants.
 - Optional validated 1m data refines event ordering only; fill prices, volume participation and `max_candles` remain on the parent interval.
 - Stage 8.5 real-history LONG/SHORT scenarios run through the unified runner. Their fixture assumptions remain regression-only: fixed instrument/risk-tier fixtures, 0.001 taker fee, zero spread/impact, funding Mark Price proxy, and OHLC path ambiguity.
