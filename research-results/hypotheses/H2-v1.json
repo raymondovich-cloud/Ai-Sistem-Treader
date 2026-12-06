@@ -19,7 +19,8 @@
   },
   "provenance": {
     "registration_base_revision": "b4494cd579e798a94bad0bc5c6ecf87988965103",
-    "implementation_revision": "ddf73da8b461540e5c1afce21d8e38cae6dd36e7",
+    "implementation_revision": "20174bc6b699a886c20fa5a0c17ec0d4ffdb5f70",
+    "verification_revision": "ddf73da8b461540e5c1afce21d8e38cae6dd36e7",
     "implementation_files": [
       "src/backtesting/h2_strategy.py",
       "src/backtesting/h2_backtest.py",
