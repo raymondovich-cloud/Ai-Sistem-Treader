@@ -237,6 +237,7 @@ def run_unified_lifecycle_simulation(
     protective: ProtectiveExitConfig,
     liquidation: LiquidationExecutionConfig,
     take_profit_r_multiple: Decimal | None = None,
+    close_at_end: bool = False,
     arbitration_policy: IntrabarArbitrationPolicy = IntrabarArbitrationPolicy(),
     funding_events: Sequence[FundingSettlementEvent] = (),
     one_minute_bars_by_timestamp: Mapping[int, Sequence[ExecutionMarketBar]] | None = None,
@@ -561,7 +562,7 @@ def run_unified_lifecycle_simulation(
         ))
         ledger = refresh_ledger()
 
-    if terminal_status is None and ledger.final.signed_position_quantity != _ZERO:
+    if close_at_end and terminal_status is None and ledger.final.signed_position_quantity != _ZERO:
         # Stage 9.3 synthetic terminal accounting: close the full residual at
         # the last closed Last Price close, one millisecond after the window
         # boundary so any funding settlement exactly at that boundary posts first.

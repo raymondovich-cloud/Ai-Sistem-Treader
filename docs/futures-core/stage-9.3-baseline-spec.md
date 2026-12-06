@@ -230,13 +230,15 @@ and signal-candle stop on every entry-fill update. Stage 9.3 Random Entry uses
 2R. A non-protective stop after actual fills fails closed. LONG/SHORT tests
 cover the exact target calculation and partial-entry average-price behavior.
 
-The unified runner now performs the frozen synthetic terminal close when a
-position remains open at data exhaustion: full residual quantity at the last
+The unified runner exposes an explicit opt-in `close_at_end=True` contract.
+The Stage 9.3 harness must enable it: full residual quantity at the last
 closed Last Price close, adverse spread and fixed impact, taker fee, and
 adverse tick rounding. The synthetic Fill timestamp is one millisecond after
 the exclusive dataset end so a funding event exactly at the boundary is
-posted first. This is terminal accounting, not an executable-liquidity claim;
-reports must expose the terminal fill and its quantity/costs.
+posted first. Legacy lifecycle callers retain the previous `open_at_end`
+behavior unless they explicitly opt in. This is terminal accounting, not an
+executable-liquidity claim; reports must expose the terminal fill and its
+quantity/costs.
 
 Random Entry performance paths are still blocked until the 1,000-path runner
 is integrated and tested.

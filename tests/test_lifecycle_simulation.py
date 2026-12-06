@@ -74,7 +74,8 @@ def market_bar(
 
 
 def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
-        partial=None, leverage="10", funding=(), liquidation=None, policy=None, one_minute=None):
+        partial=None, leverage="10", funding=(), liquidation=None, policy=None,
+        one_minute=None, take_profit_r_multiple=None, close_at_end=False):
     rows = bars or (market_bar(),)
     return run_unified_lifecycle_simulation(
         intent=EntryIntent(0, side, D(quantity)),
@@ -85,6 +86,8 @@ def run(*, side="LONG", quantity="0.010", bars=None, protective=None,
         protective=protective or ProtectiveExitConfig(
             take_profit_price=D("1900000"), take_profit_source="last_price"
         ),
+        take_profit_r_multiple=take_profit_r_multiple,
+        close_at_end=close_at_end,
         liquidation=liquidation or LiquidationExecutionConfig(
             ioc_participation_rate=D("1"),
             fixed_spread_bps=D("0"),
@@ -541,6 +544,7 @@ def test_dynamic_two_r_target_uses_weighted_average_actual_entry_fill_long():
         ),
         bars=rows,
         take_profit_r_multiple=D("2"),
+        close_at_end=True,
     )
     assert result.status == "closed"
     assert result.ledger.final.average_entry_price is None
@@ -599,6 +603,7 @@ def test_synthetic_end_of_data_close_flattens_long_with_adverse_fixed_costs():
         ),
         partial=partial,
         bars=(market_bar(last_close="50100", mark_close="50100"),),
+        close_at_end=True,
     )
     fill = result.terminal_close_fill
     assert result.status == "closed"
@@ -629,6 +634,7 @@ def test_synthetic_end_of_data_close_flattens_short_adversely():
         ),
         partial=partial,
         bars=(market_bar(last_close="49900", mark_close="49900"),),
+        close_at_end=True,
     )
     fill = result.terminal_close_fill
     assert result.status == "closed"

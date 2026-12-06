@@ -1149,10 +1149,13 @@ without reducing the target's protective relationship. The target is refreshed
 after each partial entry fill. If actual fills make the stop non-protective,
 the run fails closed. Stage 9.3 uses 2R.
 
-At data exhaustion, any remaining position is synthetically closed in the
-same ledger at the last closed Last Price candle close, with adverse spread,
-fixed impact, taker fee, and tick rounding. The event timestamp is dataset end
-+ 1 ms, after any funding settlement exactly at the exclusive dataset end.
+At data exhaustion, callers may explicitly opt into `close_at_end=True`.
+The Stage 9.3 harness must enable it; legacy callers retain `open_at_end`
+semantics by default. When enabled, any remaining position is synthetically
+closed in the same ledger at the last closed Last Price candle close, with
+adverse spread, fixed impact, taker fee, and tick rounding. The event
+timestamp is dataset end + 1 ms, after any funding settlement exactly at the
+exclusive dataset end.
 The returned `terminal_close_fill` exposes the quantity, reference, execution
 price, fee and cost components. This is terminal accounting only, not a
 claim of available real-market liquidity.
