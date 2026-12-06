@@ -113,6 +113,7 @@ Report:
 - Other symbol download utilities may exist, but that does not expand the risk-model scope.
 - Last Price candles are not Mark Price candles. Name fields and files to preserve that distinction.
 - Mark Price is required for liquidation and maintenance-margin trigger checks.
+- Stage 9 funding at a 15m boundary is ordered: preceding candle intrabar events and Mark Price close → funding against the remaining pre-boundary position → next candle Mark Price open → fills/liquidation settlement. If a per-trade lifecycle begins at that boundary, the caller must provide the actual preceding signal candle Mark Price close; missing data fails closed. Funding strictly inside a candle is rejected.
 - Do not assume the last row is a closed candle without checking the requested time boundary and exchange semantics.
 - Historical ranges should use explicit interval boundaries and documented half-open/closed semantics.
 - Sort normalized history ascending by candle-open timestamp; detect conflicting duplicates.
