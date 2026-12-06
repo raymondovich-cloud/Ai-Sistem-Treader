@@ -3,7 +3,7 @@
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
 **Initial audit base:** `main` at `7e180189f5a08eb13f587c8eedb0b160783ee17d` (historical review baseline; current status is maintained in the summary below).  
-**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (690 tests in each Python workflow). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
+**Status:** Stage 8.6 and Stage 9.0–9.3 remain complete. Stage 9.4–9.6 corrected H1 Validation/walk-forward are complete; H1 v1 is REJECTED_ON_VALIDATION (0/6 positive folds). H2 v1 is separately approved and registered; its Decimal Donchian/volume signal module and Validation-only unified-lifecycle runner are implemented, and synthetic CI tests pass (691 tests in each Python workflow). No historical H2 dataset backtest or Validation has been executed. The final Test remains unopened. Protocol 0.2.0 freezes 365/182/183-day Train/Validation/Test, six monthly expanding-history folds, seven-day Moving Block Bootstrap and the H1/H2 Bonferroni family. Offline research/simulation only; no private order placement or live trading.
 
 **Current-status precedence:** this top-level status and the H2 implementation note below supersede older dated checkpoint sections. Those sections are retained as audit history, not current status.
 
@@ -73,8 +73,7 @@ tests in both Python workflows (runs `47672821315` and `47672821368`).
 The first H1 Validation regression run after the signal-extraction/sizing
 changes passed (run `47672725501`) and changed only the report's
 `code_revision`; it ran before the final dynamic-stop lifecycle change and
-must be repeated after that change is frozen. No H2 historical evaluation
-has run.
+was repeated after that change was frozen (run `47673109858`); it passed and the report changed only its `code_revision` provenance field. H1 metrics and disposition remained identical. No H2 historical evaluation has run.
 
 These CLI/workflow paths must be disabled or migrated only after their input
 contracts are corrected. Do not feed Last-only data into the lifecycle or
