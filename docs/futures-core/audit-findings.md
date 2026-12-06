@@ -2,7 +2,7 @@
 
 **Repository:** raymondovich-cloud/Ai-Sistem-Treader  
 **Scope reviewed:** Bybit USDT-M linear BTCUSDT research/backtest core  
-**Base reviewed:** `main` at `e4e1a26a9098f3f0b2819097d0aac9630718324d`  
+**Base reviewed:** `main` at `3a2993573c321a1293ced553362be8a7b23d8635`  
 **Status:** Stage 8.6 is closed and merged. Stage 9.0 (research protocol and historical-data audit) is the current gate. The repository remains offline research/simulation-only; no private order placement or live trading is implemented.
 
 ## Current implementation state
@@ -12,7 +12,7 @@
 - Public Bybit V5 loaders exist for Last Price OHLCV, Mark Price OHLC and Funding Rate events.
 - The Stage 8.5 paired Last/Mark/Funding regression fixture covers 61 continuous 15m candles and two funding events extracted from the user-provided seven-day bundle.
 - A separate user-provided 90-day Mark Price-only bundle (15m and 1h) passed coverage, structure, hash and cross-timeframe aggregation checks. It is not a paired 90-day Last/Mark/Funding dataset.
-- A full 12-month paired research bundle has not been acquired or audited. A 24-month bundle has not been established.
+- A paired 366-day Bybit bundle was uploaded and semantically audited on 2026-12-06. Last/Mark 15m contain 35,136 candles each; Last/Mark 1h contain 8,784 candles each; Funding contains 1,098 events. All five datasets pass coverage, ordering, duplicate, OHLC/volume, Last/Mark alignment, exact Decimal 15m→1h aggregation, and manifest-hash checks. The 24-month extension has not yet been acquired.
 - GitHub-hosted Bybit access previously returned HTTP 403 in one runner environment. This is an environment-specific observation; the cause is not established and no regional restriction is to be bypassed.
 - The Stage 9 target is 12 months, extendable to 24 months only if all required series are complete and aligned. API page limits do not establish historical retention.
 
@@ -34,19 +34,59 @@
 
 ## Current Stage 9 gate
 
-**Stage 9.0 — protocol and historical-data audit is in progress.**
+**Stage 9.0 — the 366-day historical bundle passes semantic data-quality audit with documented limitations; the 24-month extension remains pending.**
 
 The proposed research protocol is [stage-9-research-protocol.md](stage-9-research-protocol.md). It fixes the research boundary, signal timing, data-quality rules, no-lookahead controls, candidate-hypothesis process, experiment leakage controls, costs/metrics requirements and stage gates. The user has confirmed the data target: 12 months, with extension to 24 months if the complete aligned dataset is available.
 
-The next implementation task is not strategy coding. It is to acquire and audit the actual common UTC range for:
+The next data task is not strategy coding. Because the complete 366-day bundle passed, acquire and audit the extended 24-month common UTC range for:
 - Last Price 15m and 1h;
 - Mark Price 15m and 1h;
 - Funding Rate events;
-- timestamped instrument metadata and Risk Limit tiers.
+- current Instrument Metadata and Risk Limit snapshots (the public endpoints do not establish historical parameter values).
 
 Bybit V5 Kline and Mark Price Kline document a maximum of 1,000 rows per page; Funding Rate History documents a maximum of 200 events per page. These are pagination limits, not guarantees of historical retention. Actual endpoint coverage must be measured. The official Funding Rate History page does not specify a guaranteed retention period.
 
 **Historical log note:** entries below this current-status section preserve implementation history and may describe earlier stage states, sample sizes, or PR states. They are historical snapshots, not the current repository status above.
+
+
+## Stage 9.0 — 366-day bundle audit (2026-12-06)
+
+The user uploaded `research-results/inbox/BTCUSDT_historical_bundle.zip` in commit
+`43611a0c0d26da0702ff2c7b8a721c0b02d6ed93`. The archive SHA-256 is
+`c7a0281f7ea89dff3df295c7bae15001ce08d13b9a1b66d45a25ff9fcf231d23`.
+The machine-readable report is
+`research-results/reports/BTCUSDT_historical_bundle.report.json`.
+
+Audited UTC interval: `[2025-12-05T00:00:00Z, 2026-12-06T00:00:00Z)`
+(366 complete UTC days).
+
+| Dataset | Rows | Expected | Missing | Duplicates | Invalid / aggregation mismatches |
+|---|---:|---:|---:|---:|---:|
+| Last Price 15m | 35,136 | 35,136 | 0 | 0 | 0 |
+| Last Price 1h | 8,784 | 8,784 | 0 | 0 | 0 |
+| Mark Price 15m | 35,136 | 35,136 | 0 | 0 | 0 |
+| Mark Price 1h | 8,784 | 8,784 | 0 | 0 | 0 |
+| Funding Rate | 1,098 events | event series | n/a | 0 | 0 |
+
+The audit also confirms Last/Mark timestamp-grid equality at both 15m and 1h,
+exact Decimal 15m→1h OHLC aggregation for both price types, and exact Last
+Price Base/Quote Volume aggregation. All five dataset CSV hashes, both
+snapshot hashes, and the 12-file bundle manifest hash declarations match.
+Funding events are spaced exactly 8 hours apart in this observed sample
+(1,097 intervals); this does not prove that the exchange's historical funding
+interval was 8 hours throughout the full range.
+
+The current snapshots contain one BTCUSDT Instrument Metadata record and 35
+BTCUSDT Risk Limit rows. They are snapshots retrieved on 2026-12-06, not
+historical parameter records. Historical changes to funding interval and Risk
+Limit tiers remain unproven. Hash agreement validates internal byte
+consistency, not cryptographic authenticity of the original Bybit responses.
+
+**Result:** semantic data-quality status `PASS`; audit status
+`PASS_WITH_LIMITATIONS`. This is a valid 366-day data-quality result, not a
+strategy result and not yet the 24-month extension. Do not write or evaluate
+strategies until the agreed 24-month acquisition gate and Stage 9.1 research
+protocol decisions are addressed.
 
 ## Accounting invariants
 
