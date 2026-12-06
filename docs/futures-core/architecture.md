@@ -149,12 +149,19 @@ the observed Funding series does not prove the historical exchange funding
 interval; SHA-256 agreement proves internal consistency, not source
 authenticity.
 
-**Next engineering gate: Stage 9.1 — approve the research protocol.**
-Before strategy code, approve a falsifiable hypothesis, deterministic
-LONG/SHORT/NO_TRADE rules, and numeric success/rejection criteria. The
-protocol draft is maintained in
-[stage-9-research-protocol.md](stage-9-research-protocol.md). No paper
-trading or live execution follows from data-quality success alone.
+**Stage 9.1 — hypothesis approval COMPLETE (2026-12-06).** The user approved
+H1 (trend continuation after pullback), deterministic LONG/SHORT/NO_TRADE
+rules, signal-candle extreme stop, fixed 2R target, and numeric acceptance /
+rejection thresholds. The binding rules are recorded in
+[stage-9.1-hypothesis-spec.md](stage-9.1-hypothesis-spec.md). Approval does not
+establish profitability.
+
+**Next engineering gate: Stage 9.2 — freeze the reference dataset.** Pin the
+exact 730-day ZIP, half-open UTC range, top-level manifest, and SHA-256 as the
+immutable experiment input. Stage 9.3 then establishes NO_TRADE,
+buy-and-hold, and random-entry controls. Do not implement H1 or run strategy
+performance tests before both gates are complete. No paper trading, testnet,
+or live execution follows from data-quality or hypothesis approval alone.
 
 ## 11. Non-negotiable safety rule
 
