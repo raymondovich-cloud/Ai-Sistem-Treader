@@ -358,12 +358,42 @@ def _dynamic_take_profit_config(
     average_entry_price: Decimal,
     instrument: InstrumentMetadata,
     risk_multiple: Decimal | None,
+    stop_distance: Decimal | None = None,
 ) -> ProtectiveExitConfig:
-    if risk_multiple is None:
-        return protective
     stop = protective.stop_loss_price
-    if stop is None or protective.stop_loss_source is None:
-        raise ValueError("dynamic R-multiple target requires a configured Stop Loss")
+    stop_source = protective.stop_loss_source
+    if stop_distance is not None:
+        if not isinstance(stop_distance, Decimal) or not stop_distance.is_finite() or stop_distance <= _ZERO:
+            raise ValueError("dynamic Stop Loss distance must be a finite positive Decimal")
+        if stop is not None:
+            raise ValueError("dynamic and static Stop Loss cannot be configured together")
+        raw_stop = (
+            average_entry_price - stop_distance
+            if side == "LONG"
+            else average_entry_price + stop_distance
+        )
+        stop_rounding = ROUND_FLOOR if side == "LONG" else ROUND_CEILING
+        stop = (
+            (raw_stop / instrument.tick_size).to_integral_value(rounding=stop_rounding)
+            * instrument.tick_size
+        )
+        stop_source = "last_price"
+        if not instrument.min_price <= stop <= instrument.max_price:
+            raise ValueError("dynamic Stop Loss is outside instrument price filters")
+        if (side == "LONG" and stop >= average_entry_price) or (
+            side == "SHORT" and stop <= average_entry_price
+        ):
+            raise ValueError("dynamic Stop Loss is not protective against the average entry price")
+
+    if risk_multiple is None:
+        return ProtectiveExitConfig(
+            stop_loss_price=stop,
+            stop_loss_source=stop_source,
+            take_profit_price=protective.take_profit_price,
+            take_profit_source=protective.take_profit_source,
+        )
+    if stop is None or stop_source is None:
+        raise ValueError("dynamic R-multiple target requires a configured or dynamic Stop Loss")
     risk_distance = (
         average_entry_price - stop if side == "LONG" else stop - average_entry_price
     )
@@ -387,7 +417,7 @@ def _dynamic_take_profit_config(
         raise ValueError("dynamic Take Profit is not beyond the average entry price")
     return ProtectiveExitConfig(
         stop_loss_price=stop,
-        stop_loss_source=protective.stop_loss_source,
+        stop_loss_source=stop_source,
         take_profit_price=target,
         take_profit_source="last_price",
     )
@@ -419,13 +449,22 @@ def run_unified_lifecycle_simulation(
     parents = _validate_market_series(
         intent, market_bars, interval_ms, market_bars_start_index,
     )
+    if intent.stop_distance is not None and protective.stop_loss_price is not None:
+        raise ValueError("dynamic and static Stop Loss cannot be configured together")
     if take_profit_r_multiple is not None:
         if not isinstance(take_profit_r_multiple, Decimal) or not take_profit_r_multiple.is_finite() or take_profit_r_multiple <= _ZERO:
             raise ValueError("take_profit_r_multiple must be a finite positive Decimal")
         if protective.take_profit_price is not None:
             raise ValueError("dynamic and static Take Profit cannot be configured together")
-        if protective.stop_loss_price is None:
-            raise ValueError("dynamic Take Profit requires a Stop Loss")
+        if protective.stop_loss_price is None and intent.stop_distance is None:
+            raise ValueError("dynamic Take Profit requires a static or dynamic Stop Loss")
+    if (
+        protective.stop_loss_price is None
+        and protective.take_profit_price is None
+        and intent.stop_distance is None
+        and take_profit_r_multiple is None
+    ):
+        raise ValueError("lifecycle requires at least one static or dynamic protective exit")
     if not isinstance(close_at_end, bool):
         raise ValueError("close_at_end must be a boolean")
     if partial_fill.fee_rate != ledger_config.taker_fee_rate:
@@ -666,6 +705,7 @@ def run_unified_lifecycle_simulation(
                 average_entry_price=snapshot.average_entry_price,
                 instrument=ledger_config.instrument,
                 risk_multiple=take_profit_r_multiple,
+                stop_distance=intent.stop_distance,
             )
             adjusted = calculate_adjusted_isolated_liquidation_price(
                 side=intent.side,
