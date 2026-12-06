@@ -27,3 +27,12 @@ def test_legacy_single_dataset_cli_entrypoint_fails_closed():
 
     with pytest.raises(SystemExit, match="Legacy backtest CLI is disabled"):
         cli.main()
+
+
+def test_backtesting_package_root_does_not_export_legacy_engine_api():
+    import src.backtesting as backtesting
+
+    assert backtesting.__all__ == []
+    assert not hasattr(backtesting, "BacktestConfig")
+    assert not hasattr(backtesting, "BacktestResult")
+    assert not hasattr(backtesting, "run_backtest")
