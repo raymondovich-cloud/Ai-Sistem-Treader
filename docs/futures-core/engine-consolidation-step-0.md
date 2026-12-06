@@ -288,3 +288,13 @@ Verification on commit `f0241de77d670d5ed2ad35eaf5377e499cf57d41`:
 - Local pytest was not run. No H2 historical evaluation or final-Test access occurred.
 
 Remaining work: connect the extracted EMA/ATR decisions to a Validation-compatible paired Last/Mark/Funding data adapter, compare same signals and data through legacy reference versus unified lifecycle at event level, complete H1 regression after final lifecycle changes, then migrate or disable the broken legacy CLI and six-dataset workflow only after their data contracts are corrected. Do not execute H2 Validation without separate authorization.
+
+
+## Verification update — dynamic-stop integration and H1 regression (2026-12-06)
+
+- Added an end-to-end synthetic test proving a Decimal EMA/ATR decision carries its stop distance through `StrategyDecision` → `EntryIntent` → the unified lifecycle and closes through the dynamic Stop Loss. Commit: `8a5bf87d5fdeb5a45356df400c73277e10373ad8`.
+- Python tests and Python unit tests passed **691 tests each** on that commit (runs `47673176386` and `47673176369`).
+- After the dynamic-stop lifecycle code was in place, the frozen H1 Validation plus all six walk-forward folds were rerun successfully (workflow run `47673109858`). The report was repeated byte-for-byte. The H1 result changed only its provenance `code_revision`; all trade records, configuration hashes and financial metrics remained identical. H1 remains rejected: 559 trades, net expectancy −13.0824 USDT/trade, PF 0.4205, max DD 74.0628%, 0/6 positive folds. Final Test remains unopened.
+- The synthetic EMA/ATR lifecycle test is not a historical performance run. No H2 historical evaluation or final-Test access occurred.
+
+The dynamic stop primitive and H1 regression gate are now verified. Remaining consolidation work is the same-signal/same-data event-level comparison and the safe disposition/migration of the legacy CLI and six-dataset workflow. The six-dataset Last-only contract remains a blocker for direct lifecycle migration.
