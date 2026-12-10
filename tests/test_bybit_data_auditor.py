@@ -7,6 +7,7 @@ from tools.bybit_data_auditor import (
     decimal_value,
     summarize_candles,
     validate_candle,
+    run_audit,
 )
 
 
@@ -61,6 +62,23 @@ class CandleValidationTests(unittest.TestCase):
         result = summarize_candles(rows, "last_price_1m", 60000, 180000)
         self.assertTrue(result["complete_for_requested_window"])
         self.assertEqual(result["expected_candle_count"], 3)
+
+
+class ConnectivityTests(unittest.TestCase):
+    def test_server_time_failure_stops_symbol_requests(self):
+        class BlockedClient:
+            raw_hashes = []
+            calls = []
+
+            def get(self, path, params):
+                self.calls.append(path)
+                raise AuditError("HTTP 403 blocked")
+
+        client = BlockedClient()
+        report = run_audit(["BTCUSDT"], 1, client=client)
+        self.assertEqual(client.calls, ["/v5/market/time"])
+        self.assertEqual(report["connectivity_status"], "BLOCKED_OR_UNAVAILABLE")
+        self.assertFalse(report["symbols"][0]["p0_data_ready"])
 
 
 class UniverseTests(unittest.TestCase):
