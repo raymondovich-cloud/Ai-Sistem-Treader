@@ -98,7 +98,15 @@ A read-only Python auditor is implemented in [Bybit Data Availability Auditor](b
 
 The auditor's unit tests are configured in GitHub Actions. Its live public API run has **not** yet been executed. Therefore the per-symbol live status and history table above remains unverified until a manual workflow run produces an artifact.
 
-## 7. Required next verification run
+## 7. First automated API run — 2026-12-10 18:08 UTC
+
+The auditor was executed by GitHub Actions for a seven-day closed-1m-candle window. The Bybit server-time endpoint and every requested data endpoint returned HTTP 403 for all five symbols. No market-data response payloads were received; therefore no coverage, gap, duplicate, or instrument-status conclusion can be drawn from this run. All five symbols remain **NOT VERIFIED / NOT P0 DATA-READY**. This is an access/connectivity blocker, not evidence that the datasets do not exist.
+
+Bybit's official integration guide states that requests from IP addresses located in the United States or Mainland China are restricted and return HTTP 403; it also documents the mainnet hostnames `api.bybit.com` and `api.bytick.com`. The geographic location of the GitHub-hosted runner used in this run was not independently established, so the precise cause of this 403 response remains unconfirmed. See [Bybit Integration Guidance](https://bybit-exchange.github.io/docs/v5/guide).
+
+The auditor now distinguishes a server-time/connectivity failure from a completed audit that found data-quality failures. The workflow retains its non-zero result so the blocked audit cannot be mistaken for a pass.
+
+## 8. Required next verification run
 
 For every symbol, run public, unauthenticated V5 requests and save the raw responses plus request parameters and retrieval timestamps:
 
