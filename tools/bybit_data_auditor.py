@@ -68,7 +68,9 @@ class BybitPublicClient:
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code not in (429, 500, 502, 503, 504) or attempt >= self.retries:
-                    raise AuditError(f"HTTP {exc.code} from {path}") from exc
+                    detail = exc.read(512).decode("utf-8", errors="replace").strip()
+                    suffix = f"; response={detail[:300]}" if detail else ""
+                    raise AuditError(f"HTTP {exc.code} from {path}{suffix}") from exc
                 retry_after = exc.headers.get("Retry-After")
                 delay = float(retry_after) if retry_after else min(2 ** attempt, 8)
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
@@ -334,6 +336,7 @@ def run_audit(symbols: list[str], days: int, client: BybitPublicClient | None = 
         "requested_window": {"days": days, "start_utc": start.isoformat(), "end_utc": end.isoformat()},
         "server_time_ms": server_time,
         "server_time_error": server_error,
+        "connectivity_status": "REACHABLE" if server_time is not None else "BLOCKED_OR_UNAVAILABLE",
         "symbols": symbol_reports,
         "all_symbols_p0_data_ready": bool(symbol_reports) and all(x["p0_data_ready"] for x in symbol_reports),
         "raw_response_sha256": client.raw_hashes,
@@ -371,6 +374,8 @@ def main(argv: list[str] | None = None) -> int:
         "symbols": [{"symbol": item["symbol"], "p0_data_ready": item["p0_data_ready"],
                      "errors": item["errors"]} for item in report["symbols"]],
     }, indent=2))
+    if report["connectivity_status"] != "REACHABLE":
+        return 2
     return 0 if report["all_symbols_p0_data_ready"] else 1
 
 
