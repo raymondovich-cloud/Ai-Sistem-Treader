@@ -29,7 +29,6 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   public-api-audit:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run read-only Bybit audit
-        run: python tools/bybit_data_auditor.py --days "${{ inputs.days }}" --output artifacts/bybit-data-audit.json
+        run: python tools/bybit_data_auditor.py --days "${{ github.event_name == 'workflow_dispatch' && inputs.days || '7' }}" --output artifacts/bybit-data-audit.json
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@v4
