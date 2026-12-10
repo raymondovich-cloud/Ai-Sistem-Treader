@@ -40,7 +40,7 @@ Exit codes:
 
 ## GitHub Actions
 
-The pull-request workflow runs deterministic unit tests only. A maintainer can start the public API audit using **Actions → Bybit Data Auditor → Run workflow** and choose the lookback window. The report is uploaded as a 30-day artifact. No exchange credentials or repository secrets are required.
+The pull-request workflow runs deterministic unit tests only. A maintainer can start the public API audit using **Actions → Bybit Data Auditor → Run workflow** and choose the lookback window. The JSON report and lossless raw API response payloads are uploaded as a 30-day artifact. No exchange credentials or repository secrets are required.
 
 ## Interpretation
 
