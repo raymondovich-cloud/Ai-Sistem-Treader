@@ -17,7 +17,7 @@ For each selected symbol it requests:
 - 1-minute Last Price, Mark Price and Index Price candles;
 - funding history in the requested UTC window.
 
-It also requests Bybit server time. Candle checks include decimal parsing, positive OHLC values, OHLC relationships, duplicate timestamps, missing minute buckets, and both requested-window boundaries. Funding rates are parsed as exact Decimal values. The report includes SHA-256 hashes and lossless raw response JSON files.
+It also requests Bybit server time. Candle checks include decimal parsing, positive OHLC values, OHLC relationships, duplicate timestamps, missing minute buckets, and both requested-window boundaries. Funding rates are parsed as exact Decimal values. The report includes SHA-256 hashes and lossless raw response JSON files. HTTP 403 responses are reported with a bounded response-body excerpt; a connectivity block is distinguished from a completed audit that found data-quality failures.
 
 ## Running
 
