@@ -68,6 +68,7 @@ class ConnectivityTests(unittest.TestCase):
     def test_server_time_failure_stops_symbol_requests(self):
         class BlockedClient:
             raw_hashes = []
+            raw_dir = None
             calls = []
 
             def get(self, path, params):
