@@ -16,7 +16,9 @@ The default lookback is seven complete days of closed one-minute candles. Passin
 
 ## Verification status
 
-- Implementation and unit tests: committed to feature branch; CI result pending.
+- Implementation and unit tests: committed to feature branch.
+- GitHub Actions unit tests: passed, 8 tests executed under Python 3.12.
+- Public API audit: configured to run read-only on pull requests; result pending.
 - Live public API audit: not yet executed.
 - Five-symbol historical coverage: not yet measured.
 - P0 data-ready status: not assigned to any symbol.
