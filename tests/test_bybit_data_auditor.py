@@ -52,6 +52,16 @@ class CandleValidationTests(unittest.TestCase):
         result = summarize_candles(rows, "last_price_1m", 60000, 180000)
         self.assertFalse(result["complete_for_requested_window"])
 
+    def test_complete_window_requires_every_minute(self):
+        rows = [
+            ["60000", "100", "110", "90", "105", "1", "100"],
+            ["120000", "100", "110", "90", "105", "1", "100"],
+            ["180000", "100", "110", "90", "105", "1", "100"],
+        ]
+        result = summarize_candles(rows, "last_price_1m", 60000, 180000)
+        self.assertTrue(result["complete_for_requested_window"])
+        self.assertEqual(result["expected_candle_count"], 3)
+
 
 class UniverseTests(unittest.TestCase):
     def test_fixed_five_symbol_universe(self):
