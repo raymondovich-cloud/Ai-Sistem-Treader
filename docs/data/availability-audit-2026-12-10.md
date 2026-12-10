@@ -37,6 +37,8 @@ The official Bybit V5 documentation describes the following public market-data e
 | Order book snapshot | Yes | Not performed | Current snapshot only; not a historical archive |
 | Order book WebSocket | Yes | Not performed | Must be captured prospectively; no retrospective history established |
 | Linear ticker WebSocket | Yes | Not performed | Includes Last/Mark/Index price fields; documented 100ms futures cadence; prospective capture only, no historical backfill established |
+| Public trades WebSocket | Yes | Not performed | Trade-by-trade prospective capture; no historical backfill established by WebSocket |
+| Trading fee schedule | Official fee schedule exists | Not fetched or tier-verified | Published standard rates may differ from account-specific VIP/region rates; exact scenario remains to be configured |
 | Long/short ratio | Yes | Not performed | Optional; per-symbol range and completeness not measured |
 
 ## 3. What is actually verified
@@ -60,6 +62,8 @@ Sources:
 - [Order Book REST](https://bybit-exchange.github.io/docs/v5/market/orderbook)
 - [Order Book WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
 - [Ticker WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/ticker)
+- [Public Trades WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/trade)
+- [Bybit Trading Fee Structure](https://www.bybit.com/en/help-center/article/Trading-Fee-Structure)
 
 ## 4. What is not verified
 
@@ -100,7 +104,8 @@ For every symbol, run public, unauthenticated V5 requests and save the raw respo
 6. `GET /v5/market/funding/history?category=linear&symbol={symbol}&limit=200`, then page through the desired period.
 7. `GET /v5/market/open-interest?category=linear&symbol={symbol}&intervalTime=5min&limit=200`, then paginate within the documented history range.
 8. Check premium-index candles and historical trade archives separately.
-9. Open unauthenticated public WebSocket subscriptions for linear tickers, public trades and order-book capture only after defining storage, reconnect, sequence-reset and gap-detection behavior.
+9. Retrieve and version the published fee schedule; keep account-specific fee assumptions explicit and configurable.
+10. Open unauthenticated public WebSocket subscriptions for linear tickers, public trades and order-book capture only after defining storage, reconnect, sequence-reset and gap-detection behavior.
 
 The verification run must record per-symbol API return code/message, earliest/latest timestamps, row counts, gap counts, duplicate counts, pagination completion, and the raw response hash. No private API credentials are required for these public market-data checks.
 
