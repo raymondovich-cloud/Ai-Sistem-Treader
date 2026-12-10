@@ -98,13 +98,15 @@ A read-only Python auditor is implemented in [Bybit Data Availability Auditor](b
 
 The auditor's unit tests are configured in GitHub Actions. Its live public API run has **not** yet been executed. Therefore the per-symbol live status and history table above remains unverified until a manual workflow run produces an artifact.
 
-## 7. First automated API run — 2026-12-10 18:08 UTC
+## 7. First automated API run — 2026-12-10 18:09 UTC
 
-The auditor was executed by GitHub Actions for a seven-day closed-1m-candle window. The Bybit server-time endpoint and every requested data endpoint returned HTTP 403 for all five symbols. No market-data response payloads were received; therefore no coverage, gap, duplicate, or instrument-status conclusion can be drawn from this run. All five symbols remain **NOT VERIFIED / NOT P0 DATA-READY**. This is an access/connectivity blocker, not evidence that the datasets do not exist.
+The auditor was executed by GitHub Actions for seven complete UTC days of closed 1m candles. The GitHub-hosted runner reported Azure region `westus3`. Bybit returned HTTP 403 for the server-time endpoint and every requested data endpoint for all five symbols. The response body explicitly stated: `The Amazon CloudFront distribution is configured to block access from your country`.
 
-Bybit's official integration guide states that requests from IP addresses located in the United States or Mainland China are restricted and return HTTP 403; it also documents the mainnet hostnames `api.bybit.com` and `api.bytick.com`. The geographic location of the GitHub-hosted runner used in this run was not independently established, so the precise cause of this 403 response remains unconfirmed. See [Bybit Integration Guidance](https://bybit-exchange.github.io/docs/v5/guide).
+No market-data payloads were received. Therefore no instrument status, history coverage, gaps, duplicates, or funding completeness can be established. All five symbols remain **NOT VERIFIED / NOT P0 DATA-READY**. This is a network/geographic access blocker, not evidence that the datasets do not exist.
 
-The auditor now distinguishes a server-time/connectivity failure from a completed audit that found data-quality failures. The workflow retains its non-zero result so the blocked audit cannot be mistaken for a pass.
+Bybit's official integration guide states that requests from IP addresses located in the United States or Mainland China are restricted and return HTTP 403. The runner's reported `westus3` region is consistent with the restriction; the observed CloudFront response independently confirms a country-based block. See [Bybit Integration Guidance](https://bybit-exchange.github.io/docs/v5/guide).
+
+The workflow uploaded the audit report artifact. The non-zero API-audit job result is intentional: a blocked request must never be treated as a successful data check.
 
 ## 8. Required next verification run
 
