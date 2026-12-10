@@ -61,7 +61,8 @@ Use the Bybit V5 public API with `category=linear` for the five symbols:
 | Funding history | `GET /v5/market/funding/history` | Historical event records, up to 200 per request. Funding interval is instrument-specific and must be read from instrument metadata. |
 | Open Interest | `GET /v5/market/open-interest` | Native intervals: 5m, 15m, 30m, 1h, 4h, 1d; up to 200 records per request. Queryable history is bounded by the symbol launch time. |
 | Risk-limit tiers | `GET /v5/market/risk-limit` | Current tier parameters, paginated. Persist timestamped snapshots; do not treat today's tiers as historical truth. |
-| Public trades | `GET /v5/market/recent-trade` plus Bybit historical trade archives | REST endpoint is recent-trade data, not a complete historical trade archive. Archive availability and coverage must be tested separately for each symbol. |
+| Public trades | `GET /v5/market/recent-trade`, public WebSocket topic `publicTrade.{symbol}`, plus Bybit historical trade archives | REST endpoint is recent-trade data, not a complete historical trade archive. WebSocket capture is prospective. Archive availability and coverage must be tested separately for each symbol. |
+| Fee schedule | Official Bybit fee schedule plus an explicit versioned model configuration | Published standard rates may differ from the account's VIP/region-specific rates. Do not silently assume a user-specific rate; label the configured fee scenario and effective period. |
 | Order book | `GET /v5/market/orderbook` for current snapshot; public WebSocket orderbook stream for snapshot/delta capture | REST is a current snapshot, not historical depth. Historical order book must be captured prospectively by our collector. |
 | Long/short ratio | `GET /v5/market/account-ratio` | Optional research dataset; native interval/period and retention must be checked against the endpoint specification. |
 | Server time | `GET /v5/market/time` | Use for clock offset monitoring, not as a substitute for exchange event timestamps. |
@@ -80,6 +81,8 @@ Official endpoint references:
 - [Order Book REST](https://bybit-exchange.github.io/docs/v5/market/orderbook)
 - [Order Book WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
 - [Ticker WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/ticker)
+- [Public Trades WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/trade)
+- [Bybit Trading Fee Structure](https://www.bybit.com/en/help-center/article/Trading-Fee-Structure)
 
 ## 4. Data-quality contract
 
@@ -103,8 +106,9 @@ Validation must cover, as applicable:
 6. Non-negative volume/turnover and valid decimal strings.
 7. Mark/index/last timestamps aligned within declared tolerance; never merge different price sources as if they were identical.
 8. Instrument tick/step constraints and historical metadata effective dates.
-9. Funding timestamps and rates are associated with the correct symbol and funding interval.
-10. WebSocket sequence continuity, snapshot resets, reconnects and stale-feed detection.
+9. Fee schedule provenance, maker/taker classification, effective period, and explicit account-tier assumptions.
+10. Funding timestamps and rates are associated with the correct symbol and funding interval.
+11. WebSocket sequence continuity, snapshot resets, reconnects and stale-feed detection.
 
 Invalid, incomplete, or ambiguous records must be quarantined or rejected. No silent interpolation, forward-fill, synthetic trade creation, or default instrument parameters are permitted in source-of-truth datasets.
 
