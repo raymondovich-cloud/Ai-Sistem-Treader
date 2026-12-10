@@ -143,7 +143,10 @@ def summarize_candles(rows: list[Any], dataset: str, start_ms: int, end_ms: int)
         "latest_utc": iso_ms(unique[-1]) if unique else None,
         "expected_start_utc": iso_ms(start_ms),
         "requested_end_utc": iso_ms(end_ms),
-        "complete_for_requested_window": bool(unique) and invalid_rows == 0 and duplicates == 0 and gaps == 0,
+        "expected_candle_count": ((end_ms - start_ms) // 60_000) + 1,
+        "complete_for_requested_window": (bool(unique) and unique[0] == start_ms and unique[-1] == end_ms
+            and len(unique) == ((end_ms - start_ms) // 60_000) + 1
+            and invalid_rows == 0 and duplicates == 0 and gaps == 0),
     }
 
 
@@ -263,13 +266,10 @@ def audit_symbol(client: BybitPublicClient, symbol: str, start_ms: int, end_ms: 
                     fetch_candles(client, symbol, endpoint, name, start_ms, end_ms))
 
     def funding():
-        result = client.result("/v5/market/funding/history", {
+        rows, pages = fetch_all_pages(client, "/v5/market/funding/history", {
             "category": "linear", "symbol": symbol, "startTime": start_ms,
             "endTime": end_ms, "limit": 200,
         })
-        rows = result.get("list")
-        if not isinstance(rows, list):
-            raise AuditError("Funding result.list is missing or malformed")
         times = []
         for row in rows:
             if row.get("symbol") != symbol:
@@ -281,7 +281,7 @@ def audit_symbol(client: BybitPublicClient, symbol: str, start_ms: int, end_ms: 
                 "duplicate_count": len(times) - len(ordered),
                 "earliest_utc": iso_ms(ordered[0]) if ordered else None,
                 "latest_utc": iso_ms(ordered[-1]) if ordered else None,
-                "endpoint": "/v5/market/funding/history"}
+                "pages_fetched": pages, "endpoint": "/v5/market/funding/history"}
 
     run_dataset("funding_history", funding)
 
@@ -303,13 +303,13 @@ def run_audit(symbols: list[str], days: int, client: BybitPublicClient | None = 
     if unknown or not symbols:
         raise ValueError(f"symbols must be selected from {', '.join(SYMBOLS)}; invalid: {unknown}")
     client = client or BybitPublicClient()
-    end = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-    start = end - timedelta(days=days)
+    end = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=1)
+    start = (end - timedelta(days=days)).replace(second=0, microsecond=0)
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
     try:
-        server = client.result("/v5/market/time", {})
-        server_time = server.get("time")
+        server_payload = client.get("/v5/market/time", {})
+        server_time = server_payload.get("time") or (server_payload.get("result") or {}).get("time")
     except AuditError as exc:
         server_time = None
         server_error = str(exc)
