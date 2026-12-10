@@ -44,6 +44,14 @@ class CandleValidationTests(unittest.TestCase):
         self.assertEqual(result["gap_count"], 1)
         self.assertFalse(result["complete_for_requested_window"])
 
+    def test_incomplete_window_edges_are_not_marked_complete(self):
+        rows = [
+            ["120000", "100", "110", "90", "105", "1", "100"],
+            ["180000", "100", "110", "90", "105", "1", "100"],
+        ]
+        result = summarize_candles(rows, "last_price_1m", 60000, 180000)
+        self.assertFalse(result["complete_for_requested_window"])
+
 
 class UniverseTests(unittest.TestCase):
     def test_fixed_five_symbol_universe(self):
