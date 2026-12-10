@@ -1,0 +1,49 @@
+name: Bybit Data Auditor
+
+on:
+  pull_request:
+    paths:
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/bybit-data-auditor.yml"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "UTC lookback window"
+        required: true
+        default: "7"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  public-api-audit:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run read-only Bybit audit
+        run: python tools/bybit_data_auditor.py --days "${{ inputs.days }}" --output artifacts/bybit-data-audit.json
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bybit-data-audit
+          path: artifacts/bybit-data-audit.json
+          if-no-files-found: warn
+          retention-days: 30
