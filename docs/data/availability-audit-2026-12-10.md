@@ -36,6 +36,7 @@ The official Bybit V5 documentation describes the following public market-data e
 | Recent public trades | Yes | Not performed | REST endpoint is recent-only; separate downloadable archive needs per-symbol verification |
 | Order book snapshot | Yes | Not performed | Current snapshot only; not a historical archive |
 | Order book WebSocket | Yes | Not performed | Must be captured prospectively; no retrospective history established |
+| Linear ticker WebSocket | Yes | Not performed | Includes Last/Mark/Index price fields; documented 100ms futures cadence; prospective capture only, no historical backfill established |
 | Long/short ratio | Yes | Not performed | Optional; per-symbol range and completeness not measured |
 
 ## 3. What is actually verified
@@ -58,6 +59,7 @@ Sources:
 - [Recent Public Trades](https://bybit-exchange.github.io/docs/v5/market/recent-trade)
 - [Order Book REST](https://bybit-exchange.github.io/docs/v5/market/orderbook)
 - [Order Book WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
+- [Ticker WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/ticker)
 
 ## 4. What is not verified
 
@@ -98,7 +100,7 @@ For every symbol, run public, unauthenticated V5 requests and save the raw respo
 6. `GET /v5/market/funding/history?category=linear&symbol={symbol}&limit=200`, then page through the desired period.
 7. `GET /v5/market/open-interest?category=linear&symbol={symbol}&intervalTime=5min&limit=200`, then paginate within the documented history range.
 8. Check premium-index candles and historical trade archives separately.
-9. Open an unauthenticated public WebSocket subscription for order-book capture only after defining storage, reconnect, sequence-reset and gap-detection behavior.
+9. Open unauthenticated public WebSocket subscriptions for linear tickers, public trades and order-book capture only after defining storage, reconnect, sequence-reset and gap-detection behavior.
 
 The verification run must record per-symbol API return code/message, earliest/latest timestamps, row counts, gap counts, duplicate counts, pagination completion, and the raw response hash. No private API credentials are required for these public market-data checks.
 
