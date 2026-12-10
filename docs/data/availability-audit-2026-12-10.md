@@ -3,7 +3,7 @@
 **Audit version:** 1.0.0  
 **Scope:** BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, BNBUSDT  
 **Product target:** Bybit USDT-M Linear perpetuals (`category=linear`)  
-**Result:** Preliminary public-documentation audit; live V5 responses not yet verified
+**Result:** Preliminary documentation audit plus an implemented read-only auditor; live V5 responses not yet verified
 
 ## 1. Executive result
 
@@ -92,7 +92,13 @@ This audit must not be interpreted as a successful live data-ingestion test.
 - Historical OHLC candles alone are insufficient to reconstruct exact intrabar event ordering, exact liquidation trigger time, trade-by-trade fills or historical queue position.
 - Historical metadata/risk-tier snapshots and historical order-book depth are likely the main archival gaps unless separate historical sources are obtained.
 
-## 6. Required next verification run
+## 6. Auditor implementation status
+
+A read-only Python auditor is implemented in [Bybit Data Availability Auditor](bybit-data-auditor.md). It checks instrument metadata, risk-limit tiers, Last/Mark/Index 1m candles, funding history and server time for a bounded UTC lookback. It validates OHLC, exact decimal parsing, duplicate timestamps, missing minute buckets and both window boundaries; raw API response payloads are retained by SHA-256.
+
+The auditor's unit tests are configured in GitHub Actions. Its live public API run has **not** yet been executed. Therefore the per-symbol live status and history table above remains unverified until a manual workflow run produces an artifact.
+
+## 7. Required next verification run
 
 For every symbol, run public, unauthenticated V5 requests and save the raw responses plus request parameters and retrieval timestamps:
 
@@ -109,4 +115,4 @@ For every symbol, run public, unauthenticated V5 requests and save the raw respo
 
 The verification run must record per-symbol API return code/message, earliest/latest timestamps, row counts, gap counts, duplicate counts, pagination completion, and the raw response hash. No private API credentials are required for these public market-data checks.
 
-Do not mark any symbol P0 data-ready until all P0 acceptance criteria in [the market data catalog](market-data-catalog.md) pass.
+Do not mark any symbol P0 data-ready until the auditor has been run against the public API and all P0 acceptance criteria in [the market data catalog](market-data-catalog.md) pass.
