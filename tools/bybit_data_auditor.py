@@ -325,7 +325,14 @@ def run_audit(symbols: list[str], days: int, client: BybitPublicClient | None = 
     else:
         server_error = None
 
-    symbol_reports = [audit_symbol(client, symbol, start_ms, end_ms) for symbol in symbols]
+    if server_error is not None:
+        symbol_reports = [{
+            "symbol": symbol, "category": "linear", "datasets": {},
+            "errors": [f"Global public API connectivity check failed: {server_error}"],
+            "p0_data_ready": False,
+        } for symbol in symbols]
+    else:
+        symbol_reports = [audit_symbol(client, symbol, start_ms, end_ms) for symbol in symbols]
     return {
         "report_schema_version": "1.0.0",
         "tool_version": "0.1.0",
