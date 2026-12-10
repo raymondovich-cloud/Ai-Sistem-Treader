@@ -3,7 +3,7 @@
 **Audit version:** 1.0.0  
 **Scope:** BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, BNBUSDT  
 **Product target:** Bybit USDT-M Linear perpetuals (`category=linear`)  
-**Result:** Preliminary public-documentation audit; live V5 responses not yet verified
+**Result:** Preliminary documentation audit plus an implemented read-only auditor; live V5 responses not yet verified
 
 ## 1. Executive result
 
@@ -92,7 +92,23 @@ This audit must not be interpreted as a successful live data-ingestion test.
 - Historical OHLC candles alone are insufficient to reconstruct exact intrabar event ordering, exact liquidation trigger time, trade-by-trade fills or historical queue position.
 - Historical metadata/risk-tier snapshots and historical order-book depth are likely the main archival gaps unless separate historical sources are obtained.
 
-## 6. Required next verification run
+## 6. Auditor implementation status
+
+A read-only Python auditor is implemented in [Bybit Data Availability Auditor](bybit-data-auditor.md). It checks instrument metadata, risk-limit tiers, Last/Mark/Index 1m candles, funding history and server time for a bounded UTC lookback. It validates OHLC, exact decimal parsing, duplicate timestamps, missing minute buckets and both window boundaries; raw API response payloads are retained by SHA-256.
+
+The auditor's unit tests are configured in GitHub Actions. Its live public API run has **not** yet been executed. Therefore the per-symbol live status and history table above remains unverified until a manual workflow run produces an artifact.
+
+## 7. First automated API run — 2026-12-10 18:09 UTC
+
+The auditor was executed by GitHub Actions for seven complete UTC days of closed 1m candles. The GitHub-hosted runner reported Azure region `westus3`. Bybit returned HTTP 403 for the server-time endpoint and every requested data endpoint for all five symbols. The response body explicitly stated: `The Amazon CloudFront distribution is configured to block access from your country`.
+
+No market-data payloads were received. Therefore no instrument status, history coverage, gaps, duplicates, or funding completeness can be established. All five symbols remain **NOT VERIFIED / NOT P0 DATA-READY**. This is a network/geographic access blocker, not evidence that the datasets do not exist.
+
+Bybit's official integration guide states that requests from IP addresses located in the United States or Mainland China are restricted and return HTTP 403. The runner's reported `westus3` region is consistent with the restriction; the observed CloudFront response independently confirms a country-based block. See [Bybit Integration Guidance](https://bybit-exchange.github.io/docs/v5/guide).
+
+The workflow uploaded the audit report artifact. The non-zero API-audit job result is intentional: a blocked request must never be treated as a successful data check.
+
+## 8. Required next verification run
 
 For every symbol, run public, unauthenticated V5 requests and save the raw responses plus request parameters and retrieval timestamps:
 
@@ -109,4 +125,4 @@ For every symbol, run public, unauthenticated V5 requests and save the raw respo
 
 The verification run must record per-symbol API return code/message, earliest/latest timestamps, row counts, gap counts, duplicate counts, pagination completion, and the raw response hash. No private API credentials are required for these public market-data checks.
 
-Do not mark any symbol P0 data-ready until all P0 acceptance criteria in [the market data catalog](market-data-catalog.md) pass.
+Do not mark any symbol P0 data-ready until the auditor has been run against the public API and all P0 acceptance criteria in [the market data catalog](market-data-catalog.md) pass.
