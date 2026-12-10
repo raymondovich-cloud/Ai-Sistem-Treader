@@ -1,0 +1,54 @@
+import unittest
+from decimal import Decimal
+
+from tools.bybit_data_auditor import (
+    AuditError,
+    SYMBOLS,
+    decimal_value,
+    summarize_candles,
+    validate_candle,
+)
+
+
+class DecimalValidationTests(unittest.TestCase):
+    def test_accepts_exact_decimal_string(self):
+        self.assertEqual(decimal_value("0.00000001", "price"), Decimal("0.00000001"))
+
+    def test_rejects_float(self):
+        with self.assertRaises(AuditError):
+            decimal_value(0.1, "price")
+
+    def test_rejects_non_finite(self):
+        with self.assertRaises(AuditError):
+            decimal_value("NaN", "price")
+
+
+class CandleValidationTests(unittest.TestCase):
+    def test_valid_last_price_candle(self):
+        row = ["60000", "100", "110", "90", "105", "12.5", "1300"]
+        self.assertEqual(validate_candle(row, "last_price_1m"), 60000)
+
+    def test_rejects_invalid_ohlc(self):
+        row = ["60000", "100", "99", "90", "105", "1", "100"]
+        with self.assertRaises(AuditError):
+            validate_candle(row, "last_price_1m")
+
+    def test_detects_duplicate_and_gap(self):
+        rows = [
+            ["60000", "100", "110", "90", "105", "1", "100"],
+            ["60000", "100", "110", "90", "105", "1", "100"],
+            ["180000", "100", "110", "90", "105", "1", "100"],
+        ]
+        result = summarize_candles(rows, "last_price_1m", 60000, 180000)
+        self.assertEqual(result["duplicate_count"], 1)
+        self.assertEqual(result["gap_count"], 1)
+        self.assertFalse(result["complete_for_requested_window"])
+
+
+class UniverseTests(unittest.TestCase):
+    def test_fixed_five_symbol_universe(self):
+        self.assertEqual(SYMBOLS, ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT"))
+
+
+if __name__ == "__main__":
+    unittest.main()
