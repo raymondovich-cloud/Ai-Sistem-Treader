@@ -1,4 +1,5 @@
 name: Bybit Data Auditor
+# Workflow revision: 1.0.1
 
 on:
   push:
