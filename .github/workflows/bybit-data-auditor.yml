@@ -1,6 +1,9 @@
 name: Bybit Data Auditor
 
 on:
+  push:
+    branches:
+      - "feature/bybit-data-availability-auditor"
   pull_request:
     paths:
       - "tools/**"
