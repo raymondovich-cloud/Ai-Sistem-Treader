@@ -44,6 +44,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bybit-data-audit
-          path: artifacts/bybit-data-audit.json
+          path: |
+            artifacts/bybit-data-audit.json
+            artifacts/bybit-data-audit-raw/
           if-no-files-found: warn
           retention-days: 30
