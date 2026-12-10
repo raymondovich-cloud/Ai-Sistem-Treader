@@ -36,7 +36,7 @@ The default window is the most recent 7 UTC days. This is a bounded availability
 Exit codes:
 - `0`: every selected symbol passed the auditor's P0 checks for the requested window.
 - `1`: audit completed but one or more symbols did not pass P0 checks.
-- `2`: fatal configuration, filesystem, or audit error.
+- `2`: Bybit API connectivity failure or fatal configuration/filesystem error.
 
 ## GitHub Actions
 
