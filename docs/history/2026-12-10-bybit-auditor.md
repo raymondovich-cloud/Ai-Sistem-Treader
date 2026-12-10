@@ -17,7 +17,7 @@ The default lookback is seven complete days of closed one-minute candles. Passin
 ## Verification status
 
 - Implementation and unit tests: committed to feature branch.
-- GitHub Actions unit tests: passed, 9 tests executed under Python 3.12.
+- GitHub Actions unit tests: passed, 10 tests executed under Python 3.12, including fail-fast behavior for a blocked server-time endpoint.
 - Public API audit: executed for the seven-day window; all calls returned HTTP 403, so no market-data coverage was verified. The GitHub runner reported Azure region `westus3`; Bybit CloudFront explicitly returned a country-based block. Bybit's official guide documents 403 restrictions for US and Mainland China IPs.
 - Live public API audit: not yet executed.
 - Five-symbol historical coverage: not yet measured.
