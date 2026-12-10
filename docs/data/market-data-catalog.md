@@ -40,6 +40,8 @@ Raw exchange numeric values must be preserved as decimal strings at ingestion. C
 | MD-10 | Order book stream | snapshot/delta type, bids, asks, update ID, sequence, exchange timestamp, matching-engine timestamp | WebSocket capture; preserve every message | Spread, depth, queue/liquidity and slippage model | P1 |
 | MD-11 | Long/short account ratio | timestamp, buy ratio, sell ratio, period | Native periods supported by exchange | Optional positioning/sentiment research | P2 |
 | MD-12 | Server time and feed health | server time, local receive time, connection state, reconnects, gaps, sequence resets | On synchronization and continuously during streams | Clock alignment, ingestion diagnostics and data-quality controls | P0 |
+| MD-13 | Live ticker reference stream | exchange timestamp, symbol, Last Price, Mark Price, Index Price, funding rate/next funding time, open interest, best bid/ask when supplied, sequence | Linear ticker WebSocket; documented futures push frequency 100ms | Prospective high-frequency price-reference capture and cross-checking | P0 for prospective collection |
+| MD-14 | Trading and liquidation fee schedule | maker/taker rates, applicable VIP tier, liquidation/forced-close fee parameters where published, effective date, source and assumption label | Snapshot on source changes; explicit versioned scenario configuration for account-specific rates | Net PnL, execution cost and forced-close accounting | P0 |
 
 ### Priority definitions
 
