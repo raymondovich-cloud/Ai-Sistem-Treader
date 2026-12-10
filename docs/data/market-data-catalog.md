@@ -65,6 +65,7 @@ Use the Bybit V5 public API with `category=linear` for the five symbols:
 | Order book | `GET /v5/market/orderbook` for current snapshot; public WebSocket orderbook stream for snapshot/delta capture | REST is a current snapshot, not historical depth. Historical order book must be captured prospectively by our collector. |
 | Long/short ratio | `GET /v5/market/account-ratio` | Optional research dataset; native interval/period and retention must be checked against the endpoint specification. |
 | Server time | `GET /v5/market/time` | Use for clock offset monitoring, not as a substitute for exchange event timestamps. |
+| Live ticker reference stream | Public WebSocket topic `tickers.{symbol}` on the linear stream | Futures ticker updates are documented at 100ms. Snapshot/delta messages omit unchanged fields; persist the merged state and original messages. This is prospective capture, not historical backfill. |
 
 Official endpoint references:
 - [Bybit V5 Market API overview](https://bybit-exchange.github.io/docs/api-explorer/v5/market/market)
@@ -78,6 +79,7 @@ Official endpoint references:
 - [Recent Public Trades](https://bybit-exchange.github.io/docs/v5/market/recent-trade)
 - [Order Book REST](https://bybit-exchange.github.io/docs/v5/market/orderbook)
 - [Order Book WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook)
+- [Ticker WebSocket](https://bybit-exchange.github.io/docs/v5/websocket/public/ticker)
 
 ## 4. Data-quality contract
 
@@ -110,7 +112,7 @@ Invalid, incomplete, or ambiguous records must be quarantined or rejected. No si
 
 - 1m OHLC candles do not disclose the sequence of prices inside a candle. If both a stop/target and a liquidation threshold are touched in one candle, candle data alone cannot prove which event occurred first.
 - Mark Price 1m OHLC can identify that a threshold may have been crossed, but it cannot reconstruct exact trigger timing or exact liquidation execution.
-- High-fidelity intrabar liquidation and order execution require finer-grained Mark Price observations and trade/order-book data. If historical tick/depth data is unavailable, the backtest must explicitly downgrade its fidelity and use conservative, documented assumptions or reject the scenario.
+- High-fidelity intrabar liquidation and order execution require finer-grained Mark Price observations and trade/order-book data. The linear ticker WebSocket publishes Mark Price, Index Price and Last Price updates at a documented 100ms futures cadence; this can only be archived prospectively by our collector. It is not a historical backfill source. If historical tick/depth data is unavailable, the backtest must explicitly downgrade its fidelity and use conservative, documented assumptions or reject the scenario.
 - Current instrument and risk-tier metadata are not a substitute for historical snapshots. Historical contract rules must be captured from archives or treated as unknown.
 - Public trade prints alone do not reveal queue position or guarantee a fill. Order-book history is required for a more realistic liquidity/queue model.
 - Exchange liquidation event feeds, if collected, are auxiliary validation data; they do not replace our own position-specific margin and liquidation calculations.
