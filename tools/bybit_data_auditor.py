@@ -32,13 +32,17 @@ class AuditError(RuntimeError):
 
 
 class BybitPublicClient:
-    def __init__(self, timeout: float = 20.0, retries: int = 3, pause: float = 0.12):
+    def __init__(self, timeout: float = 20.0, retries: int = 3, pause: float = 0.12,
+                 raw_dir: Path | None = None):
         if timeout <= 0 or retries < 0 or pause < 0:
             raise ValueError("timeout must be positive; retries and pause cannot be negative")
         self.timeout = timeout
         self.retries = retries
         self.pause = pause
         self.raw_hashes: list[str] = []
+        self.raw_dir = raw_dir
+        if self.raw_dir is not None:
+            self.raw_dir.mkdir(parents=True, exist_ok=True)
 
     def get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
@@ -49,7 +53,10 @@ class BybitPublicClient:
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     payload = response.read()
-                self.raw_hashes.append(hashlib.sha256(payload).hexdigest())
+                digest = hashlib.sha256(payload).hexdigest()
+                self.raw_hashes.append(digest)
+                if self.raw_dir is not None:
+                    (self.raw_dir / f"{digest}.json").write_bytes(payload)
                 decoded = json.loads(payload)
                 if not isinstance(decoded, dict):
                     raise AuditError(f"Non-object JSON response from {path}")
@@ -304,7 +311,7 @@ def run_audit(symbols: list[str], days: int, client: BybitPublicClient | None = 
         raise ValueError(f"symbols must be selected from {', '.join(SYMBOLS)}; invalid: {unknown}")
     client = client or BybitPublicClient()
     end = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(minutes=1)
-    start = (end - timedelta(days=days)).replace(second=0, microsecond=0)
+    start = (end - timedelta(days=days) + timedelta(minutes=1)).replace(second=0, microsecond=0)
     start_ms = int(start.timestamp() * 1000)
     end_ms = int(end.timestamp() * 1000)
     try:
@@ -330,6 +337,8 @@ def run_audit(symbols: list[str], days: int, client: BybitPublicClient | None = 
         "symbols": symbol_reports,
         "all_symbols_p0_data_ready": bool(symbol_reports) and all(x["p0_data_ready"] for x in symbol_reports),
         "raw_response_sha256": client.raw_hashes,
+        "raw_response_files": ([str(client.raw_dir / f"{digest}.json") for digest in client.raw_hashes]
+                               if client.raw_dir is not None else []),
         "safety": {"authenticated": False, "orders_enabled": False, "live_trading": False},
         "limitations": [
             "The requested lookback is not proof of the earliest history available at the exchange.",
@@ -348,7 +357,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=Path("bybit-data-audit.json"))
     args = parser.parse_args(argv)
     try:
-        report = run_audit(args.symbols, args.days)
+        raw_dir = args.output.parent / f"{args.output.stem}-raw"
+        client = BybitPublicClient(raw_dir=raw_dir)
+        report = run_audit(args.symbols, args.days, client=client)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     except (AuditError, OSError, ValueError) as exc:
